@@ -1153,16 +1153,84 @@ class PdfFileEditor:
                         exc,
                     )
 
+    @overload
     def insert(
-        self, source: str, insert_file: str, destination: str, position: int
-    ) -> bool:
+        self,
+        source: str,
+        insert_file: str,
+        destination: str,
+        position: int,
+    ) -> bool: ...
+    @overload
+    def insert(
+        self,
+        source: str,
+        position: int,
+        insert_file: str,
+        pages: Sequence[int],
+        destination: str,
+    ) -> bool: ...
+    @overload
+    def insert(
+        self,
+        source: str,
+        position: int,
+        insert_file: str,
+        start_page: int,
+        end_page: int,
+        destination: str,
+    ) -> bool: ...
+    @overload
+    def insert(
+        self,
+        source: BinaryIO,
+        insert_stream: BinaryIO,
+        destination: BinaryIO,
+        position: int,
+    ) -> bool: ...
+    @overload
+    def insert(
+        self,
+        source: BinaryIO,
+        position: int,
+        insert_stream: BinaryIO,
+        pages: Sequence[int],
+        destination: BinaryIO,
+    ) -> bool: ...
+    @overload
+    def insert(
+        self,
+        source: BinaryIO,
+        position: int,
+        insert_stream: BinaryIO,
+        start_page: int,
+        end_page: int,
+        destination: BinaryIO,
+    ) -> bool: ...
+    def insert(self, *args: Any) -> bool:
         """Insert pages from one PDF into another.
 
+        This method has several overloads matching Aspose.PDF for Python via .NET:
+
+        **File-based overloads:**
+        - ``insert(source, position, insert_file, destination)`` - Insert all pages.
+        - ``insert(source, position, insert_file, pages, destination)`` -
+          Insert specific pages (list of 1-based page numbers).
+        - ``insert(source, position, insert_file, start_page, end_page, destination)`` -
+          Insert a range of pages.
+
+        **Stream-based overloads:**
+        - ``insert(source, position, insert_stream, destination)`` - Insert all pages.
+        - ``insert(source, position, insert_stream, pages, destination)`` -
+          Insert specific pages.
+        - ``insert(source, position, insert_stream, start_page, end_page, destination)`` -
+          Insert a range of pages.
+
         Args:
-            source: Source file path (base PDF)
-            insert_file: File containing pages to insert
-            destination: Output file path
+            source: Source file path (base PDF) or stream
             position: Where to insert (1-based page number)
+            insert_file: File containing pages to insert, or stream
+            *args: Additional arguments depending on overload
 
         Returns:
             True on success, False on failure
@@ -1171,56 +1239,384 @@ class PdfFileEditor:
             Position must be between 1 and N+1 inclusive, where N is the number
             of pages in the base document.
         """
-        self._ensure_not_disposed()
-        self._operation_start()
-        base: Any = None
-        to_insert: Any = None
         try:
-            from aspose_pdf.engine.simple_pdf import SimplePdf
+            self._ensure_not_disposed()
+            self._operation_start()
 
-            base = SimplePdf.from_file(source)
-            to_insert = SimplePdf.from_file(insert_file)
+            # Detect overload based on argument count and types
+            arg_count = len(args)
 
-            if position < 1:
-                return self._operation_fail(
-                    AsposePdfException("position must be >= 1")
+            # Helper to check if arg is a file path (str or Path)
+            def _is_path(arg: Any) -> bool:
+                return isinstance(arg, (str, Path))
+
+            # Helper to check if arg is a stream (has read method)
+            def _is_stream(arg: Any) -> bool:
+                return hasattr(arg, "read") and hasattr(arg, "seek")
+
+            # Helper to validate and normalize page range
+            def _normalize_pages(pages_arg: Any) -> list[int]:
+                """Convert pages argument to list of 1-based page indices."""
+                if isinstance(pages_arg, int):
+                    return [pages_arg]
+                if isinstance(pages_arg, (list, tuple)):
+                    result = list(pages_arg)
+                    if not all(isinstance(p, int) for p in result):
+                        raise PdfValidationException(
+                            "Page numbers must be integers"
+                        )
+                    return result
+                raise PdfValidationException(
+                    "pages must be int or Sequence[int]"
                 )
-            if position > len(base.pages) + 1:
-                return self._operation_fail(
-                    AsposePdfException(
-                        f"position must be <= {len(base.pages) + 1}"
-                    )
+
+            # 4-arg file (old order): str, str, str, int
+            if (
+                arg_count == 4
+                and _is_path(args[0])
+                and _is_path(args[1])
+                and _is_path(args[2])
+                and isinstance(args[3], int)
+            ):
+                return self._insert_files_all(
+                    str(args[0]), str(args[1]), str(args[2]), args[3]
                 )
 
-            pos = position - 1
+            # 4-arg file (new order): str, int, str, str
+            if (
+                arg_count == 4
+                and _is_path(args[0])
+                and isinstance(args[1], int)
+                and _is_path(args[2])
+                and _is_path(args[3])
+            ):
+                return self._insert_files_all_new(
+                    str(args[0]), args[1], str(args[2]), str(args[3])
+                )
 
-            # The same page import the rest of the library uses. Passing the
-            # rectangles and the content bytes -- which is what this did --
-            # carried a page's *drawing* and nothing it drew with: no
-            # /Resources, so every font and image the content named resolved to
-            # nothing, and the annotations and form fields were dropped.
-            base.append(to_insert, at=pos)
-            base.save(destination)
-            return True
+            # 5-arg file (old order): str, str, str, int|Sequence[int], str
+            if (
+                arg_count == 5
+                and _is_path(args[0])
+                and _is_path(args[1])
+                and _is_path(args[2])
+                and isinstance(args[3], (int, list, tuple))
+                and _is_path(args[4])
+            ):
+                pages = _normalize_pages(args[3])
+                return self._insert_files_pages(
+                    str(args[0]), str(args[1]), str(args[2]), pages, str(args[4])
+                )
+
+            # 5-arg file (new order): str, int, str, int|Sequence[int], str
+            if (
+                arg_count == 5
+                and _is_path(args[0])
+                and isinstance(args[1], int)
+                and _is_path(args[2])
+                and isinstance(args[3], (int, list, tuple))
+                and _is_path(args[4])
+            ):
+                pages = _normalize_pages(args[3])
+                return self._insert_files_pages_new(
+                    str(args[0]), args[1], str(args[2]), pages, str(args[4])
+                )
+
+            # 6-arg file (old order): str, str, str, int, int, str
+            if (
+                arg_count == 6
+                and _is_path(args[0])
+                and _is_path(args[1])
+                and _is_path(args[2])
+                and isinstance(args[3], int)
+                and isinstance(args[4], int)
+                and _is_path(args[5])
+            ):
+                return self._insert_files_range(
+                    str(args[0]),
+                    str(args[1]),
+                    str(args[2]),
+                    args[3],
+                    args[4],
+                    str(args[5]),
+                )
+
+            # 6-arg file (new order): str, int, str, int, int, str
+            if (
+                arg_count == 6
+                and _is_path(args[0])
+                and isinstance(args[1], int)
+                and _is_path(args[2])
+                and isinstance(args[3], int)
+                and isinstance(args[4], int)
+                and _is_path(args[5])
+            ):
+                return self._insert_files_range_new(
+                    str(args[0]), args[1], str(args[2]), args[3], args[4], str(args[5])
+                )
+
+            # 4-arg stream (old order): BinaryIO, BinaryIO, BinaryIO, int
+            if (
+                arg_count == 4
+                and _is_stream(args[0])
+                and _is_stream(args[1])
+                and _is_stream(args[2])
+                and isinstance(args[3], int)
+            ):
+                return self._insert_streams_all(
+                    args[0], args[1], args[2], args[3]
+                )
+
+            # 4-arg stream (new order): BinaryIO, int, BinaryIO, BinaryIO
+            if (
+                arg_count == 4
+                and _is_stream(args[0])
+                and isinstance(args[1], int)
+                and _is_stream(args[2])
+                and _is_stream(args[3])
+            ):
+                return self._insert_streams_all_new(
+                    args[0], args[1], args[2], args[3]
+                )
+
+            # 5-arg stream (old order): BinaryIO, BinaryIO, BinaryIO, int|Sequence[int], BinaryIO
+            if (
+                arg_count == 5
+                and _is_stream(args[0])
+                and _is_stream(args[1])
+                and _is_stream(args[2])
+                and isinstance(args[3], (int, list, tuple))
+                and _is_stream(args[4])
+            ):
+                pages = _normalize_pages(args[3])
+                return self._insert_streams_pages(
+                    args[0], args[1], args[2], pages, args[4]
+                )
+
+            # 5-arg stream (new order): BinaryIO, int, BinaryIO, int|Sequence[int], BinaryIO
+            if (
+                arg_count == 5
+                and _is_stream(args[0])
+                and isinstance(args[1], int)
+                and _is_stream(args[2])
+                and isinstance(args[3], (int, list, tuple))
+                and _is_stream(args[4])
+            ):
+                pages = _normalize_pages(args[3])
+                return self._insert_streams_pages_new(
+                    args[0], args[1], args[2], pages, args[4]
+                )
+
+            # 6-arg stream (old order): BinaryIO, BinaryIO, BinaryIO, int, int, BinaryIO
+            if (
+                arg_count == 6
+                and _is_stream(args[0])
+                and _is_stream(args[1])
+                and _is_stream(args[2])
+                and isinstance(args[3], int)
+                and isinstance(args[4], int)
+                and _is_stream(args[5])
+            ):
+                return self._insert_streams_range(
+                    args[0], args[1], args[2], args[3], args[4], args[5]
+                )
+
+            # 6-arg stream (new order): BinaryIO, int, BinaryIO, int, int, BinaryIO
+            if (
+                arg_count == 6
+                and _is_stream(args[0])
+                and isinstance(args[1], int)
+                and _is_stream(args[2])
+                and isinstance(args[3], int)
+                and isinstance(args[4], int)
+                and _is_stream(args[5])
+            ):
+                return self._insert_streams_range_new(
+                    args[0], args[1], args[2], args[3], args[4], args[5]
+                )
+
+            # Unknown signature
+            raise TypeError("invalid arguments for insert")
+
         except PDF_OPERATION_ERRORS as exc:
             return self._operation_fail(exc)
-        finally:
-            if to_insert is not None:
-                try:
-                    to_insert.dispose()
-                except PDF_OPERATION_ERRORS as exc:
-                    logger.warning(
-                        "PdfFileEditor: dispose failed for insert payload: %s",
-                        exc,
+        except TypeError as exc:
+            return self._operation_fail(exc)
+
+    def _insert_files_all(self, source: str, insert_file: str, destination: str, position: int) -> bool:
+        """Insert all pages from one file to another (4-arg file overload)."""
+        from aspose_pdf import Document
+
+        with Document(source) as target_doc:
+            if position < 1:
+                raise AsposePdfException("position must be >= 1")
+            if position > len(target_doc.pages) + 1:
+                raise AsposePdfException(
+                    f"position must be <= {len(target_doc.pages) + 1}"
+                )
+            with Document(insert_file) as insert_doc:
+                target_doc.insert_pages(position, insert_doc, list(range(1, len(insert_doc.pages) + 1)))
+            target_doc.save(destination)
+        return True
+
+    def _insert_files_all_new(self, source: str, position: int, insert_file: str, destination: str) -> bool:
+        """Insert all pages from one file to another (4-arg file overload, new order)."""
+        return self._insert_files_all(source, insert_file, destination, position)
+
+    def _insert_files_pages(self, source: str, insert_file: str, destination: str, pages: list[int], position: int) -> bool:
+        """Insert specific pages from one file to another (5-arg file overload)."""
+        from aspose_pdf import Document
+
+        with Document(source) as target_doc:
+            if position < 1:
+                raise AsposePdfException("position must be >= 1")
+            if position > len(target_doc.pages) + 1:
+                raise AsposePdfException(
+                    f"position must be <= {len(target_doc.pages) + 1}"
+                )
+            with Document(insert_file) as insert_doc:
+                max_page = len(insert_doc.pages)
+                for p in pages:
+                    if p < 1 or p > max_page:
+                        raise AsposePdfException(
+                            f"Page {p} is out of range (document has {max_page} pages)"
+                        )
+                target_doc.insert_pages(position, insert_doc, pages)
+            target_doc.save(destination)
+        return True
+
+    def _insert_files_pages_new(self, source: str, position: int, insert_file: str, pages: list[int], destination: str) -> bool:
+        """Insert specific pages from one file to another (5-arg file overload, new order)."""
+        return self._insert_files_pages(source, insert_file, destination, pages, position)
+
+    def _insert_files_range(self, source: str, insert_file: str, destination: str, start_page: int, end_page: int, position: int) -> bool:
+        """Insert a range of pages from one file to another (6-arg file overload, old order)."""
+        from aspose_pdf import Document
+
+        with Document(source) as target_doc:
+            if position < 1:
+                raise AsposePdfException("position must be >= 1")
+            if position > len(target_doc.pages) + 1:
+                raise AsposePdfException(
+                    f"position must be <= {len(target_doc.pages) + 1}"
+                )
+            with Document(insert_file) as insert_doc:
+                if start_page < 1:
+                    raise PdfValidationException(f"start_page must be >= 1, got {start_page}")
+                if end_page > len(insert_doc.pages):
+                    raise PdfValidationException(
+                        f"end_page ({end_page}) exceeds document page count ({len(insert_doc.pages)})"
                     )
-            if base is not None:
-                try:
-                    base.dispose()
-                except PDF_OPERATION_ERRORS as exc:
-                    logger.warning(
-                        "PdfFileEditor: dispose failed for insert base: %s",
-                        exc,
+                if start_page > end_page:
+                    raise PdfValidationException(
+                        f"start_page ({start_page}) cannot be greater than end_page ({end_page})"
                     )
+                pages = list(range(start_page, end_page + 1))
+                target_doc.insert_pages(position, insert_doc, pages)
+            target_doc.save(destination)
+        return True
+
+    def _insert_files_range_new(self, source: str, position: int, insert_file: str, start_page: int, end_page: int, destination: str) -> bool:
+        """Insert a range of pages from one file to another (6-arg file overload, new order)."""
+        return self._insert_files_range(source, insert_file, destination, start_page, end_page, position)
+
+    def _insert_streams_all(self, source: BinaryIO, insert_stream: BinaryIO, destination: BinaryIO, position: int) -> bool:
+        """Insert all pages from one stream to another (4-arg stream overload, old order)."""
+        from aspose_pdf import Document
+
+        source_bytes = source.read()
+        source.seek(0)
+
+        with Document(source_bytes) as src_doc:
+            if position < 1:
+                raise AsposePdfException("position must be >= 1")
+            if position > len(src_doc.pages) + 1:
+                raise AsposePdfException(
+                    f"position must be <= {len(src_doc.pages) + 1}"
+                )
+
+        insert_bytes = insert_stream.read()
+        insert_stream.seek(0)
+
+        with Document(source_bytes) as target_doc:
+            with Document(insert_bytes) as insert_doc:
+                target_doc.insert_pages(position, insert_doc, list(range(1, len(insert_doc.pages) + 1)))
+            target_doc.save(destination)
+        return True
+
+    def _insert_streams_all_new(self, source: BinaryIO, position: int, insert_stream: BinaryIO, destination: BinaryIO) -> bool:
+        """Insert all pages from one stream to another (4-arg stream overload, new order)."""
+        return self._insert_streams_all(source, insert_stream, destination, position)
+
+    def _insert_streams_pages(self, source: BinaryIO, insert_stream: BinaryIO, destination: BinaryIO, pages: list[int], position: int) -> bool:
+        """Insert specific pages from one stream to another (5-arg stream overload, old order)."""
+        from aspose_pdf import Document
+
+        source_bytes = source.read()
+        source.seek(0)
+
+        with Document(source_bytes) as src_doc:
+            if position < 1:
+                raise AsposePdfException("position must be >= 1")
+            if position > len(src_doc.pages) + 1:
+                raise AsposePdfException(
+                    f"position must be <= {len(src_doc.pages) + 1}"
+                )
+
+        insert_bytes = insert_stream.read()
+        insert_stream.seek(0)
+
+        with Document(source_bytes) as target_doc:
+            with Document(insert_bytes) as insert_doc:
+                max_page = len(insert_doc.pages)
+                for p in pages:
+                    if p < 1 or p > max_page:
+                        raise AsposePdfException(
+                            f"Page {p} is out of range (document has {max_page} pages)"
+                        )
+                target_doc.insert_pages(position, insert_doc, pages)
+            target_doc.save(destination)
+        return True
+
+    def _insert_streams_pages_new(self, source: BinaryIO, position: int, insert_stream: BinaryIO, pages: list[int], destination: BinaryIO) -> bool:
+        """Insert specific pages from one stream to another (5-arg stream overload, new order)."""
+        return self._insert_streams_pages(source, insert_stream, destination, pages, position)
+
+    def _insert_streams_range(self, source: BinaryIO, position: int, insert_stream: BinaryIO, start_page: int, end_page: int, destination: BinaryIO) -> bool:
+        """Insert a range of pages from one stream to another (6-arg stream overload, new order)."""
+        from aspose_pdf import Document
+
+        source_bytes = source.read()
+        source.seek(0)
+
+        with Document(source_bytes) as target_doc:
+            if position < 1:
+                raise AsposePdfException("position must be >= 1")
+            if position > len(target_doc.pages) + 1:
+                raise AsposePdfException(
+                    f"position must be <= {len(target_doc.pages) + 1}"
+                )
+            insert_bytes = insert_stream.read()
+            insert_stream.seek(0)
+            with Document(insert_bytes) as insert_doc:
+                if start_page < 1:
+                    raise AsposePdfException(f"start_page must be >= 1, got {start_page}")
+                if end_page > len(insert_doc.pages):
+                    raise AsposePdfException(
+                        f"end_page ({end_page}) exceeds document page count ({len(insert_doc.pages)})"
+                    )
+                if start_page > end_page:
+                    raise AsposePdfException(
+                        f"start_page ({start_page}) cannot be greater than end_page ({end_page})"
+                    )
+                pages = list(range(start_page, end_page + 1))
+                target_doc.insert_pages(position, insert_doc, pages)
+            target_doc.save(destination)
+        return True
+
+    def _insert_streams_range_new(self, source: BinaryIO, position: int, insert_stream: BinaryIO, start_page: int, end_page: int, destination: BinaryIO) -> bool:
+        """Insert a range of pages from one stream to another (6-arg stream overload, new order)."""
+        return self._insert_streams_range(source, position, insert_stream, start_page, end_page, destination)
 
     def delete(
         self,

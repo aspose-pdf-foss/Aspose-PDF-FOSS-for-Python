@@ -285,3 +285,150 @@ def test_the_model_only_insert_is_gone():
     from aspose_pdf.engine.simple_pdf import SimplePdf
 
     assert not hasattr(SimplePdf, "insert_pages")
+
+
+# --- new overloads: 5-arg and 6-arg forms ------------------------------------
+
+
+@pytest.fixture
+def multi_page_documents(tmp_path: Path) -> tuple[Path, Path]:
+    """Create base document with 3 pages and insert document with 4 pages."""
+    base_path = tmp_path / "base_multi.pdf"
+    insert_path = tmp_path / "insert_multi.pdf"
+
+    # Base: 3 pages
+    base = Document()
+    for i in range(1, 4):
+        page = base.pages.add()
+        page.add_text(f"base page {i}", x=40, y=700)
+    base.save(str(base_path))
+
+    # Insert: 4 pages
+    insert = Document()
+    for i in range(1, 5):
+        page = insert.pages.add()
+        page.add_text(f"insert page {i}", x=40, y=700)
+    insert.save(str(insert_path))
+
+    return base_path, insert_path
+
+
+def test_insert_pages_with_page_range_5_arg(multi_page_documents, tmp_path):
+    """Test insert with 5 args: source, position, insert_file, pages list, destination."""
+    base_path, insert_path = multi_page_documents
+    output = tmp_path / "out_pages.pdf"
+
+    # Insert pages 2 and 3 from insert document at position 2 in base
+    editor = PdfFileEditor()
+    assert editor.insert(str(base_path), 2, str(insert_path), [2, 3], str(output)) is True
+
+    # Verify: [base page 1, insert page 2, insert page 3, base page 2, base page 3]
+    result = Document(str(output))
+    assert len(result.pages) == 5
+    assert "base page 1" in result.pages[1].extract_text()
+    assert "insert page 2" in result.pages[2].extract_text()
+    assert "insert page 3" in result.pages[3].extract_text()
+
+
+def test_insert_pages_with_page_range_6_arg(multi_page_documents, tmp_path):
+    """Test insert with 6 args: source, position, insert_file, start_page, end_page, destination."""
+    base_path, insert_path = multi_page_documents
+    output = tmp_path / "out_range.pdf"
+
+    # Insert pages 2-3 from insert document at position 2 in base
+    editor = PdfFileEditor()
+    assert editor.insert(str(base_path), 2, str(insert_path), 2, 3, str(output)) is True
+
+    # Verify: [base page 1, insert page 2, insert page 3, base page 2, base page 3]
+    result = Document(str(output))
+    assert len(result.pages) == 5
+    assert "insert page 2" in result.pages[2].extract_text()
+    assert "insert page 3" in result.pages[3].extract_text()
+
+
+def test_insert_single_page_as_int(multi_page_documents, tmp_path):
+    """Test that single page number still works (backward compatible)."""
+    base_path, insert_path = multi_page_documents
+    output = tmp_path / "out_single.pdf"
+
+    # Insert single page 2 at position 1
+    editor = PdfFileEditor()
+    assert editor.insert(str(base_path), 1, str(insert_path), 2, str(output)) is True
+
+    result = Document(str(output))
+    assert len(result.pages) == 4
+    assert "insert page 2" in result.pages[1].extract_text()
+
+
+def test_insert_page_range_invalid_page_numbers(multi_page_documents, tmp_path):
+    """Test that invalid page numbers raise appropriate errors."""
+    base_path, insert_path = multi_page_documents
+    output = tmp_path / "out_invalid.pdf"
+
+    editor = PdfFileEditor()
+
+    # Page 5 doesn't exist in 4-page document
+    result = editor.insert(str(base_path), 1, str(insert_path), 5, str(output))
+    assert result is False
+    assert editor.last_exception is not None
+    assert "Page 5" in str(editor.last_exception)
+
+
+def test_insert_page_range_out_of_order(multi_page_documents, tmp_path):
+    """Test that out-of-range page numbers raise errors."""
+    base_path, insert_path = multi_page_documents
+    output = tmp_path / "out_oor.pdf"
+
+    editor = PdfFileEditor()
+
+    # start_page > end_page
+    result = editor.insert(str(base_path), 1, str(insert_path), 3, 1, str(output))
+    assert result is False
+    assert editor.last_exception is not None
+    assert "start_page" in str(editor.last_exception) and "cannot be greater" in str(editor.last_exception)
+
+
+def test_insert_page_range_end_exceeds_document(multi_page_documents, tmp_path):
+    """Test that end_page beyond document page count raises error."""
+    base_path, insert_path = multi_page_documents
+    output = tmp_path / "out_exceed.pdf"
+
+    editor = PdfFileEditor()
+
+    # 5 > 4 pages in insert document
+    result = editor.insert(str(base_path), 1, str(insert_path), 1, 5, str(output))
+    assert result is False
+    assert editor.last_exception is not None
+    assert "end_page" in str(editor.last_exception)
+
+
+def test_insert_stream_with_page_range(multi_page_documents, tmp_path):
+    """Test insert with streams and page range."""
+    base_path, insert_path = multi_page_documents
+    output = tmp_path / "out_stream_pages.pdf"
+
+    with open(base_path, "rb") as src, open(insert_path, "rb") as insert, open(output, "wb") as dest:
+        editor = PdfFileEditor()
+        # Insert pages [1, 4] (first and last) from insert at position 1
+        assert editor.insert(src, 1, insert, [1, 4], dest) is True
+
+    result = Document(str(output))
+    assert len(result.pages) == 5
+    assert "insert page 1" in result.pages[1].extract_text()
+    assert "insert page 4" in result.pages[2].extract_text()
+
+
+def test_insert_stream_with_page_range_6_arg(multi_page_documents, tmp_path):
+    """Test insert with streams and 6-arg page range form."""
+    base_path, insert_path = multi_page_documents
+    output = tmp_path / "out_stream_range.pdf"
+
+    with open(base_path, "rb") as src, open(insert_path, "rb") as insert, open(output, "wb") as dest:
+        editor = PdfFileEditor()
+        # Insert pages 2-3 from insert at position 3
+        assert editor.insert(src, 3, insert, 2, 3, dest) is True
+
+    result = Document(str(output))
+    assert len(result.pages) == 5
+    assert "insert page 2" in result.pages[3].extract_text()
+    assert "insert page 3" in result.pages[4].extract_text()
