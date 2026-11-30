@@ -23,7 +23,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import Any, BinaryIO, ClassVar
+from typing import Any, BinaryIO, ClassVar, overload
 
 from aspose_pdf.exceptions import (
     PDF_OPERATION_ERRORS,
@@ -499,16 +499,247 @@ class PdfFileEditor:
         if self._disposed:
             raise AsposePdfException("Object has been disposed")
 
-    def concatenate(self, inputs: list[str], output: str) -> bool:
-        """Concatenate multiple PDF files into one.
+    @overload
+    def concatenate(self, src: str, dest: str) -> bool: ...
+    @overload
+    def concatenate(self, src: Path, dest: Path) -> bool: ...
+    @overload
+    def concatenate(
+        self, first: str, second: str, output: str
+    ) -> bool: ...
+    @overload
+    def concatenate(
+        self, first: str, second: str, blank_page_file: str, output: str
+    ) -> bool: ...
+    @overload
+    def concatenate(self, inputs: list[str], output: str) -> bool: ...
+    @overload
+    def concatenate(
+        self, first: BinaryIO, second: BinaryIO, output: BinaryIO
+    ) -> bool: ...
+    @overload
+    def concatenate(
+        self,
+        first: BinaryIO,
+        second: BinaryIO,
+        blank_page_stream: BinaryIO,
+        output: BinaryIO,
+    ) -> bool: ...
+    @overload
+    def concatenate(self, inputs: list[BinaryIO], output: BinaryIO) -> bool: ...
+    def concatenate(self, *args: Any) -> bool:
+        """Concatenate PDF files or streams.
+
+        This method has several overloads matching Aspose.PDF for Python via .NET:
+
+        **File-based overloads:**
+        - ``concatenate(src, dest)`` - Copy a single file to destination.
+        - ``concatenate(first_input_file, sec_input_file, output_file)`` -
+          Concatenate two files into one.
+        - ``concatenate(first_input_file, sec_input_file, blank_page_file, output_file)`` -
+          Concatenate two files with a blank page from a third file.
+        - ``concatenate(input_files, output_file)`` - Concatenate a list of files.
+
+        **Stream-based overloads:**
+        - ``concatenate(input_stream, output_stream)`` - Copy a single stream to output.
+        - ``concatenate(first_input_stream, sec_input_stream, output_stream)`` -
+          Concatenate two streams into one.
+        - ``concatenate(first_input_stream, sec_input_stream, blank_page_stream, output_stream)`` -
+          Concatenate two streams with a blank page from a third stream.
+        - ``concatenate(input_streams, output_stream)`` - Concatenate a list of streams.
 
         Args:
-            inputs: List of input file paths
-            output: Output file path
+            *args: Variable arguments depending on the overload used.
+                   File paths can be strings or pathlib.Path objects.
 
         Returns:
-            True on success, False on failure
+            True on success, False on failure (and :attr:`last_exception` says why).
+
+        Examples
+        --------
+        Copy a single file::
+
+            pdf_editor.concatenate("source.pdf", "output.pdf")
+
+        Concatenate two files::
+
+            pdf_editor.concatenate("file1.pdf", "file2.pdf", "output.pdf")
+
+        Concatenate files with a blank page::
+
+            pdf_editor.concatenate("file1.pdf", "file2.pdf", "blank.pdf", "output.pdf")
+
+        Concatenate a list of files::
+
+            pdf_editor.concatenate(["a.pdf", "b.pdf", "c.pdf"], "output.pdf")
         """
+        try:
+            self._ensure_not_disposed()
+            self._operation_start()
+
+            # Detect overload based on argument count and types
+            arg_count = len(args)
+
+            # Helper to check if arg is a file path (str or Path)
+            def _is_path(arg: Any) -> bool:
+                return isinstance(arg, (str, Path))
+
+            # 3-arg file: str|Path, str|Path, str|Path
+            if (
+                arg_count == 3
+                and _is_path(args[0])
+                and _is_path(args[1])
+                and _is_path(args[2])
+            ):
+                return self._concatenate_files_two(
+                    str(args[0]), str(args[1]), str(args[2])
+                )
+
+            # 4-arg file: str|Path, str|Path, str|Path, str|Path
+            if (
+                arg_count == 4
+                and _is_path(args[0])
+                and _is_path(args[1])
+                and _is_path(args[2])
+                and _is_path(args[3])
+            ):
+                return self._concatenate_files_two_with_blank(
+                    str(args[0]), str(args[1]), str(args[2]), str(args[3])
+                )
+
+            # 2-arg file: str|Path, str|Path (single source to dest)
+            if (
+                arg_count == 2
+                and _is_path(args[0])
+                and _is_path(args[1])
+            ):
+                return self._concatenate_files_list([str(args[0])], str(args[1]))
+
+            # 2-arg file: list[str|Path], str|Path
+            if (
+                arg_count == 2
+                and isinstance(args[0], list)
+                and _is_path(args[1])
+                and all(_is_path(item) for item in args[0])
+            ):
+                return self._concatenate_files_list(
+                    [str(item) for item in args[0]], str(args[1])
+                )
+
+            # 3-arg stream: BinaryIO, BinaryIO, BinaryIO (last is writable)
+            if (
+                arg_count == 3
+                and hasattr(args[0], "read")
+                and hasattr(args[1], "read")
+                and hasattr(args[2], "write")
+            ):
+                return self._concatenate_streams_two(args[0], args[1], args[2])
+
+            # 4-arg stream: BinaryIO, BinaryIO, BinaryIO, BinaryIO (last is writable)
+            if (
+                arg_count == 4
+                and hasattr(args[0], "read")
+                and hasattr(args[1], "read")
+                and hasattr(args[2], "read")
+                and hasattr(args[3], "write")
+            ):
+                return self._concatenate_streams_two_with_blank(
+                    args[0], args[1], args[2], args[3]
+                )
+
+            # 2-arg stream: BinaryIO, BinaryIO (single stream to stream)
+            if (
+                arg_count == 2
+                and hasattr(args[0], "read")
+                and hasattr(args[1], "write")
+            ):
+                return self._concatenate_streams_list([args[0]], args[1])
+
+            # 2-arg stream: list[BinaryIO], BinaryIO (last is writable)
+            if (
+                arg_count == 2
+                and isinstance(args[0], list)
+                and hasattr(args[1], "write")
+                and all(hasattr(item, "read") for item in args[0])
+            ):
+                return self._concatenate_streams_list(args[0], args[1])
+
+            # Unknown signature
+            raise TypeError(
+                "concatenate() received an unsupported signature. Valid overloads: "
+                "concatenate(src, dest), "
+                "concatenate(first, second, output), "
+                "concatenate(first, second, blank, output), "
+                "concatenate([inputs...], output) for files; "
+                "concatenate(stream_in, stream_out), "
+                "concatenate(first, second, output), "
+                "concatenate(first, second, blank, output), "
+                "concatenate([streams...], output) for streams."
+            )
+
+        except PDF_OPERATION_ERRORS as exc:
+            # Let "unknown signature" TypeErrors propagate; catch others
+            if isinstance(exc, TypeError) and "concatenate() received an unsupported signature" in str(exc):
+                raise
+            return self._operation_fail(exc)
+        except TypeError:
+            raise
+
+    def _concatenate_files_two(self, first: str, second: str, output: str) -> bool:
+        """Concatenate two files (3-arg file overload)."""
+        from aspose_pdf.engine.simple_pdf import SimplePdf
+
+        docs: list[Any] = []
+        result: Any = None
+        try:
+            docs.append(SimplePdf.from_file(first))
+            docs.append(SimplePdf.from_file(second))
+
+            result = SimplePdf.merge(*docs)
+            result.save(output)
+            return True
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+        finally:
+            for d in docs:
+                try:
+                    d.dispose()
+                except PDF_OPERATION_ERRORS as exc:
+                    logger.warning(
+                        "PdfFileEditor: dispose failed during concatenate cleanup: %s",
+                        exc,
+                    )
+            if result is not None:
+                try:
+                    result.dispose()
+                except PDF_OPERATION_ERRORS as exc:
+                    logger.warning(
+                        "PdfFileEditor: dispose failed for merged result: %s",
+                        exc,
+                    )
+
+    def _concatenate_files_two_with_blank(
+        self, first: str, second: str, blank_page_file: str, output: str
+    ) -> bool:
+        """Concatenate two files with a blank page from a third file (4-arg file overload)."""
+        from aspose_pdf import Document
+
+        # Load the blank page file and add its first page to the result
+        with Document(first) as doc1:
+            with Document(second) as doc2:
+                # Combine documents first
+                combined = Document.concatenate([doc1, doc2])
+
+                # Add blank page from third file (use its first page as blank)
+                with Document(blank_page_file) as blank_doc:
+                    # Add all pages from blank_doc to combined
+                    combined.append(blank_doc)
+
+                combined.save(output)
+        return True
+
+    def _concatenate_files_list(self, inputs: list[str], output: str) -> bool:
+        """Concatenate a list of files (2-arg list overload)."""
         self._ensure_not_disposed()
         self._operation_start()
         docs: list[Any] = []
@@ -539,6 +770,78 @@ class PdfFileEditor:
                 except PDF_OPERATION_ERRORS as exc:
                     logger.warning(
                         "PdfFileEditor: dispose failed for merged result: %s",
+                        exc,
+                    )
+
+    def _concatenate_streams_two(
+        self, first: BinaryIO, second: BinaryIO, output: BinaryIO
+    ) -> bool:
+        """Concatenate two streams (3-arg stream overload)."""
+        from aspose_pdf import Document
+
+        first_bytes = first.read()
+        first.seek(0)
+        second_bytes = second.read()
+        second.seek(0)
+
+        with Document(first_bytes) as doc1:
+            with Document(second_bytes) as doc2:
+                combined = Document.concatenate([doc1, doc2])
+                combined.save(output)
+        return True
+
+    def _concatenate_streams_two_with_blank(
+        self,
+        first: BinaryIO,
+        second: BinaryIO,
+        blank_page_stream: BinaryIO,
+        output: BinaryIO,
+    ) -> bool:
+        """Concatenate two streams with a blank page from a third stream (4-arg stream overload)."""
+        from aspose_pdf import Document
+
+        first_bytes = first.read()
+        first.seek(0)
+        second_bytes = second.read()
+        second.seek(0)
+        blank_bytes = blank_page_stream.read()
+        blank_page_stream.seek(0)
+
+        with Document(first_bytes) as doc1:
+            with Document(second_bytes) as doc2:
+                combined = Document.concatenate([doc1, doc2])
+
+                with Document(blank_bytes) as blank_doc:
+                    combined.append(blank_doc)
+
+                combined.save(output)
+        return True
+
+    def _concatenate_streams_list(
+        self, inputs: list[BinaryIO], output: BinaryIO
+    ) -> bool:
+        """Concatenate a list of streams (2-arg stream overload)."""
+        from aspose_pdf import Document
+
+        input_docs: list[Any] = []
+        try:
+            for inp in inputs:
+                inp_bytes = inp.read()
+                inp.seek(0)
+                input_docs.append(Document(inp_bytes))
+
+            combined = Document.concatenate(input_docs)
+            combined.save(output)
+            return True
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+        finally:
+            for d in input_docs:
+                try:
+                    d.dispose()
+                except PDF_OPERATION_ERRORS as exc:
+                    logger.warning(
+                        "PdfFileEditor: dispose failed during concatenate cleanup: %s",
                         exc,
                     )
 
