@@ -9,6 +9,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add `Document.decrypt()` without password argument.** Made the `password` parameter optional in `Document.decrypt()`. When omitted, the method uses the password that was used to open the document, or the user password that was set when the document was encrypted in this session. This matches Aspose.PDF for Python via .NET's API, enabling code like `document.decrypt()` to run unchanged. The existing `decrypt(password)` form continues to work unchanged.
+
 - **Add `Direction` enumeration and `Document.direction` property.** Added `Direction` as an enumeration for text direction with values `LEFT_TO_RIGHT` (L2R) and `RIGHT_TO_LEFT` (R2L), matching Aspose.PDF for Python via .NET's API. Added a `direction` property to `Document` that provides a compatibility alias for `viewer_preferences.direction`, allowing code like `document.direction = ap.Direction.R2L` to run unchanged. The `Direction` class is also exported at package level.
 
 - **Add `AnnotationCollection.add(annotation, consider_rotation)` overload.** Added a new calling form to `AnnotationCollection.add()` that accepts an existing `Annotation` object and an optional `consider_rotation` boolean. The method copies the annotation's subtype, rectangle, contents, title, appearance, and properties to a new annotation on the target page. If `consider_rotation` is ``True``, the rectangle is recalculated based on the target page's rotation. This enables code written for Aspose.PDF for Python via .NET to use `page.annotations.add(existing_annotation, True)` without raising `TypeError`. The existing `add(subtype, rect, contents, **kwargs)` form continues to work unchanged.

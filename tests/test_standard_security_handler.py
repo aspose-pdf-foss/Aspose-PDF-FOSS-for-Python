@@ -361,3 +361,70 @@ def test_changing_passwords_on_an_unprotected_document_uses_the_defaults(
     reopened = Document(str(_saved(document, tmp_path)), password="new-user")
     assert _cipher(reopened) == "AES-256"
     assert reopened.permissions == -4
+
+
+# ---------------------------------------------------------------------------
+# decrypt() without password argument
+# ---------------------------------------------------------------------------
+
+
+def test_decrypt_without_password_uses_the_opening_password(tmp_path: Path) -> None:
+    """Calling decrypt() without arguments uses the password that opened the document."""
+    document = Document(FIXTURES / "fixtures_encrypted_aes_256_r6.pdf", password="user")
+    document.decrypt()
+    plain = Document(str(_saved(document, tmp_path)))
+    assert not plain.is_encrypted
+    assert b"SECRET42" in plain.pages[1].content
+
+
+def test_decrypt_without_password_uses_the_user_password_set_in_this_session(
+    tmp_path: Path,
+) -> None:
+    """A document encrypted in this session uses its user password for decrypt()."""
+    document = Document()
+    page = document.pages.add()
+    page.add_text("SECRET42", 20, 20)
+    document.encrypt("user", "owner", permissions=-24)
+    document.decrypt()
+    plain = Document(str(_saved(document, tmp_path)))
+    assert not plain.is_encrypted
+    assert b"SECRET42" in plain.pages[1].content
+
+
+def test_decrypt_without_password_works_with_owner_password_as_well(
+    tmp_path: Path,
+) -> None:
+    """decrypt() without arguments works when the document was opened with owner password."""
+    document = Document(FIXTURES / "fixtures_encrypted_aes_256_r6.pdf", password="owner")
+    document.decrypt()
+    plain = Document(str(_saved(document, tmp_path)))
+    assert not plain.is_encrypted
+    assert b"SECRET42" in plain.pages[1].content
+
+
+def test_decrypt_without_password_on_unprotected_document_is_noop() -> None:
+    """Calling decrypt() without arguments on an unprotected document succeeds."""
+    document = Document()
+    document.pages.add()
+    document.decrypt()
+    assert not document.is_encrypted
+
+
+def test_decrypt_without_password_refuses_wrong_opening_password() -> None:
+    """decrypt() without arguments fails when the stored password doesn't match."""
+    document = Document(FIXTURES / "fixtures_encrypted_aes_256_r6.pdf", password="user")
+    document._password = "wrong-password"
+    with pytest.raises(PdfSecurityException):
+        document.decrypt()
+
+
+def test_decrypt_without_password_on_encrypted_document_loaded_without_password(
+    tmp_path: Path,
+) -> None:
+    """A document loaded without password (encrypted with owner-only) can be decrypted."""
+    document = Document(FIXTURES / "fixtures_encrypted_owner_only.pdf")
+    assert document.is_encrypted
+    document.decrypt()
+    plain = Document(str(_saved(document, tmp_path)))
+    assert not plain.is_encrypted
+    assert b"SECRET42" in plain.pages[1].content
