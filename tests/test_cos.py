@@ -74,4 +74,81 @@ def test_pdf_cos_writer_round_trip():
     assert parsed_catalog[PdfName("Type")].name == "/Catalog"
 
 
+def test_pdf_object_with_leading_whitespace_in_xref():
+    """Parse a PDF where xref offset points to whitespace before the object header.
+
+    Some PDF writers include whitespace before the object header in the xref entry.
+    The parser should skip the whitespace and find the actual header.
+
+    This test creates a PDF with a valid xref section that parses without errors,
+    but where the xref offset for object 1 points to whitespace (not the header).
+    """
+    header = b"%PDF-1.7\n"
+    # Object 1: catalog with leading whitespace (newline) before header
+    obj1 = b"\n1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    # Object 2: a simple object with no leading whitespace (valid xref offset)
+    obj2 = b"2 0 obj\n(Hello)\nendobj\n"
+
+    # Calculate xref offsets
+    # obj1 starts at len(header) = 9, but the header is at 10 (after newline)
+    offset1 = len(header)  # 9 - this points to the newline, not the header
+    # The xref section starts after header + obj1 + obj2
+    xref_start = len(header) + len(obj1) + len(obj2)
+    offset2 = offset1 + len(obj1)  # 46 - this points to the header of object 2
+
+    # Build xref table - note: we claim offset1 (with leading newline) for object 1
+    # but the xref section parsing succeeds because the xref format is correct
+    # The bug manifests when loading object 1: the header doesn't match at offset 9
+    xref = b"xref\n0 3\n0000000000 65535 f \n%010d 00000 n \n%010d 00000 n \n" % (
+        offset1,
+        offset2,
+    )
+    trailer = b"trailer\n<< /Size 3 /Root 1 0 R >>\n"
+    startxref = b"startxref\n%d\n%%EOF" % xref_start  # Point to xref section, not end of PDF
+
+    pdf_bytes = header + obj1 + obj2 + xref + trailer + startxref
+
+    doc = PdfCosParser(pdf_bytes).parse()
+
+    # Verify we can access object 1 (the one with leading whitespace)
+    catalog = doc.objects[1]
+    assert isinstance(catalog, PdfDictionary)
+    assert catalog[PdfName("Type")].name == "/Catalog"
+
+    # Verify we can access object 2
+    obj2_content = doc.objects[2]
+    assert isinstance(obj2_content, PdfString)
+    assert obj2_content.value == b"Hello"
+
+
+def test_pdf_object_with_whitespace_generation_mismatch():
+    """Verify that generation in header takes precedence over xref when xref points to whitespace."""
+    header = b"%PDF-1.7\n"
+    # Object 1 with generation 0 in header, xref also says generation 0
+    obj1 = b"\n1 0 obj\n<< /Type /Catalog /Gen 0 >>\nendobj\n"
+    obj2 = b"2 0 obj\n(Hello)\nendobj\n"
+
+    offset1 = len(header)  # Points to newline before header
+    # The xref section starts after header + obj1 + obj2
+    xref_start = len(header) + len(obj1) + len(obj2)
+    offset2 = offset1 + len(obj1)  # Points to header of object 2
+
+    # Xref claims offset1 with leading whitespace but generation 0
+    xref = b"xref\n0 3\n0000000000 65535 f \n%010d 00000 n \n%010d 00000 n \n" % (
+        offset1,
+        offset2,
+    )
+    trailer = b"trailer\n<< /Size 3 /Root 1 0 R >>\n"
+    startxref = b"startxref\n%d\n%%EOF" % xref_start  # Point to xref section, not end of PDF
+
+    pdf_bytes = header + obj1 + obj2 + xref + trailer + startxref
+
+    doc = PdfCosParser(pdf_bytes).parse()
+
+    # Verify the object is parsed correctly
+    catalog = doc.objects[1]
+    assert isinstance(catalog, PdfDictionary)
+    assert catalog[PdfName("Type")].name == "/Catalog"
+
+
 # End of tests

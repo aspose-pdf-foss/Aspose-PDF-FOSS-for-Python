@@ -1514,8 +1514,12 @@ class LazyPdfObjectStore(MutableMapping[int, Any]):
         gen = 0
         offset = self._xref_offsets.get(obj_num)
         if offset is not None:
-            header = _OBJECT_HEADER_RE.match(self._parser._data, offset)
-            if header is not None:
+            # Skip leading whitespace and comments to find the actual object header.
+            # Some PDF writers include whitespace or comments before the header.
+            pos = _skip_pdf_whitespace_and_comments(self._parser._data, offset, len(self._parser._data))
+            header = _OBJECT_HEADER_RE.match(self._parser._data, pos)
+            # Only use the header if it matches the expected object number
+            if header is not None and int(header.group(1)) == obj_num:
                 gen = int(header.group(2))
         self._object_decryptor(obj_num, gen, obj)
 
@@ -1541,14 +1545,17 @@ class LazyPdfObjectStore(MutableMapping[int, Any]):
 
     def _load_uncompressed(self, obj_num: int) -> Any:
         off = self._xref_offsets[obj_num]
-        header = _OBJECT_HEADER_RE.match(self._parser._data, off)
+        # Skip leading whitespace and comments to find the actual object header.
+        # Some PDF writers include whitespace or comment lines before the header in the xref offset.
+        pos = _skip_pdf_whitespace_and_comments(self._parser._data, off, len(self._parser._data))
+        header = _OBJECT_HEADER_RE.match(self._parser._data, pos)
         generation = self._parser._generations.get(obj_num, 0)
         if header is None or (int(header[1]), int(header[2])) != (obj_num, generation):
             raise PdfParseException(
                 f"Object {obj_num} generation {generation} disagrees with its header at byte offset {off}"
             )
         try:
-            obj = self._parser._parse_object_at(off)
+            obj = self._parser._parse_object_at(pos)
         except PdfParseException:
             raise
         except (ValueError, IndexError) as e:
