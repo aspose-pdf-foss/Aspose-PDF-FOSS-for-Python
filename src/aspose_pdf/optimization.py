@@ -3,8 +3,44 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
 
-__all__ = ["OptimizationOptions"]
+__all__ = ["ImageCompressionOptions", "ImageEncoding", "OptimizationOptions"]
+
+
+class ImageEncoding(Enum):
+    """Image encoding types.
+
+    Values:
+        UNCHANGED: Don't change encoding
+        JPEG: JPEG (DCT) encoding
+        FLATE: Flate encoding
+        JPEG2000: JPEG2000 (JPX) encoding
+    """
+
+    UNCHANGED = "UNCHANGED"
+    JPEG = "JPEG"
+    FLATE = "FLATE"
+    JPEG2000 = "JPEG2000"
+
+
+@dataclass(slots=True)
+class ImageCompressionOptions:
+    """Options for image compression.
+
+    Attributes:
+        encoding: The image encoding type to use. Defaults to UNCHANGED.
+        compress_images: Whether to compress images. Defaults to True.
+        image_quality: Quality for JPEG compression (1-100). Defaults to 90.
+    """
+
+    encoding: ImageEncoding = ImageEncoding.UNCHANGED
+    compress_images: bool = True
+    image_quality: int = 90
+
+    def __post_init__(self) -> None:
+        if not (1 <= self.image_quality <= 100):
+            raise ValueError("image_quality must be between 1 and 100")
 
 
 @dataclass(slots=True)
@@ -22,6 +58,7 @@ class OptimizationOptions:
     compress_fonts: bool = True
     use_object_streams: bool = True
     subset_fonts: bool = False
+    image_compression_options: ImageCompressionOptions | None = None
 
     def __post_init__(self) -> None:
         if self.image_compression_quality is not None and not (
@@ -32,9 +69,13 @@ class OptimizationOptions:
             raise ValueError("image_max_dimension must be a positive pixel count")
         if self.image_target_dpi is not None and self.image_target_dpi <= 0:
             raise ValueError("image_target_dpi must be a positive DPI value")
+        if self.image_compression_options is None:
+            self.image_compression_options = ImageCompressionOptions()
+        else:
+            self.image_compression_options.__post_init__()
 
     def to_dict(self) -> dict[str, object]:
-        return {
+        result = {
             "remove_unused_objects": self.remove_unused_objects,
             "remove_unused_streams": self.remove_unused_streams,
             "allow_reuse_page_content": self.allow_reuse_page_content,
@@ -49,6 +90,13 @@ class OptimizationOptions:
             "use_object_streams": self.use_object_streams,
             "subset_fonts": self.subset_fonts,
         }
+        if self.image_compression_options is not None:
+            result["image_compression_options"] = {
+                "encoding": self.image_compression_options.encoding.value,
+                "compress_images": self.image_compression_options.compress_images,
+                "image_quality": self.image_compression_options.image_quality,
+            }
+        return result
 
     @classmethod
     def from_dict(cls, data: dict[str, object]) -> OptimizationOptions:
@@ -61,11 +109,32 @@ class OptimizationOptions:
         The valid keys are derived from :meth:`to_dict`, ensuring automatic
         alignment when new fields are added to the class.
         """
-        # Derive valid keys from to_dict() to stay in sync with class fields
-        valid_keys = set(cls().to_dict().keys())
+        # The valid keys include image_compression_options even if it's None
+        # in the default to_dict() output, because it's a valid field
+        base_keys = set(cls().to_dict().keys())
+        valid_keys = base_keys | {"image_compression_options"}
 
         # Filter to only valid keys, ignoring unrecognized ones
         filtered_data = {k: v for k, v in data.items() if k in valid_keys}
+
+        # Handle image_compression_options
+        if "image_compression_options" in filtered_data:
+            ico_data = filtered_data.pop("image_compression_options")
+            if isinstance(ico_data, dict):
+                ico_kwargs: dict[str, object] = {}
+                if "encoding" in ico_data:
+                    ico_kwargs["encoding"] = ImageEncoding(ico_data["encoding"])
+                if "compress_images" in ico_data:
+                    ico_kwargs["compress_images"] = ico_data["compress_images"]
+                if "image_quality" in ico_data:
+                    ico_kwargs["image_quality"] = ico_data["image_quality"]
+                filtered_data["image_compression_options"] = ImageCompressionOptions(
+                    **ico_kwargs
+                )
+            else:
+                raise ValueError(
+                    "image_compression_options must be a dict or None"
+                )
 
         # Validate types for boolean fields
         bool_fields = {

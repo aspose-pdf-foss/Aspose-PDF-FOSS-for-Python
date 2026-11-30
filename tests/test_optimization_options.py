@@ -701,3 +701,204 @@ def test_from_dict_empty_dict_uses_all_defaults():
     assert opts.compress_fonts is True
     assert opts.use_object_streams is True
     assert opts.subset_fonts is False
+
+
+# ---------------------------------------------------------------------------
+# ImageEncoding enum
+# ---------------------------------------------------------------------------
+
+
+def test_image_encoding_has_expected_values():
+    """Test that ImageEncoding has all expected values."""
+    from aspose_pdf.optimization import ImageEncoding
+
+    assert ImageEncoding.UNCHANGED.value == "UNCHANGED"
+    assert ImageEncoding.JPEG.value == "JPEG"
+    assert ImageEncoding.FLATE.value == "FLATE"
+    assert ImageEncoding.JPEG2000.value == "JPEG2000"
+
+
+def test_image_encoding_importable_from_aspose_pdf():
+    """Test that ImageEncoding is importable from aspose_pdf.optimization."""
+    from aspose_pdf import optimization
+
+    assert optimization.ImageEncoding.UNCHANGED is not None
+    assert optimization.ImageEncoding.JPEG is not None
+    assert optimization.ImageEncoding.FLATE is not None
+    assert optimization.ImageEncoding.JPEG2000 is not None
+
+
+# ---------------------------------------------------------------------------
+# ImageCompressionOptions dataclass
+# ---------------------------------------------------------------------------
+
+
+def test_image_compression_options_defaults():
+    """Test that ImageCompressionOptions has correct defaults."""
+    from aspose_pdf.optimization import ImageCompressionOptions
+
+    ico = ImageCompressionOptions()
+    assert ico.encoding.value == "UNCHANGED"
+    assert ico.compress_images is True
+    assert ico.image_quality == 90
+
+
+def test_image_compression_options_custom_values():
+    """Test that ImageCompressionOptions accepts custom values."""
+    from aspose_pdf.optimization import ImageCompressionOptions, ImageEncoding
+
+    ico = ImageCompressionOptions(
+        encoding=ImageEncoding.FLATE,
+        compress_images=False,
+        image_quality=75,
+    )
+    assert ico.encoding.value == "FLATE"
+    assert ico.compress_images is False
+    assert ico.image_quality == 75
+
+
+def test_image_compression_options_invalid_quality():
+    """Test that ImageCompressionOptions rejects invalid quality values."""
+    from aspose_pdf.optimization import ImageCompressionOptions
+
+    with pytest.raises(ValueError, match="image_quality must be between 1 and 100"):
+        ImageCompressionOptions(image_quality=0)
+
+    with pytest.raises(ValueError, match="image_quality must be between 1 and 100"):
+        ImageCompressionOptions(image_quality=101)
+
+
+def test_image_compression_options_in_optimization_options():
+    """Test that OptimizationOptions has image_compression_options attribute."""
+    from aspose_pdf.optimization import (
+        ImageCompressionOptions,
+        ImageEncoding,
+        OptimizationOptions,
+    )
+
+    opts = OptimizationOptions()
+    # Default is a non-None ImageCompressionOptions with UNCHANGED encoding
+    assert opts.image_compression_options is not None
+    assert opts.image_compression_options.encoding.value == "UNCHANGED"
+
+    # Can also be set to a custom value
+    ico = ImageCompressionOptions(encoding=ImageEncoding.FLATE)
+    opts.image_compression_options = ico
+    assert opts.image_compression_options is ico
+    assert opts.image_compression_options.encoding.value == "FLATE"
+
+
+def test_image_compression_options_encoding_assignment():
+    """Test that image_compression_options.encoding can be set."""
+    from aspose_pdf.optimization import (
+        ImageCompressionOptions,
+        ImageEncoding,
+        OptimizationOptions,
+    )
+
+    opts = OptimizationOptions()
+    opts.image_compression_options = ImageCompressionOptions()
+    opts.image_compression_options.encoding = ImageEncoding.FLATE
+
+    assert opts.image_compression_options.encoding == ImageEncoding.FLATE
+
+
+# ---------------------------------------------------------------------------
+# OptimizationOptions to_dict/from_dict with image_compression_options
+# ---------------------------------------------------------------------------
+
+
+def test_optimization_options_to_dict_with_image_compression_options():
+    """Test that to_dict includes image_compression_options."""
+    from aspose_pdf.optimization import (
+        ImageCompressionOptions,
+        ImageEncoding,
+        OptimizationOptions,
+    )
+
+    opts = OptimizationOptions()
+    opts.image_compression_options = ImageCompressionOptions(
+        encoding=ImageEncoding.FLATE,
+        compress_images=True,
+        image_quality=80,
+    )
+
+    d = opts.to_dict()
+
+    assert "image_compression_options" in d
+    assert d["image_compression_options"]["encoding"] == "FLATE"
+    assert d["image_compression_options"]["compress_images"] is True
+    assert d["image_compression_options"]["image_quality"] == 80
+
+
+def test_optimization_options_from_dict_with_image_compression_options():
+    """Test that from_dict reconstructs image_compression_options."""
+    from aspose_pdf.optimization import ImageEncoding, OptimizationOptions
+
+    data = {
+        "remove_unused_objects": True,
+        "image_compression_options": {
+            "encoding": "JPEG2000",
+            "compress_images": False,
+            "image_quality": 60,
+        },
+    }
+
+    opts = OptimizationOptions.from_dict(data)
+
+    assert opts.image_compression_options is not None
+    assert opts.image_compression_options.encoding == ImageEncoding.JPEG2000
+    assert opts.image_compression_options.compress_images is False
+    assert opts.image_compression_options.image_quality == 60
+
+
+def test_optimization_options_from_dict_empty_image_compression_options():
+    """Test that from_dict handles missing image_compression_options."""
+    from aspose_pdf.optimization import OptimizationOptions
+
+    opts = OptimizationOptions.from_dict({"remove_unused_objects": False})
+
+    # When not provided, image_compression_options defaults to ImageCompressionOptions()
+    assert opts.image_compression_options is not None
+    assert opts.image_compression_options.encoding.value == "UNCHANGED"
+
+
+def test_optimization_options_from_dict_invalid_image_compression_options():
+    """Test that from_dict rejects non-dict image_compression_options."""
+    from aspose_pdf.optimization import OptimizationOptions
+
+    with pytest.raises(ValueError, match="image_compression_options must be a dict or None"):
+        OptimizationOptions.from_dict({"image_compression_options": "invalid"})
+
+    with pytest.raises(ValueError, match="image_compression_options must be a dict or None"):
+        OptimizationOptions.from_dict({"image_compression_options": 123})
+
+
+def test_image_compression_options_none_in_constructor_works():
+    """Test that passing image_compression_options=None to the constructor works.
+
+    On the base commit, this would raise TypeError because image_compression_options
+    doesn't exist. With our change, it accepts the value and replaces it with a
+    default ImageCompressionOptions() in __post_init__.
+    """
+    from aspose_pdf.optimization import (
+        ImageCompressionOptions,
+        ImageEncoding,
+        OptimizationOptions,
+    )
+
+    # Pass None explicitly - should be replaced with default ImageCompressionOptions
+    opts = OptimizationOptions(image_compression_options=None)
+    assert opts.image_compression_options is not None
+    assert opts.image_compression_options.encoding.value == "UNCHANGED"
+    assert opts.image_compression_options.compress_images is True
+    assert opts.image_compression_options.image_quality == 90
+
+    # Can also override the defaults
+    opts2 = OptimizationOptions(image_compression_options=ImageCompressionOptions(
+        encoding=ImageEncoding.JPEG,
+        compress_images=True,
+        image_quality=85,
+    ))
+    assert opts2.image_compression_options.encoding.value == "JPEG"
+    assert opts2.image_compression_options.image_quality == 85

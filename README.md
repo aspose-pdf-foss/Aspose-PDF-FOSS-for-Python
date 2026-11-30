@@ -2134,6 +2134,8 @@ and delete workflows. 277 public types are organized by module below.
 | `OfdLoadOptions` | Options for loading OFD files. |
 | `OperationResult` | A single result produced by a plugin. |
 | `OptimizationOptions` | OptimizationOptions lets developers control stream compression, removal of unused objects, image down‑sampling, and other cleanup actions when optimizing PDFs. |
+| `ImageEncoding` | Enumeration of supported image encoding types: UNCHANGED, JPEG, FLATE, JPEG2000. |
+| `ImageCompressionOptions` | Container for image compression settings including encoding type, compression toggle, and JPEG quality. |
 | `OptimizeOptions` | Options for :class:`Optimizer`. |
 | `Optimizer` | Optimize each input PDF (compression + unused-object cleanup). |
 | `OutlineCollection` | Top-level collection of :class:`OutlineItem` bookmarks. |
