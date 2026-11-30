@@ -442,7 +442,7 @@ def _link_matches(
             budget.check(
                 len(matches) + 1, "max_container_items", "auto-link page matches"
             )
-            fragment = TextFragment(index, value, start, end)
+            fragment = TextFragment(index + 1, value, start, end)
             matches.append((fragment, uri))
             by_text[value].append(fragment)
         if not matches:

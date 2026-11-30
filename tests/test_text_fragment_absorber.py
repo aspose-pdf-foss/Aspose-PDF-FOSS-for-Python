@@ -75,6 +75,21 @@ class TestTextFragment:
         frag = TextFragment(3, "world", 7)
         assert "world" in repr(frag)
 
+    def test_page_index_zero_raises_value_error(self):
+        """page_index must be one-based; 0 is not a valid page index."""
+        with pytest.raises(ValueError, match="page_index must be a one-based page number"):
+            TextFragment(0, "test")
+
+    def test_page_index_zero_keyword_raises_value_error(self):
+        """page_index must be one-based; 0 is not a valid page index when passed as kwarg."""
+        with pytest.raises(ValueError, match="page_index must be a one-based page number"):
+            TextFragment(page_index=0, text="test")
+
+    def test_page_index_negative_raises_value_error(self):
+        """Negative page indices are invalid for one-based indexing."""
+        with pytest.raises(ValueError, match="page_index must be a one-based page number"):
+            TextFragment(-1, "test")
+
 
 class TestTextFragmentAsposeNetApi:
     """Test Aspose.PDF for Python via .NET API compatibility."""

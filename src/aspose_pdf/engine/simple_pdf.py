@@ -626,7 +626,7 @@ class TextFragmentAbsorber:
                     # Split into fragments by newline
                     for line in text.split("\n"):
                         if line.strip():
-                            self.fragments.append(TextFragment(page_idx, line.strip()))
+                            self.fragments.append(TextFragment(page_idx + 1, line.strip()))
             except PdfResourceLimitException:
                 raise
             except CONTENT_PARSER_RECOVERABLE:

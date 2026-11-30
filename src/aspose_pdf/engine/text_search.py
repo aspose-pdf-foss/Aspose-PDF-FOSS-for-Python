@@ -113,14 +113,14 @@ def search(
                 _text_size(value, budget) for value in (matched, before, after)
             )
             budget.check(total_text, "max_total_decoded_bytes", "search result text")
-            fragments.append(TextFragment(index, matched, start, end))
+            fragments.append(TextFragment(index + 1, matched, start, end))
             contexts.append((before, after))
         # Placement does not bind the fragments to a write-through edit session.
         placer._place(Page._from_index(document, index), fragments)
         for fragment, (before, after) in zip(fragments, contexts, strict=True):
             results.append(
                 TextSearchMatch(
-                    index,
+                    index + 1,
                     fragment.text,
                     fragment.start,
                     fragment.end,
@@ -139,7 +139,7 @@ def search(
 
 def _record(match: TextSearchMatch) -> dict:
     return dict(
-        page_index=match.page_index + 1,
+        page_index=match.page_index,
         text=match.text,
         start=match.start,
         end=match.end,
@@ -200,7 +200,7 @@ def to_csv(matches: Iterable[TextSearchMatch], writer: CsvWriter) -> bytes:
         quads = "" if match.quads is None else "".join(_json_tokens(match.quads))
         writer.writerow(
             [
-                str(match.page_index + 1),
+                str(match.page_index),
                 match.text,
                 str(match.start),
                 str(match.end),
@@ -451,13 +451,13 @@ def search_texts(
                     total_text, "max_total_decoded_bytes", "search texts result text"
                 )
                 
-                fragments = [TextFragment(index, matched, start, end)]
+                fragments = [TextFragment(index + 1, matched, start, end)]
                 placer._place(Page._from_index(document, index), fragments)
                 fragment = fragments[0]
                 
                 page_matches[pattern_key].append(
                     TextSearchMatch(
-                        index,
+                        index + 1,
                         fragment.text,
                         fragment.start,
                         fragment.end,

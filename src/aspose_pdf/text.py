@@ -169,6 +169,14 @@ class TextSearchMatch:
     rect: tuple[float, float, float, float] | None = None
     quads: tuple[tuple[tuple[float, float], ...], ...] | None = None
 
+    def __post_init__(self) -> None:
+        """Validate page_index is one-based (>= 1)."""
+        if self.page_index < 1:
+            raise ValueError(
+                "page_index must be a one-based page number (>= 1). "
+                f"{self.page_index} is not a valid page index."
+            )
+
 
 class TextState:
     """Text state for a text fragment.
@@ -320,6 +328,10 @@ class TextFragment:
         All arguments are keyword arguments except for positional arguments as described above.
         When first positional arg is a string, it's treated as text (Aspose.NET style).
         When first positional arg is an int, it's treated as page_index (library style).
+
+        Note: If page_index is omitted (Aspose.NET style), it defaults to 0 for
+        compatibility with Aspose.PDF for Python via .NET. For library API usage,
+        page_index must be a one-based page number (>= 1).
         """
         # Merge all args and kwargs into a unified set of values
         # First positional arg: either page_index (int) or text (str)
@@ -337,6 +349,9 @@ class TextFragment:
         font_size: float | None = None
         color: tuple[float, float, float] | None = None
 
+        # Track whether page_index was explicitly set
+        page_index_explicitly_set = False
+
         # Parse positional arguments
         nargs = len(args)
         if nargs == 0:
@@ -349,6 +364,7 @@ class TextFragment:
             else:
                 # TextFragment(page_index) - library style with only page_index
                 page_index = args[0]
+                page_index_explicitly_set = True
         elif nargs >= 2:
             if isinstance(args[0], str):
                 # TextFragment(text, ...) - Aspose.NET style
@@ -376,6 +392,7 @@ class TextFragment:
             else:
                 # TextFragment(page_index, text, ...) - library style
                 page_index = args[0]
+                page_index_explicitly_set = True
                 text = args[1]
                 if nargs >= 3:
                     start = args[2]
@@ -393,7 +410,10 @@ class TextFragment:
                     color = args[8]
 
         # Override with keyword arguments
-        page_index = kwargs.get("page_index", page_index)
+        page_index_kw = kwargs.get("page_index")
+        if page_index_kw is not None:
+            page_index = page_index_kw
+            page_index_explicitly_set = True
         text = kwargs.get("text", text)
         start = kwargs.get("start", start)
         end = kwargs.get("end", end)
@@ -406,6 +426,14 @@ class TextFragment:
         # Set default values
         if page_index is None:
             page_index = 0
+
+        # Validate page_index: it must be one-based (>= 1) if explicitly set
+        # page_index=0 is allowed for Aspose.NET compatibility when not explicitly set
+        if page_index_explicitly_set and page_index < 1:
+            raise ValueError(
+                "page_index must be a one-based page number (>= 1). "
+                f"{page_index} is not a valid page index."
+            )
 
         # Initialize all attributes
         object.__setattr__(self, "page_index", page_index)

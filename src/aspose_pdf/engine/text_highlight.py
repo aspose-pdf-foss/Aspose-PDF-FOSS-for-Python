@@ -118,7 +118,7 @@ def markup_text(
             budget.check(
                 len(fragments) + 1, "max_container_items", "text markup page matches"
             )
-            fragment = TextFragment(index, match.group(), match.start(), match.end())
+            fragment = TextFragment(index + 1, match.group(), match.start(), match.end())
             fragments.append(fragment)
             by_text[fragment.text].append(fragment)
         if not fragments:
@@ -423,7 +423,7 @@ def markup_texts(
                     len(fragments) + 1, "max_container_items", "text markup page matches"
                 )
                 fragment = TextFragment(
-                    index, match.group(), match.start(), match.end()
+                    index + 1, match.group(), match.start(), match.end()
                 )
                 fragments.append(fragment)
                 by_text[fragment.text].append(fragment)

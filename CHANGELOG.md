@@ -191,6 +191,7 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   constructor now raises `PdfValidationException` for `page_index <= 0`,
   consistent with the documented one-based page numbering.
 - `FreeTextAnnotation.alignment` now raises `PdfValidationException` when a float value is assigned (e.g., `1.5`), instead of silently truncating to an integer.
+- `TextFragment` constructor now rejects `page_index <= 0` with `ValueError`, enforcing the documented one-based page numbering. Engine code correctly converts zero-based indices to one-based, and `numbered_records()` no longer double-converts `TextFragment` and `TextSearchMatch`.
 
 ### Changed
 
