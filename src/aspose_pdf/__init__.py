@@ -129,6 +129,7 @@ from .page_ranges import PageRanges, parse_page_range
 from .page_size import PageSize
 from .pages import Page, PageCollection
 from .paths import GraphicsPath
+from .pdf_format import PdfFormat
 from .pdfa import PdfAValidateOptions, PdfAValidationResult, PdfAValidator
 from .pdfua import PdfUaValidateOptions, PdfUaValidationResult, PdfUaValidator
 from .pdfx import (
@@ -307,6 +308,7 @@ __all__ = [
     "PdfFileInfo",
     "PdfFileSecurity",
     "PdfFileStamp",
+    "PdfFormat",
     "PdfLoadLimits",
     "PdfPageEditor",
     "PdfPlugin",

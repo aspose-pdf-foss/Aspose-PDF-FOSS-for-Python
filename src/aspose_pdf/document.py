@@ -66,6 +66,7 @@ from aspose_pdf.load_limits import (
 from aspose_pdf.outlines import OutlineCollection, OutlineItem
 from aspose_pdf.page_size import PageSize
 from aspose_pdf.pages import Page
+from aspose_pdf.pdf_format import PdfFormat
 from aspose_pdf.pdfa import PdfAValidationResult
 from aspose_pdf.pdfua import PdfUaValidationResult
 from aspose_pdf.pdfx import PdfXValidationResult, normalize_pdfx_standard
@@ -11216,12 +11217,137 @@ class Document:
         )
         return self
 
-    def validate(self) -> bool:
-        """Validate the PDF document."""
-        self._ensure_not_disposed()
-        if self._engine_pdf is None:
-            return False
-        return self._engine_pdf.validate()
+    def validate(self, logfile: Any = None, format: str | PdfFormat | None = None) -> bool:
+        """Validate the PDF document or against a specific PDF format.
+
+        Without arguments, performs basic PDF integrity validation.
+
+        With a format argument, validates the document against the specified
+        PDF standard (PDF/A, PDF/UA, PDF/X, etc.). This provides API
+        compatibility with Aspose.PDF for Python via .NET where the first
+        argument is a logfile and the second is the format.
+
+        Parameters
+        ----------
+        logfile : str, Path, or file-like, optional
+            A file path or file-like object to write validation output to.
+            This is accepted for API compatibility but not used in this
+            FOSS implementation.
+        format : str or PdfFormat, optional
+            The PDF format to validate against. Can be a ``PdfFormat`` enum
+            member or a format string (e.g. ``"PDF/UA-1"``, ``"PDF/A-1b"``).
+            If omitted, performs basic PDF integrity validation.
+
+        Returns
+        -------
+        bool
+            ``True`` if the document is valid for the given format (or
+            generally valid if no format specified), ``False`` otherwise.
+
+        Raises
+        ------
+        ValueError
+            If the format is not recognized by this library.
+
+        Notes
+        -----
+        This method performs **heuristic** checks only. Results are useful
+        for automated signals but not certification-grade conformance.
+
+        Examples
+        --------
+        Basic validation::
+
+            with Document("file.pdf") as doc:
+                is_valid = doc.validate()
+
+        Using the enum::
+
+            from aspose_pdf import Document, PdfFormat
+
+            with Document("file.pdf") as doc:
+                is_valid = doc.validate(PdfFormat.PDF_UA_1)
+                is_valid = doc.validate(PdfFormat.PDF_A_1B)
+
+        Using strings::
+
+            is_valid = doc.validate("PDF/UA-1")
+            is_valid = doc.validate("PDF/A-1b")
+
+        With logfile (for .NET API compatibility)::
+
+            with open("validation.log", "w") as logfile:
+                is_valid = doc.validate(logfile, PdfFormat.PDF_UA_1)
+        """
+        # Detect .NET API compatibility: logfile can be first arg
+        # The .NET API is: validate(logfile, format) where logfile is a path
+        # The Python API should be: validate(format) or validate(logfile, format)
+        # We need to distinguish between a path string (logfile) and a format string
+
+        # If format is specified, logfile is definitely a file path
+        if format is not None:
+            # logfile is a file path - nothing to do
+            pass
+        elif logfile is not None and isinstance(logfile, (str, Path)):
+            # Check if logfile looks like a format string or a file path
+            if isinstance(logfile, str):
+                # Valid format strings start with "PDF/" or are known format names
+                normalized = logfile.upper()
+                is_format = (
+                    normalized.startswith("PDF/") or
+                    normalized == "ZUGFERD" or
+                    normalized.startswith("1.") or
+                    normalized.startswith("2.")
+                )
+                if is_format:
+                    # logfile is actually format (Python-style call)
+                    format = logfile
+                    logfile = None
+                # else: logfile is a file path, nothing to do
+            else:  # Path object
+                # Path objects are always file paths
+                pass
+
+        if format is None:
+            # Basic PDF validation (no format specified)
+            self._ensure_not_disposed()
+            if self._engine_pdf is None:
+                return False
+            return self._engine_pdf.validate()
+
+        # Normalize format to string value
+        if isinstance(format, PdfFormat):
+            format_value = format.value
+        else:
+            format_value = format
+
+        # Route to appropriate validation method based on format
+        if format_value.upper().startswith("PDF/UA"):
+            # PDF/UA format - extract part number
+            part = 1  # default
+            if format_value.endswith("-2"):
+                part = 2
+            result = self.validate_pdfua(part=part)
+            return result.is_valid
+        elif format_value.upper().startswith("PDF/X"):
+            # PDF/X format
+            result = self.validate_pdfx(format_value)
+            return result.is_valid
+        elif format_value.upper().startswith("PDF/A"):
+            # PDF/A format - normalize to level
+            level = format_value
+            # Convert "PDF/A-1a" -> "1a", "PDF/A-2b" -> "2b", etc.
+            if level.startswith("PDF/A-"):
+                level = level[6:]
+            result = self.validate_pdfa(level)
+            return result.is_valid
+        elif format_value.upper() == "ZUGFERD":
+            # ZUGFeRD is based on PDF/A-3, so validate against PDF/A-3b
+            result = self.validate_pdfa("3b")
+            return result.is_valid
+        else:
+            # Unrecognized format
+            raise ValueError(f"Unknown PDF format: {format_value!r}")
 
     def check(self) -> bool:
         """Check PDF integrity."""
