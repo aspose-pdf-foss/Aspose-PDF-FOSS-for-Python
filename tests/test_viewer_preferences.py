@@ -507,3 +507,82 @@ def test_document_hide_tool_bar_is_an_alias_for_viewer_preferences():
     loaded.hide_tool_bar = True
     reopened_loaded = _reloaded(loaded)
     assert reopened_loaded.hide_tool_bar is True
+
+
+def test_Direction_is_accessible_from_aspose_pdf():
+    """Direction is exported at package level for API compatibility."""
+    from aspose_pdf import L2R, R2L, Direction, ReadingDirection
+
+    assert Direction is not None
+    assert Direction is ReadingDirection
+    # L2R and R2L are also accessible directly for API compatibility
+    assert L2R is ReadingDirection.L2R
+    assert R2L is ReadingDirection.R2L
+
+
+def test_Direction_has_L2R_and_R2L_values():
+    """Direction enumeration has the expected values matching Aspose.PDF for Python via .NET."""
+    from aspose_pdf import ReadingDirection
+
+    # L2R and R2L are enum members that match Aspose.PDF for Python via .NET naming
+    assert hasattr(ReadingDirection, "L2R")
+    assert hasattr(ReadingDirection, "R2L")
+    # They are the same as the enum members
+    assert ReadingDirection.L2R is ReadingDirection.LEFT_TO_RIGHT
+    assert ReadingDirection.R2L is ReadingDirection.RIGHT_TO_LEFT
+    # Values are "L2R" and "R2L"
+    assert ReadingDirection.L2R.value == "L2R"
+    assert ReadingDirection.R2L.value == "R2L"
+
+
+def test_Direction_is_an_alias_to_ReadingDirection():
+    """Direction is an alias to ReadingDirection."""
+    from aspose_pdf import Direction, ReadingDirection
+
+    # Direction is the same class as ReadingDirection
+    assert Direction is ReadingDirection
+    # The enum members are aliased
+    assert Direction.LEFT_TO_RIGHT is ReadingDirection.LEFT_TO_RIGHT
+    assert Direction.RIGHT_TO_LEFT is ReadingDirection.RIGHT_TO_LEFT
+    # L2R/R2L are also available for compatibility
+    assert Direction.L2R is ReadingDirection.L2R
+    assert Direction.R2L is ReadingDirection.R2L
+    # The values match the expected "L2R" and "R2L" strings
+    assert Direction.LEFT_TO_RIGHT.value == "L2R"
+    assert Direction.RIGHT_TO_LEFT.value == "R2L"
+
+
+def test_Document_direction_is_an_alias_for_viewer_preferences():
+    """Document.direction is a compatibility alias for viewer_preferences.direction."""
+    from aspose_pdf import Direction, Document
+
+    document = _pages()
+
+    # Reading from Document.direction should match viewer_preferences.direction
+    assert document.direction == document.viewer_preferences.direction
+
+    # Setting Document.direction should update viewer_preferences.direction
+    # Using Direction.R2L which matches Aspose.PDF for Python via .NET naming
+    document.direction = Direction.R2L
+    assert document.viewer_preferences.direction is Direction.R2L
+    assert document.direction is Direction.R2L
+
+    # Setting viewer_preferences.direction should be visible via Document.direction
+    document.viewer_preferences.direction = Direction.L2R
+    assert document.direction is Direction.L2R
+    assert document.viewer_preferences.direction is Direction.L2R
+
+    # The value should persist after saving and reloading
+    reopened = _reloaded(document)
+    assert reopened.direction is Direction.L2R
+    assert reopened.viewer_preferences.direction is Direction.L2R
+
+    # Test on a document loaded from file
+    loaded = Document("tests/fixtures_4pages.pdf")
+    assert loaded.direction in (Direction.L2R, Direction.R2L)
+    assert loaded.direction == loaded.viewer_preferences.direction
+
+    # Set and verify round-trip
+    loaded.direction = Direction.R2L
+    reopened_loaded = _reloaded(loaded)
+    assert reopened_loaded.direction is Direction.R2L

@@ -176,6 +176,9 @@ from .validation import (
     ValidationStatus,
 )
 from .viewer_preferences import (
+    L2R,
+    R2L,
+    Direction,
     DuplexMode,
     PageBoundary,
     PageLayout,
@@ -203,6 +206,8 @@ from .xmp import (
 
 __all__ = [
     "AF_RELATIONSHIPS",
+    "L2R",
+    "R2L",
     "Action",
     "Annotation",
     "AnnotationCollection",
@@ -219,6 +224,7 @@ __all__ = [
     "ContentChange",
     "DataSource",
     "Destination",
+    "Direction",
     "Document",
     "DocumentComparison",
     "DocumentFont",

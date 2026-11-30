@@ -107,6 +107,7 @@ if TYPE_CHECKING:
     from aspose_pdf.viewer_preferences import (
         PageLayout,
         PageMode,
+        ReadingDirection,
         ViewerPreferences,
     )
     from aspose_pdf.visual_comparison import PageVisualComparison
@@ -684,6 +685,18 @@ class Document:
     @hide_tool_bar.setter
     def hide_tool_bar(self, value: bool) -> None:
         self.viewer_preferences.hide_toolbar = value
+
+    @property
+    def direction(self) -> ReadingDirection:
+        """The reading direction of the document.
+
+        This is a compatibility alias for :attr:`viewer_preferences.direction`.
+        """
+        return self.viewer_preferences.direction
+
+    @direction.setter
+    def direction(self, value: ReadingDirection) -> None:
+        self.viewer_preferences.direction = value
 
     @property
     def form(self) -> Form:

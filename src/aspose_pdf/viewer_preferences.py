@@ -88,6 +88,18 @@ class ReadingDirection(str, Enum):  # noqa: UP042
     RIGHT_TO_LEFT = "R2L"
     """For a document in Arabic, Hebrew, or vertical Japanese."""
 
+    # Aliases for API compatibility with Aspose.PDF for Python via .NET
+    L2R = LEFT_TO_RIGHT
+    R2L = RIGHT_TO_LEFT
+
+
+# Alias for API compatibility with Aspose.PDF for Python via .NET
+Direction = ReadingDirection
+
+# Re-export L2R and R2L at module level for direct import
+L2R = ReadingDirection.L2R
+R2L = ReadingDirection.R2L
+
 
 class PrintScaling(str, Enum):  # noqa: UP042
     """What the print dialogue starts on (``/PrintScaling``)."""
@@ -374,3 +386,6 @@ class ViewerPreferences:
         pdf = self._pdf
         pdf._ensure_cos()
         engine_prefs.set_preference(pdf, key, value)
+
+
+__all__ += ["L2R", "R2L", "Direction"]
