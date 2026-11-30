@@ -234,6 +234,25 @@ class XmpField:
         """
         self.name = value
 
+    def to_dict(self) -> dict[str, Any]:
+        """Return a dictionary containing the core attributes of the XmpField.
+
+        The dictionary contains the keys ``prefix``, ``name``, ``namespace_uri``,
+        ``value``, ``is_uri``, and optionally ``language`` if it is not ``None``.
+        The returned dictionary is independent of this instance; modifying it has
+        no effect on the field.
+        """
+        result: dict[str, Any] = {
+            "prefix": self.prefix,
+            "name": self.name,
+            "namespace_uri": self.namespace_uri,
+            "value": self.value,
+            "is_uri": self.is_uri,
+        }
+        if self.language is not None:
+            result["language"] = self.language
+        return result
+
     LANG = "lang"
 
 

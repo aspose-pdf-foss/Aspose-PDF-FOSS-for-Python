@@ -1029,3 +1029,133 @@ def test_xmp_field_local_name_accepts_any_string():
     assert field.name == "test-name_123"
     field.local_name = ""
     assert field.name == ""
+
+
+# ---------------------------------------------------------------------------
+# XmpField.to_dict() method
+# ---------------------------------------------------------------------------
+
+
+def test_xmp_field_to_dict_basic():
+    field = XmpField(
+        prefix="dc",
+        name="title",
+        namespace_uri="http://purl.org/dc/elements/1.1/",
+        value="MyTitle",
+        language="en",
+        is_uri=False,
+    )
+    result = field.to_dict()
+    assert result == {
+        "prefix": "dc",
+        "name": "title",
+        "namespace_uri": "http://purl.org/dc/elements/1.1/",
+        "value": "MyTitle",
+        "language": "en",
+        "is_uri": False,
+    }
+
+
+def test_xmp_field_to_dict_without_language():
+    field = XmpField(
+        prefix="xmpMM",
+        name="DerivedFrom",
+        namespace_uri="http://ns.adobe.com/xap/1.0/mm/",
+        value="uuid:abc",
+        is_uri=True,
+    )
+    result = field.to_dict()
+    assert result == {
+        "prefix": "xmpMM",
+        "name": "DerivedFrom",
+        "namespace_uri": "http://ns.adobe.com/xap/1.0/mm/",
+        "value": "uuid:abc",
+        "is_uri": True,
+    }
+    assert "language" not in result
+
+
+def test_xmp_field_to_dict_empty_field():
+    field = XmpField()
+    result = field.to_dict()
+    assert result == {
+        "prefix": "",
+        "name": "",
+        "namespace_uri": "",
+        "value": None,
+        "is_uri": False,
+    }
+    assert "language" not in result
+
+
+def test_xmp_field_to_dict_uri_value():
+    field = XmpField(
+        prefix="xmpMM",
+        name="DerivedFrom",
+        namespace_uri="http://ns.adobe.com/xap/1.0/mm/",
+        value="uuid:xyz",
+        is_uri=True,
+    )
+    result = field.to_dict()
+    assert result["is_uri"] is True
+    assert result["value"] == "uuid:xyz"
+    assert "language" not in result
+
+
+def test_xmp_field_to_dict_returns_independent_dict():
+    field = XmpField(
+        prefix="dc",
+        name="title",
+        namespace_uri="http://purl.org/dc/elements/1.1/",
+        value="Test",
+        language="en",
+        is_uri=False,
+    )
+    result1 = field.to_dict()
+    result1["value"] = "Modified"
+    result2 = field.to_dict()
+    assert result2["value"] == "Test"
+
+
+def test_xmp_field_to_dict_is_idempotent():
+    field = XmpField(
+        prefix="dc",
+        name="title",
+        namespace_uri="http://purl.org/dc/elements/1.1/",
+        value="Test",
+        language="en",
+        is_uri=False,
+    )
+    assert field.to_dict() == field.to_dict()
+
+
+def test_xmp_field_to_dict_with_qualifiers_omits_qualifiers():
+    field = XmpField(
+        prefix="dc",
+        name="title",
+        namespace_uri="http://purl.org/dc/elements/1.1/",
+        value="Test",
+        qualifiers=[XmpField(name="qual")],
+    )
+    result = field.to_dict()
+    assert "qualifiers" not in result
+
+
+def test_xmp_field_to_dict_with_none_language():
+    field = XmpField(
+        prefix="dc",
+        name="title",
+        namespace_uri="http://purl.org/dc/elements/1.1/",
+        value="Test",
+        language=None,
+        is_uri=False,
+    )
+    result = field.to_dict()
+    assert result == {
+        "prefix": "dc",
+        "name": "title",
+        "namespace_uri": "http://purl.org/dc/elements/1.1/",
+        "value": "Test",
+        "is_uri": False,
+    }
+    assert "language" not in result

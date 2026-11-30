@@ -9,6 +9,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add `XmpField.to_dict()` method.** Added `to_dict(self) -> dict[str, Any]` to `XmpField`. The method returns a dictionary containing the core attributes `prefix`, `name`, `namespace_uri`, `value`, `is_uri`, and optionally `language` if it is not ``None``. The returned dictionary is independent of the field instance; modifying it has no effect on the field. This enables porting code from Aspose.PDF for .NET that requires dumping XMP metadata as JSON for debugging or data exchange.
+
 - **Add `ImageEncoding` enumeration and `ImageCompressionOptions` dataclass to `aspose_pdf.optimization`.** Added `ImageEncoding` enum with values `UNCHANGED`, `JPEG`, `FLATE`, and `JPEG2000`, matching Aspose.PDF for Python via .NET's API. Added `ImageCompressionOptions` dataclass with `encoding` (ImageEncoding), `compress_images` (bool), and `image_quality` (int) attributes. Added `image_compression_options` field to `OptimizationOptions` that holds image compression settings. The `to_dict()` and `from_dict()` methods now handle the nested `image_compression_options` object, enabling round-trip serialization. Existing code using `OptimizationOptions` continues to work unchanged.
 
 - **Add `Direction` enumeration and `Document.direction` property.** Added `Direction` as an enumeration for text direction with values `LEFT_TO_RIGHT` (L2R) and `RIGHT_TO_LEFT` (R2L), matching Aspose.PDF for Python via .NET's API. Added a `direction` property to `Document` that provides a compatibility alias for `viewer_preferences.direction`, allowing code like `document.direction = ap.Direction.R2L` to run unchanged. The `Direction` class is also exported at package level.
