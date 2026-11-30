@@ -306,6 +306,26 @@ class PdfDocument:
         #: Bytes every offset in the file is short by: something was put in
         #: front of the header after the offsets were written.
         self.offset_shift: int = 0
+        #: Next object number to assign (track incrementally for O(1) register_object).
+        self._next_object_number: int = 1
+        #: True if _next_object_number has not yet been initialized after loading objects.
+        #: This is set to False after _update_next_object_number() is called or after
+        #: the first register_object() call updates it from a known-good value.
+        self._next_object_number_needs_update: bool = True
+
+    def _update_next_object_number(self) -> None:
+        """Set _next_object_number to max(existing objects + generations) + 1, or 1 if empty.
+
+        The original implementation used max(self.objects.keys()) + 1, but we must also
+        consider self.generations.keys() to avoid collisions with existing generation entries
+        that may have higher numbers than any existing object.
+        """
+        all_keys = list(self.objects.keys()) + list(self.generations.keys())
+        if all_keys:
+            self._next_object_number = max(all_keys) + 1
+        else:
+            self._next_object_number = 1
+        self._next_object_number_needs_update = False
 
     def get_object(self, ref: PdfIndirectReference) -> Any:
         """Return the object for *ref*, or ``None`` if it cannot be loaded."""
@@ -327,10 +347,20 @@ class PdfDocument:
         return PdfIndirectReference(object_number, self.generation_number(object_number))
 
     def register_object(self, obj: PdfObject) -> PdfIndirectReference:
-        """Register an object and assign it an object number if it does not have one."""
+        """Register an object and assign it an object number if it does not have one.
+
+        If _next_object_number was set before all objects/generations were loaded
+        (e.g., from a PDF file), this method will update it to account for any
+        existing objects or generations that have higher numbers.
+        """
         obj_number = getattr(obj, "_obj_number", None)
         if obj_number is None:
-            obj_number = max(max(self.objects.keys(), default=0), max(self.generations, default=0)) + 1
+            # Update _next_object_number if needed to avoid collisions with existing
+            # objects or generations that may have been added after loading.
+            if self._next_object_number_needs_update:
+                self._update_next_object_number()
+            obj_number = self._next_object_number
+            self._next_object_number += 1
             setattr(obj, "_obj_number", obj_number)
         self.objects[obj_number] = obj
         return self.reference(obj_number)

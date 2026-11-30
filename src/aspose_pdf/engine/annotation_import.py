@@ -494,6 +494,8 @@ def _attach(
     # All parsing, conversion, reference and destination checks precede mutation.
     try:
         cos.objects.update(objects)
+        # Update _next_object_number to account for the newly imported annotations
+        cos._update_next_object_number()
         for target, _old, array in pages.values():
             target.mapping[PdfName("Annots")] = array
     except BaseException:

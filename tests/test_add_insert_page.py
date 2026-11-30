@@ -306,3 +306,34 @@ class TestAddInsertPageWithActualPDFs:
                 output_path = tmp_path / "output.pdf"
                 target.save(output_path)
                 assert output_path.exists()
+
+
+def test_page_collection_add_many_pages():
+    """Test that PageCollection.add() correctly adds many pages.
+
+    This test verifies that adding pages to a document with N existing pages
+    works correctly without quadratic behavior that would cause very long
+    completion times for large N. It uses a fixed size (1024) that would
+    expose O(N^2) behavior if present.
+    """
+    n = 1024
+    doc = Document()
+
+    # Pre-build n blank pages to get a document of size n
+    for _ in range(n):
+        doc.pages.add()
+
+    # Add n more pages one by one - with O(N^2) this would be very slow
+    for _ in range(n):
+        doc.pages.add()
+
+    # Verify correctness
+    assert len(doc.pages) == 2 * n
+
+    # Verify we can save and reload the document
+    import io
+    output = io.BytesIO()
+    doc.save(output)
+    output.seek(0)
+    with Document(output) as reopened:
+        assert len(reopened.pages) == 2 * n

@@ -168,6 +168,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `PageCollection.add()` now runs in O(N) time instead of O(N²) for adding N pages. The `PdfDocument.register_object()` method was updated to track the next object number incrementally instead of scanning all object keys to compute `max()`. This fixes quadratic performance when appending large numbers of pages (e.g., when merging documents or generating big reports).
+
 - `Cell.column_span` and `Cell.col_span` now reject non-integer numeric values (e.g., `1.5`, `2.7`, `numpy.float64(1.5)`, `Decimal('1.5')`). Previously, such values were accepted and truncated to integers, causing a mismatch between `row.column_count` and the declared `column_widths` length. Integer numeric values (e.g., `2`, `2.0`, `numpy.int64(3)`, `Decimal('3')`) are still accepted and converted to integers.
 - `Cell.__post_init__` and `col_span` setter now validate that `column_span` is an integer or a numeric type representing an integer value. Non-integer numeric values raise `PdfValidationException` with the message "column_span is a whole number from one".
 - `PdfCosParser._load_uncompressed()` and `_decrypt_object()` now skip leading whitespace from the xref offset before matching the object header. Some PDF writers include whitespace (e.g., a newline or space) before the object header in the xref entry; the parser now correctly skips this whitespace to find the actual header, enabling the library to parse such PDFs without raising `PdfParseException`.
