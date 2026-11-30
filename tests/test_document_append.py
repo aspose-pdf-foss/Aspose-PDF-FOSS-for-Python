@@ -464,3 +464,267 @@ class TestDocumentAppendPages:
             assert "Page 1" in combined.pages[3].extract_text()
             assert "Page 2" in combined.pages[4].extract_text()
             assert "Page 3" in combined.pages[5].extract_text()
+
+
+class TestPdfFileEditorAppend:
+    """Tests for PdfFileEditor.append() overloads with page ranges."""
+
+    def test_append_single_file_page_range(self, tmp_path: Path):
+        """Append a page range from a single source file to target."""
+        from aspose_pdf import PdfFileEditor
+
+        target = tmp_path / "target.pdf"
+        source = tmp_path / "source.pdf"
+        output = tmp_path / "output.pdf"
+
+        # Create target with 2 pages
+        with Document() as doc:
+            page = doc.pages.add()
+            page.add_text("Target Page 1", 72, 700)
+            page = doc.pages.add()
+            page.add_text("Target Page 2", 72, 700)
+            doc.save(target)
+
+        # Create source with 5 pages
+        with Document() as doc:
+            for i in range(1, 6):
+                page = doc.pages.add()
+                page.add_text(f"Source Page {i}", 72, 700)
+            doc.save(source)
+
+        # Append pages 2-3 from source to target
+        editor = PdfFileEditor()
+        result = editor.append(str(target), str(source), 2, 3, str(output))
+        assert result is True
+        editor.dispose()
+
+        # Verify result: 2 target pages + 2 appended pages = 4 total
+        with Document(output) as combined:
+            assert combined.page_count == 4
+            assert "Target Page 1" in combined.pages[1].extract_text()
+            assert "Target Page 2" in combined.pages[2].extract_text()
+            assert "Source Page 2" in combined.pages[3].extract_text()
+            assert "Source Page 3" in combined.pages[4].extract_text()
+
+    def test_append_list_of_files_page_range(self, tmp_path: Path):
+        """Append page ranges from multiple source files."""
+        from aspose_pdf import PdfFileEditor
+
+        target = tmp_path / "target.pdf"
+        source1 = tmp_path / "source1.pdf"
+        source2 = tmp_path / "source2.pdf"
+        output = tmp_path / "output.pdf"
+
+        # Create target with 1 page
+        with Document() as doc:
+            doc.pages.add().add_text("Target", 72, 700)
+            doc.save(target)
+
+        # Create first source with 3 pages
+        with Document() as doc:
+            for i in range(1, 4):
+                page = doc.pages.add()
+                page.add_text(f"Source1 Page {i}", 72, 700)
+            doc.save(source1)
+
+        # Create second source with 3 pages
+        with Document() as doc:
+            for i in range(1, 4):
+                page = doc.pages.add()
+                page.add_text(f"Source2 Page {i}", 72, 700)
+            doc.save(source2)
+
+        # Append pages 1-2 from both sources
+        editor = PdfFileEditor()
+        result = editor.append(str(target), [str(source1), str(source2)], 1, 2, str(output))
+        assert result is True
+        editor.dispose()
+
+        # Verify: 1 target + 2 from source1 + 2 from source2 = 5 pages
+        with Document(output) as combined:
+            assert combined.page_count == 5
+            assert "Target" in combined.pages[1].extract_text()
+            assert "Source1 Page 1" in combined.pages[2].extract_text()
+            assert "Source1 Page 2" in combined.pages[3].extract_text()
+            assert "Source2 Page 1" in combined.pages[4].extract_text()
+            assert "Source2 Page 2" in combined.pages[5].extract_text()
+
+    def test_append_with_bytes_io(self):
+        """Append using BytesIO streams."""
+        from aspose_pdf import PdfFileEditor
+
+        # Create target document
+        target_buf = io.BytesIO()
+        with Document() as doc:
+            doc.pages.add().add_text("Target", 72, 700)
+            doc.save(target_buf)
+        target_buf.seek(0)
+
+        # Create source document
+        source_buf = io.BytesIO()
+        with Document() as doc:
+            for i in range(1, 6):
+                page = doc.pages.add()
+                page.add_text(f"Source Page {i}", 72, 700)
+            doc.save(source_buf)
+        source_buf.seek(0)
+
+        # Append pages 2-4
+        output_buf = io.BytesIO()
+        editor = PdfFileEditor()
+        result = editor.append(target_buf, source_buf, 2, 4, output_buf)
+        assert result is True
+        editor.dispose()
+
+        # Verify result
+        output_buf.seek(0)
+        with Document(output_buf) as combined:
+            assert combined.page_count == 4  # 1 target + 3 appended
+            assert "Target" in combined.pages[1].extract_text()
+            assert "Source Page 2" in combined.pages[2].extract_text()
+            assert "Source Page 3" in combined.pages[3].extract_text()
+            assert "Source Page 4" in combined.pages[4].extract_text()
+
+    def test_append_invalid_start_page_raises(self, tmp_path: Path):
+        """append raises PdfValidationException for invalid start_page."""
+        from aspose_pdf import PdfFileEditor
+
+        target = tmp_path / "target.pdf"
+        source = tmp_path / "source.pdf"
+
+        with Document() as doc:
+            doc.pages.add().add_text("Target", 72, 700)
+            doc.save(target)
+
+        with Document() as doc:
+            doc.pages.add().add_text("Source", 72, 700)
+            doc.save(source)
+
+        editor = PdfFileEditor()
+        result = editor.append(str(target), str(source), 0, 2, str(tmp_path / "out.pdf"))
+        assert result is False
+        assert editor.last_exception is not None
+        assert "start_page must be >= 1" in str(editor.last_exception)
+        editor.dispose()
+
+    def test_append_end_page_exceeds_source_raises(self, tmp_path: Path):
+        """append raises PdfValidationException when end_page exceeds source."""
+        from aspose_pdf import PdfFileEditor
+
+        target = tmp_path / "target.pdf"
+        source = tmp_path / "source.pdf"
+
+        with Document() as doc:
+            doc.pages.add().add_text("Target", 72, 700)
+            doc.save(target)
+
+        with Document() as doc:
+            doc.pages.add().add_text("Source", 72, 700)
+            doc.save(source)
+
+        editor = PdfFileEditor()
+        result = editor.append(str(target), str(source), 1, 5, str(tmp_path / "out.pdf"))
+        assert result is False
+        assert editor.last_exception is not None
+        assert "exceeds source document page count" in str(editor.last_exception)
+        editor.dispose()
+
+    def test_append_start_greater_than_end_raises(self, tmp_path: Path):
+        """append raises PdfValidationException when start_page > end_page."""
+        from aspose_pdf import PdfFileEditor
+
+        target = tmp_path / "target.pdf"
+        source = tmp_path / "source.pdf"
+
+        with Document() as doc:
+            doc.pages.add().add_text("Target", 72, 700)
+            doc.save(target)
+
+        with Document() as doc:
+            doc.pages.add().add_text("Source", 72, 700)
+            doc.save(source)
+
+        editor = PdfFileEditor()
+        result = editor.append(str(target), str(source), 3, 1, str(tmp_path / "out.pdf"))
+        assert result is False
+        assert editor.last_exception is not None
+        assert "start_page" in str(editor.last_exception) and "end_page" in str(editor.last_exception)
+        editor.dispose()
+
+    def test_append_returns_true_on_success(self, tmp_path: Path):
+        """append returns True on successful operation."""
+        from aspose_pdf import PdfFileEditor
+
+        target = tmp_path / "target.pdf"
+        source = tmp_path / "source.pdf"
+        output = tmp_path / "output.pdf"
+
+        with Document() as doc:
+            doc.pages.add().add_text("Target", 72, 700)
+            doc.save(target)
+
+        with Document() as doc:
+            doc.pages.add().add_text("Source", 72, 700)
+            doc.save(source)
+
+        editor = PdfFileEditor()
+        result = editor.append(str(target), str(source), 1, 1, str(output))
+        assert result is True
+        editor.dispose()
+
+        # Verify output was created
+        assert output.exists()
+
+    def test_append_disposed_editor_returns_false(self, tmp_path: Path):
+        """append returns False when editor is disposed."""
+        from aspose_pdf import PdfFileEditor
+
+        target = tmp_path / "target.pdf"
+        source = tmp_path / "source.pdf"
+
+        with Document() as doc:
+            doc.pages.add().add_text("Target", 72, 700)
+            doc.save(target)
+
+        with Document() as doc:
+            doc.pages.add().add_text("Source", 72, 700)
+            doc.save(source)
+
+        editor = PdfFileEditor()
+        editor.dispose()
+        result = editor.append(str(target), str(source), 1, 1, str(tmp_path / "out.pdf"))
+        assert result is False
+        assert editor.last_exception is not None
+        assert "disposed" in str(editor.last_exception)
+
+    def test_append_single_file_all_pages(self, tmp_path: Path):
+        """Test 3-arg append (all pages) for file-based operation."""
+        from aspose_pdf import PdfFileEditor
+
+        target = tmp_path / "target.pdf"
+        source = tmp_path / "source.pdf"
+        output = tmp_path / "output.pdf"
+
+        # Create target with 2 pages
+        with Document() as doc:
+            doc.pages.add().add_text("Target 1", 72, 700)
+            doc.pages.add().add_text("Target 2", 72, 700)
+            doc.save(target)
+
+        # Create source with 2 pages
+        with Document() as doc:
+            doc.pages.add().add_text("Source 1", 72, 700)
+            doc.pages.add().add_text("Source 2", 72, 700)
+            doc.save(source)
+
+        # Append all pages from source to target (3-arg form)
+        editor = PdfFileEditor()
+        result = editor.append(str(target), str(source), str(output))
+        assert result is True
+        editor.dispose()
+
+        # Verify: 2 target + 2 source = 4 pages
+        with Document(output) as combined:
+            assert combined.page_count == 4
+            assert "Target 1" in combined.pages[1].extract_text()
+            assert "Source 2" in combined.pages[4].extract_text()

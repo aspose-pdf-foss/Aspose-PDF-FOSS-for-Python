@@ -983,19 +983,178 @@ class PdfFileEditor:
                         exc,
                     )
 
-    def append(self, source: str, append_source: str, destination: str) -> bool:
-        """Append pages from one PDF to another.
+    def append(
+        self,
+        arg1: str | BinaryIO,
+        arg2: str | list[str] | BinaryIO | list[BinaryIO],
+        arg3: int | str,
+        arg4: int | BinaryIO | None = None,
+        arg5: str | BinaryIO | None = None,
+    ) -> bool:
+        """Append pages from source documents to a target document.
+
+        This method has several overloads matching Aspose.PDF for Python via .NET:
+
+        **File-based overloads:**
+        - ``append(source, append_source, destination)`` - Append all pages from
+          one file to another.
+        - ``append(input_file, port_files, start_page, end_page, output_file)`` -
+          Append a range of pages from one or more source files to a target file.
+
+        **Stream-based overloads:**
+        - ``append(input_stream, port_stream, output_stream)`` - Append all pages
+          from one stream to another.
+        - ``append(input_stream, port_streams, start_page, end_page, output_stream)`` -
+          Append a range of pages from one or more source streams to a target stream.
 
         Args:
-            source: Base file path
-            append_source: File to append
-            destination: Output file path
+            arg1: For file-based: target file path (or input stream for stream-based)
+            arg2: For file-based: source file path or list of source paths
+                  (or source stream(s) for stream-based)
+            arg3: For 5-arg file/stream: start page (1-based, inclusive)
+                  For 3-arg file: destination file path
+                  For 3-arg stream: output stream
+            arg4: For 5-arg file/stream: end page (1-based, inclusive)
+                  For 3-arg stream: output stream (optional)
+            arg5: For 5-arg file: output file path
+                  For 3-arg stream: not used
 
         Returns:
-            True on success, False on failure
+            True on success, False on failure (and :attr:`last_exception` says why).
+
+        Examples
+        --------
+        Append all pages from one file to another::
+
+            pdf_editor.append("target.pdf", "source.pdf", "output.pdf")
+
+        Append pages 1-2 from a single source file::
+
+            pdf_editor.append("target.pdf", "source.pdf", 1, 2, "output.pdf")
+
+        Append pages from multiple source files::
+
+            pdf_editor.append("target.pdf", ["src1.pdf", "src2.pdf"], 1, 5, "output.pdf")
         """
-        self._ensure_not_disposed()
-        return self.concatenate([source, append_source], destination)
+        try:
+            self._ensure_not_disposed()
+            self._operation_start()
+
+
+            # Detect which overload based on argument types
+            # 3-arg file: str, str, str
+            if isinstance(arg1, str) and isinstance(arg2, str) and isinstance(arg3, str) and arg4 is None and arg5 is None:
+                return self._append_files_all(arg1, arg2, arg3)
+
+            # 5-arg file: str, str|list[str], int, int, str
+            if isinstance(arg1, str) and isinstance(arg3, int) and isinstance(arg4, int) and isinstance(arg5, str):
+                if isinstance(arg2, str):
+                    port_files_list = [arg2]
+                else:
+                    port_files_list = list(arg2)
+                return self._append_files_range(arg1, port_files_list, arg3, arg4, arg5)
+
+            # 3-arg stream: BinaryIO, BinaryIO, BinaryIO
+            if hasattr(arg1, 'read') and hasattr(arg2, 'read') and hasattr(arg3, 'read') and arg4 is None and arg5 is None:
+                return self._append_streams_all(arg1, arg2, arg3)
+
+            # 5-arg stream: BinaryIO, BinaryIO|list[BinaryIO], int, int, BinaryIO
+            if hasattr(arg1, 'read') and isinstance(arg3, int) and isinstance(arg4, int) and hasattr(arg5, 'read'):
+                if hasattr(arg2, 'read'):
+                    port_streams_list = [arg2]
+                else:
+                    port_streams_list = list(arg2)
+                return self._append_streams_range(arg1, port_streams_list, arg3, arg4, arg5)
+
+            # Unknown signature
+            raise TypeError(
+                f"append() takes 4 positional arguments but {4 if arg5 is None else 5} were given"
+            )
+
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+        except TypeError as exc:
+            return self._operation_fail(exc)
+
+    def _append_files_all(self, input_file: str, port_file: str, output_file: str) -> bool:
+        """Append all pages from one file to another (3-arg file overload)."""
+        from aspose_pdf import Document
+
+        with Document(input_file) as target_doc:
+            with Document(port_file) as src_doc:
+                target_doc.append(src_doc)
+            target_doc.save(output_file)
+        return True
+
+    def _validate_page_range(self, start_page: int, end_page: int, source_page_count: int) -> list[int]:
+        """Validate page range and return 1-based page numbers."""
+        if start_page < 1:
+            raise PdfValidationException(f"start_page must be >= 1, got {start_page}")
+        if end_page > source_page_count:
+            raise PdfValidationException(
+                f"end_page ({end_page}) exceeds source document page count ({source_page_count})"
+            )
+        if start_page > end_page:
+            raise PdfValidationException(
+                f"start_page ({start_page}) cannot be greater than end_page ({end_page})"
+            )
+        return list(range(start_page, end_page + 1))  # 1-based, inclusive
+
+    def _append_files_range(
+        self, input_file: str, port_files: list[str], start_page: int, end_page: int, output_file: str
+    ) -> bool:
+        """Append a range of pages from source files to target file (5-arg file overload)."""
+        from aspose_pdf import Document
+
+        with Document(input_file) as target_doc:
+            for src_file in port_files:
+                with Document(src_file) as src_doc:
+                    page_indices = self._validate_page_range(start_page, end_page, src_doc.page_count)
+                    target_doc.append_pages(src_doc, page_indices)
+
+            target_doc.save(output_file)
+        return True
+
+    def _append_streams_all(self, input_stream: BinaryIO, port_stream: BinaryIO, output_stream: BinaryIO) -> bool:
+        """Append all pages from one stream to another (3-arg stream overload)."""
+        from aspose_pdf import Document
+
+        input_bytes = input_stream.read()
+        input_stream.seek(0)
+
+        port_bytes = port_stream.read()
+        port_stream.seek(0)
+
+        with Document(input_bytes) as target_doc:
+            with Document(port_bytes) as src_doc:
+                target_doc.append(src_doc)
+            target_doc.save(output_stream)
+        return True
+
+    def _append_streams_range(
+        self,
+        input_stream: BinaryIO,
+        port_streams: list[BinaryIO],
+        start_page: int,
+        end_page: int,
+        output_stream: BinaryIO,
+    ) -> bool:
+        """Append a range of pages from source streams to target stream (5-arg stream overload)."""
+        from aspose_pdf import Document
+
+        input_bytes = input_stream.read()
+        input_stream.seek(0)
+
+        with Document(input_bytes) as target_doc:
+            for src_stream in port_streams:
+                src_bytes = src_stream.read()
+                src_stream.seek(0)
+                with Document(src_bytes) as src_doc:
+                    page_indices = self._validate_page_range(start_page, end_page, src_doc.page_count)
+                    target_doc.append_pages(src_doc, page_indices)
+
+            target_doc.save(output_stream)
+        return True
 
     def add_page_break(self, input_path: str, output_path: str) -> bool:
         """Add a blank page to the PDF.
