@@ -168,13 +168,21 @@ class Cell:
 
     @col_span.setter
     def col_span(self, value: int) -> None:
-        if isinstance(value, bool) or int(value) < 1:
+        if isinstance(value, bool):
             raise PdfValidationException("column_span is a whole number from one")
-        self.column_span = value
+        if int(value) != value:
+            raise PdfValidationException("column_span is a whole number from one")
+        if int(value) < 1:
+            raise PdfValidationException("column_span is a whole number from one")
+        self.column_span = int(value)
 
     def __post_init__(self) -> None:
         self.text = "" if self.text is None else str(self.text)
-        if isinstance(self.column_span, bool) or int(self.column_span) < 1:
+        if isinstance(self.column_span, bool):
+            raise PdfValidationException("column_span is a whole number from one")
+        if int(self.column_span) != self.column_span:
+            raise PdfValidationException("column_span is a whole number from one")
+        if int(self.column_span) < 1:
             raise PdfValidationException("column_span is a whole number from one")
         self.column_span = int(self.column_span)
         self.alignment = _alignment(self.alignment, _HORIZONTAL, "alignment")

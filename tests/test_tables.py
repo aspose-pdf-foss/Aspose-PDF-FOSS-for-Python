@@ -268,6 +268,41 @@ def test_col_span_validation_matches_column_span():
     assert c.column_span == 5
 
 
+def test_column_span_rejects_float_non_whole_numbers():
+    """Float values that are not whole numbers are rejected for column_span."""
+    # Float non-whole numbers should be rejected during Cell initialization
+    with pytest.raises(PdfValidationException, match="whole number from one"):
+        Cell("x", column_span=1.5)
+    with pytest.raises(PdfValidationException, match="whole number from one"):
+        Cell("x", column_span=2.7)
+    with pytest.raises(PdfValidationException, match="whole number from one"):
+        Cell("x", column_span=0.5)
+    # Float whole numbers should be accepted (they convert to int)
+    c1 = Cell("x", column_span=2.0)
+    assert c1.column_span == 2
+    c2 = Cell("x", column_span=3.0)
+    assert c2.column_span == 3
+    # col_span setter should also reject non-whole floats
+    c = Cell("x", column_span=2)
+    with pytest.raises(PdfValidationException, match="whole number from one"):
+        c.col_span = 1.5
+    with pytest.raises(PdfValidationException, match="whole number from one"):
+        c.col_span = 2.7
+    # But whole float numbers should work
+    c.col_span = 4.0
+    assert c.column_span == 4
+
+
+def test_column_span_float_does_not_cause_row_column_count_mismatch():
+    """Float column_span that would cause row.column_count mismatch is rejected."""
+    # The original bug: Cell(column_span=1.5) was accepted and truncated to 1,
+    # causing row.column_count (1) to not match table.column_widths length (2)
+    # After the fix, this should raise an exception
+    with pytest.raises(PdfValidationException, match="whole number from one"):
+        table = Table(column_widths=[100, 100])
+        table.add_row([Cell("a", column_span=1.5)])
+
+
 # ---------------------------------------------------------------------------
 # Wrapping and row height
 # ---------------------------------------------------------------------------
