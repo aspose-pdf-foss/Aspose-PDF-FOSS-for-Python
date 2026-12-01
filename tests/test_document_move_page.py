@@ -84,7 +84,7 @@ class TestMovePage:
     def test_move_page_preserves_page_boxes_and_rotation(self):
         """move_page keeps the moved page's size and rotation."""
         doc = _numbered_document(3)
-        doc.pages[2].rotate(90)
+        doc.pages[2].add_rotation(90)
 
         doc.move_page(2, 1)
 
@@ -270,7 +270,7 @@ class TestMovePageInNestedPageTree:
         first or the moved page loses its sheet.
         """
         doc = _numbered_document(4)
-        doc.pages[3].rotate(90)
+        doc.pages[3].add_rotation(90)
         engine = doc._engine_pdf
         root_ref = engine._cos_doc.trailer.mapping[PdfName("Root")]
         catalog = engine._resolve(root_ref)

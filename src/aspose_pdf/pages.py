@@ -34,6 +34,7 @@ if TYPE_CHECKING:
     from aspose_pdf.link_extraction import ExtractedLink
     from aspose_pdf.link_validation import LinkValidationIssue
     from aspose_pdf.lists import TextList
+    from aspose_pdf.rotation import Rotation
     from aspose_pdf.stamps import Stamp
     from aspose_pdf.table_extraction import ExtractedTable
     from aspose_pdf.tables import Table
@@ -315,7 +316,44 @@ class Page:
             raise AsposePdfException("Cannot set rotation: no underlying document.")
         eng.set_page_rotation(self._index, degrees)
 
-    def rotate(self, degrees: int | float) -> Page:
+    @property
+    def rotate(self) -> int:
+        """The page rotation in degrees (compatibility with Aspose.PDF for .NET).
+
+        This property provides an alias for :attr:`rotation` that allows
+        Aspose.PDF for Python via .NET code to set rotation using the
+        :class:`Rotation` enum. Reading returns the rotation as an integer
+        number of degrees.
+
+        Examples:
+            >>> page.rotate = Rotation.ON90  # Set to 90 degrees
+            >>> deg = page.rotate  # Get rotation: 90
+        """
+        return self.rotation
+
+    @rotate.setter
+    def rotate(self, value: int | Rotation) -> None:
+        self._document._ensure_not_disposed()
+        from .rotation import Rotation
+
+        # Convert Rotation enum to int, or pass through int
+        if isinstance(value, Rotation):
+            degrees = int(value)
+        else:
+            try:
+                degrees = int(value)
+            except (TypeError, ValueError):
+                raise PdfValidationException(
+                    "Rotation must be a Rotation enum value or an integer number of degrees."
+                )
+        if degrees % 90 != 0:
+            raise PdfValidationException("Rotation must be a multiple of 90 degrees.")
+        eng = self._document._engine_pdf
+        if eng is None or not hasattr(eng, "set_page_rotation"):
+            raise AsposePdfException("Cannot set rotation: no underlying document.")
+        eng.set_page_rotation(self._index, degrees)
+
+    def add_rotation(self, degrees: int | float) -> Page:
         """Rotate the page by a specified amount relative to its current rotation.
 
         The rotation is added to the page's current rotation and normalized to
@@ -342,16 +380,16 @@ class Page:
         ::
 
             # Rotate 90 degrees clockwise from current orientation
-            page.rotate(90)
+            page.add_rotation(90)
 
             # Rotate 180 degrees (flip upright)
-            page.rotate(180)
+            page.add_rotation(180)
 
             # Rotate 90 degrees counter-clockwise
-            page.rotate(-90)
+            page.add_rotation(-90)
 
             # Chain with other operations
-            page.rotate(90).scale_content(0.9)
+            page.add_rotation(90).scale_content(0.9)
         """
         self._document._ensure_not_disposed()
         try:

@@ -140,6 +140,7 @@ from .pdfx import (
 )
 from .permissions import Permissions
 from .recipients import Recipient
+from .rotation import Rotation
 from .sanitization import SanitizationReport
 from .signature import PdfSignature
 from .signature_appearance import SignatureAppearance
@@ -343,6 +344,7 @@ __all__ = [
     "ResetFormAction",
     "ResultContainer",
     "RevocationStatus",
+    "Rotation",
     "Row",
     "SanitizationReport",
     "SignatureAppearance",

@@ -43,7 +43,7 @@ class TestRotatePages:
 
     def test_relative_rotation_works_with_page_rotate(self):
         with _numbered_document() as document:
-            document.pages[1].rotate(90)
+            document.pages[1].add_rotation(90)
             assert document.rotate_pages(90, pages=[1]) == 1
             assert document.pages[1].rotation == 180
 

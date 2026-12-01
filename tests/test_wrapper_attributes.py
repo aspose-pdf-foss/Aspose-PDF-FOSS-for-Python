@@ -19,7 +19,7 @@ import io
 
 import pytest
 
-from aspose_pdf import Document
+from aspose_pdf import Document, Rotation
 from aspose_pdf.annotations import Annotation, AnnotationCollection, LinkAnnotation
 from aspose_pdf.forms import Field, Form
 from aspose_pdf.outlines import OutlineCollection, OutlineItem
@@ -49,20 +49,39 @@ def test_no_wrapper_carries_an_instance_dict(cls):
 # ``size`` used to be in this list and is not any more: a page now has a real
 # ``size`` property, which assigns a PageSize or a (width, height) pair and
 # refuses anything else with a validation error rather than an AttributeError.
+# ``rotate`` is no longer in this list: it is now a valid property that accepts
+# Rotation enum values or integer degrees.
 @pytest.mark.parametrize(
     "name", ["rotate", "mediabox", "cropbox", "width", "height", "text"]
 )
 def test_a_name_a_page_does_not_have_is_refused(document, name):
-    with pytest.raises(AttributeError):
-        setattr(document.pages[1], name, 90)
+    # `rotate` is now a valid property, so it doesn't raise AttributeError
+    if name == "rotate":
+        # Setting via rotate should update the rotation property
+        from aspose_pdf import Rotation
+        document.pages[1].rotate = Rotation.ON90
+        assert document.pages[1].rotation == 90
+    else:
+        with pytest.raises(AttributeError):
+            setattr(document.pages[1], name, 90)
 
 
 def test_the_case_that_found_this(document):
-    # `rotate` for `rotation`: it used to be taken and lost, and the page stayed
-    # upright with nothing said.
-    with pytest.raises(AttributeError, match="rotate"):
-        document.pages[1].rotate = 270
-    assert document.pages[1].rotation == 0
+    # `rotate` is now a valid property for Aspose.PDF for .NET compatibility.
+    # The original case found this bug: setting `rotate` used to be silently
+    # accepted as a typo and lost. Now `rotate` is a proper property.
+    # Setting via rotate should update the rotation property.
+    document.pages[1].rotate = Rotation.ON90
+    assert document.pages[1].rotation == 90
+    assert document.pages[1].rotate == 90
+
+    # Also accept integer degrees
+    document.pages[1].rotate = 180
+    assert document.pages[1].rotation == 180
+    assert document.pages[1].rotate == 180
+
+    # Reading rotate should return the rotation as int
+    assert isinstance(document.pages[1].rotate, int)
 
 
 def test_the_real_properties_still_work_and_persist(document):
@@ -132,3 +151,28 @@ def test_the_dict_helper_still_describes_a_slotted_object():
         "children": [],
     }
     are_objects_json_equal(OutlineItem("T", 3), OutlineItem("T", 3))
+
+
+def test_rotation_enum_is_available():
+    """Rotation enum is exported at package level for Aspose.PDF for .NET compatibility."""
+    from aspose_pdf import Rotation
+
+    # Verify all values match Aspose.PDF for .NET
+    assert Rotation.NONE.value == 0
+    assert Rotation.ON90.value == 90
+    assert Rotation.ON180.value == 180
+    assert Rotation.ON270.value == 270
+    assert Rotation.ON360.value == 360
+
+    # Verify enum can be used with page.rotate
+    doc = Document()
+    doc.pages.add()
+    page = doc.pages[1]
+
+    # ON360 is equivalent to NONE (0 degrees) since 360° brings you back to start
+    for rotation in Rotation:
+        page.rotate = rotation
+        # ON360 gets normalized to 0, same as NONE
+        expected = 0 if rotation == Rotation.ON360 else rotation.value
+        assert page.rotation == expected
+        assert page.rotate == expected

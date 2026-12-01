@@ -546,7 +546,7 @@ class TestSetPageSize:
         """set_page_size should chain with other page methods."""
         doc = Document()
         page = doc.pages.add(PageSize.A4)
-        result = page.set_page_size(842, 595).rotate(90)
+        result = page.set_page_size(842, 595).add_rotation(90)
         assert result is page
         assert page.rotation == 90
         doc.close()
