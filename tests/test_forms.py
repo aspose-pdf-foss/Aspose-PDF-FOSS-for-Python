@@ -292,3 +292,99 @@ def test_form_document_property_with_different_page_counts():
     # Verify the property correctly identifies each document by page count
     assert len(form1.document.pages) == 1
     assert len(form2.document.pages) == 2
+
+
+# --- Form.__getitem__ integer indexing ----------------------------------------------------------------
+
+
+@pytest.fixture
+def form_with_fields() -> Document:
+    """Create a form with multiple fields for indexing tests."""
+    doc = Document()
+    page = doc.pages.add()
+    doc.form.add_text_field("field0", page, (72, 700, 272, 724))
+    doc.form.add_text_field("field1", page, (72, 650, 272, 674))
+    doc.form.add_text_field("field2", page, (72, 600, 272, 624))
+    return doc
+
+
+def test_form_getitem_by_integer_index(form_with_fields):
+    """Form.__getitem__ accepts integer index to access fields by position."""
+    form = form_with_fields.form
+    assert form[0].name == "field0"
+    assert form[1].name == "field1"
+    assert form[2].name == "field2"
+
+
+def test_form_getitem_negative_index(form_with_fields):
+    """Form.__getitem__ supports negative indexing like Python lists."""
+    form = form_with_fields.form
+    assert form[-1].name == "field2"
+    assert form[-2].name == "field1"
+    assert form[-3].name == "field0"
+
+
+def test_form_getitem_integer_out_of_range_raises_index_error(form_with_fields):
+    """Form.__getitem__ raises IndexError for out-of-range integer index."""
+    form = form_with_fields.form
+    with pytest.raises(IndexError):
+        _ = form[3]
+    with pytest.raises(IndexError):
+        _ = form[-4]
+
+
+def test_form_getitem_empty_form_integer_raises_key_error():
+    """Form.__getitem__ raises KeyError for empty form with integer index."""
+    doc = Document()
+    doc.pages.add()
+    form = doc.form
+    with pytest.raises(KeyError):
+        _ = form[0]
+
+
+def test_form_getitem_string_still_works(form_with_fields):
+    """Form.__getitem__ with string still works for field name lookup."""
+    form = form_with_fields.form
+    assert form["field0"].name == "field0"
+    assert form["field1"].name == "field1"
+    assert form["field2"].name == "field2"
+
+
+def test_form_contains_with_integer_index(form_with_fields):
+    """Form.__contains__ supports integer index."""
+    form = form_with_fields.form
+    assert 0 in form
+    assert 1 in form
+    assert 2 in form
+    assert 3 not in form
+    assert -1 in form
+    assert -2 in form
+    assert -3 in form
+    assert -4 not in form
+
+
+def test_form_contains_with_string_still_works(form_with_fields):
+    """Form.__contains__ with string still works for field name."""
+    form = form_with_fields.form
+    assert "field0" in form
+    assert "field1" in form
+    assert "field2" in form
+    assert "nonexistent" not in form
+
+
+def test_form_contains_empty_form_integer():
+    """Form.__contains__ returns False for empty form with integer."""
+    doc = Document()
+    doc.pages.add()
+    form = doc.form
+    assert 0 not in form
+    assert -1 not in form
+
+
+def test_form_contains_invalid_type_returns_false(form_with_fields):
+    """Form.__contains__ returns False for unsupported types."""
+    form = form_with_fields.form
+    assert 1.5 not in form
+    assert [0] not in form
+    assert {"key": 0} not in form
+    assert None not in form

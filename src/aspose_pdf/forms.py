@@ -363,6 +363,16 @@ class Field:
         """Set the viewer input limit; ``None`` removes the local override."""
         self._set_parameter("max_length", value)
 
+    @property
+    def max_len(self) -> int | None:
+        """Alias for :attr:`max_length` for Aspose.PDF for Python via .NET compatibility."""
+        return self.max_length
+
+    @max_len.setter
+    def max_len(self, value: int | None) -> None:
+        """Alias for :attr:`max_length` setter for Aspose.PDF for Python via .NET compatibility."""
+        self.max_length = value
+
     def _text_flag(self, mask: int) -> bool:
         return self._field_type == "text" and bool(self.flags & mask)
 
@@ -711,6 +721,76 @@ class Field:
         return f"Field(name='{self._name}', value='{self._value}', type='{self._field_type}')"
 
 
+# --- Field type subclasses for API compatibility with Aspose.PDF for Python via .NET ---
+
+
+class TextBoxField(Field):
+    """A text input field (text box).
+
+    This is an alias for :class:`Field` when :attr:`Field.field_type` is ``"text"``.
+    Use :func:`isinstance` to check if a field is a text field::
+
+        if isinstance(field, TextBoxField):
+            print(f"Max length: {field.max_len}")
+    """
+
+    __slots__ = ()
+
+
+class CheckBoxField(Field):
+    """A check box field.
+
+    This is an alias for :class:`Field` when :attr:`Field.field_type` is ``"checkbox"``.
+    """
+
+    __slots__ = ()
+
+
+class RadioButtonField(Field):
+    """A radio button field.
+
+    This is an alias for :class:`Field` when :attr:`Field.field_type` is ``"radio"``.
+    """
+
+    __slots__ = ()
+
+
+class ListBoxField(Field):
+    """A list box field.
+
+    This is an alias for :class:`Field` when :attr:`Field.field_type` is ``"listbox"``.
+    """
+
+    __slots__ = ()
+
+
+class ComboBoxField(Field):
+    """A combo box field.
+
+    This is an alias for :class:`Field` when :attr:`Field.field_type` is ``"combobox"``.
+    """
+
+    __slots__ = ()
+
+
+class PushButtonField(Field):
+    """A push button field.
+
+    This is an alias for :class:`Field` when :attr:`Field.field_type` is ``"pushbutton"``.
+    """
+
+    __slots__ = ()
+
+
+class SignatureField(Field):
+    """A digital signature field.
+
+    This is an alias for :class:`Field` when :attr:`Field.field_type` is ``"signature"``.
+    """
+
+    __slots__ = ()
+
+
 class Form:
     """Represents an interactive form (AcroForm) within a PDF document."""
 
@@ -723,6 +803,25 @@ class Form:
         self._document = document
         self._fields: dict[str, Field] = {}
         self._load_fields()
+
+    @staticmethod
+    def _field_class(field_type: str) -> type[Field]:
+        """Return the Field subclass for the given field type."""
+        if field_type == "text":
+            return TextBoxField
+        if field_type == "checkbox":
+            return CheckBoxField
+        if field_type == "radio":
+            return RadioButtonField
+        if field_type == "listbox":
+            return ListBoxField
+        if field_type == "combobox":
+            return ComboBoxField
+        if field_type == "pushbutton":
+            return PushButtonField
+        if field_type == "signature":
+            return SignatureField
+        return Field
 
     def _load_fields(self):
         """Refresh existing field objects and detach fields removed from the engine."""
@@ -738,9 +837,10 @@ class Form:
             else:
                 val = data
                 ftype = "text"
+            field_class = self._field_class(ftype)
             field = self._fields.get(name)
             if field is None or field._removed:
-                field = Field(self, name, val, field_type=ftype)
+                field = field_class(self, name, val, field_type=ftype)
             else:
                 field._value = val
                 field._field_type = ftype or "text"
@@ -750,7 +850,13 @@ class Form:
                 field._removed = True
         self._fields = fields
 
-    def __getitem__(self, name: str) -> Field:
+    def __getitem__(self, name: int | str) -> Field:
+        if isinstance(name, int):
+            fields = self.fields
+            if not fields:
+                raise KeyError("Form has no fields")
+            # Support negative indexing like Python lists
+            return fields[name]
         if name not in self._fields:
             # Try reloading in case fields were added or names changed
             self._load_fields()
@@ -787,6 +893,36 @@ class Form:
 
     def __iter__(self) -> Iterator[Field]:
         return iter(self._fields.values())
+
+    def __contains__(self, key: object) -> bool:
+        """Whether a key refers to a field in this form.
+
+        Accepts string field names and integer indices:
+
+        - ``key in form`` returns ``True`` if ``key`` is a field name.
+        - ``key in form`` returns ``True`` if ``key`` is an integer index
+          within the range of field positions (supports negative indices).
+
+        Out-of-range integer indices and non-string/non-integer keys return ``False``.
+
+        Example
+        -------
+        ::
+
+            "field.name" in document.form    # True if the field exists
+            0 in document.form               # True if there is at least one field
+            -1 in document.form              # True if there is at least one field
+            999 in document.form             # False (out of range)
+        """
+        if isinstance(key, str):
+            return key in self._fields
+        if isinstance(key, int):
+            try:
+                _ = self.fields[key]
+                return True
+            except IndexError:
+                return False
+        return False
 
     @property
     def calculation_order(self) -> list[str]:
@@ -882,7 +1018,17 @@ class Form:
             name, field_type, widgets, **kwargs
         )
         self._load_fields()
-        return self._fields[name]
+        field_class = self._field_class(field_type)
+        field = self._fields[name]
+        # If the field was created as a Field but should be a subclass,
+        # replace it with the correct type
+        if type(field) is not field_class:
+            # Copy the field's attributes to the correct subclass
+            new_field = field_class(self, field._name, field._value, field_type=field_type)
+            new_field._removed = field._removed
+            self._fields[name] = new_field
+            field = new_field
+        return field
 
     def add_text_field(
         self,
