@@ -185,6 +185,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `PdfFileEditor.concatenate` now accepts `inputs` and `output` as keyword arguments. The method signature was updated in a previous change to use generic `*args` names, breaking backward compatibility for code that calls `concatenate(inputs=..., output=...)`. The fix restores these keyword arguments while maintaining support for all existing positional calling forms. Both keyword (`concatenate(inputs=["a.pdf", "b.pdf"], output="output.pdf")`) and positional (`concatenate("a.pdf", "b.pdf", "output.pdf")`) calling forms continue to work.
+
 - `PdfFileEditor.append` now accepts `source`, `append_source`, and `destination` as keyword arguments. The method signature was updated in a previous change to use generic `arg1`, `arg2`, etc. names, breaking backward compatibility for code that calls `append(source=..., append_source=..., destination=...)`. The fix restores these keyword arguments while maintaining support for positional calls and the 5-argument overloads for range-based appending. Both keyword (`append(source="target.pdf", append_source="source.pdf", destination="output.pdf")`) and positional (`append("target.pdf", "source.pdf", "output.pdf")`) calling forms continue to work.
 
 - `AnnotationCollection.add` now accepts `subtype` as a keyword argument. The parameter was renamed from `subtype_or_annotation` back to `subtype` to restore backward compatibility with code that calls `add(subtype="Text", ...)`. Both positional (`add("Text", rect, contents)`) and keyword (`add(subtype="Text", rect=rect, contents=contents)`) calling forms continue to work.

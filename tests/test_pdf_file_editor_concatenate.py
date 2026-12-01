@@ -316,6 +316,78 @@ class TestPdfFileEditorConcatenate:
             assert doc.page_count == 1
             assert "Path object content" in doc.pages[1].extract_text()
 
+    def test_concatenate_keyword_args(self, tmp_path):
+        """concatenate(inputs=..., output=...) works with keyword arguments."""
+        files = []
+        for i in range(2):
+            f = tmp_path / f"kw_file{i}.pdf"
+            with Document() as doc:
+                page = doc.pages.add()
+                page.add_text(f"Keyword arg file {i}", 72, 700)
+                doc.save(f)
+            files.append(str(f))
+
+        output = tmp_path / "kw_output.pdf"
+        editor = PdfFileEditor()
+        result = editor.concatenate(inputs=files, output=str(output))
+
+        assert result is True
+        assert output.exists()
+
+        with Document(output) as doc:
+            assert doc.page_count == 2
+            assert "Keyword arg file 0" in doc.pages[1].extract_text()
+            assert "Keyword arg file 1" in doc.pages[2].extract_text()
+
+    def test_concatenate_keyword_args_single_file(self, tmp_path):
+        """concatenate(inputs=[single], output=...) works with one file."""
+        source = tmp_path / "single.pdf"
+        with Document() as doc:
+            page = doc.pages.add()
+            page.add_text("Single file via keyword", 72, 700)
+            doc.save(source)
+
+        output = tmp_path / "kw_single_output.pdf"
+        editor = PdfFileEditor()
+        result = editor.concatenate(inputs=[str(source)], output=str(output))
+
+        assert result is True
+        assert output.exists()
+
+        with Document(output) as doc:
+            assert doc.page_count == 1
+            assert "Single file via keyword" in doc.pages[1].extract_text()
+
+    def test_concatenate_keyword_args_missing_output_raises(self, tmp_path):
+        """concatenate(inputs=...) without output raises TypeError."""
+        editor = PdfFileEditor()
+        with pytest.raises(TypeError, match="requires both 'inputs' and 'output'"):
+            editor.concatenate(inputs=["a.pdf"])
+
+    def test_concatenate_keyword_args_missing_inputs_raises(self, tmp_path):
+        """concatenate(output=...) without inputs raises TypeError."""
+        editor = PdfFileEditor()
+        with pytest.raises(TypeError, match="requires both 'inputs' and 'output'"):
+            editor.concatenate(output="output.pdf")
+
+    def test_concatenate_cannot_mix_positional_and_keyword_args(self, tmp_path):
+        """concatenate raises TypeError when positional and keyword args are mixed."""
+        source = tmp_path / "source.pdf"
+        with Document() as doc:
+            page = doc.pages.add()
+            page.add_text("Source", 72, 700)
+            doc.save(source)
+
+        editor = PdfFileEditor()
+        with pytest.raises(TypeError, match="cannot mix positional and keyword arguments"):
+            editor.concatenate(str(source), "b.pdf", inputs=["c.pdf"], output="out.pdf")
+
+    def test_concatenate_keyword_args_empty_inputs_raises(self, tmp_path):
+        """concatenate(inputs=[], output=...) raises ValueError for empty inputs list."""
+        editor = PdfFileEditor()
+        with pytest.raises(ValueError, match="inputs list cannot be empty"):
+            editor.concatenate(inputs=[], output="out.pdf")
+
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

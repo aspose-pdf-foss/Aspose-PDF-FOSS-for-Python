@@ -527,7 +527,12 @@ class PdfFileEditor:
     ) -> bool: ...
     @overload
     def concatenate(self, inputs: list[BinaryIO], output: BinaryIO) -> bool: ...
-    def concatenate(self, *args: Any) -> bool:
+    def concatenate(
+        self,
+        *args: Any,
+        inputs: list[str | Path | BinaryIO] | None = None,
+        output: str | Path | BinaryIO | None = None,
+    ) -> bool:
         """Concatenate PDF files or streams.
 
         This method has several overloads matching Aspose.PDF for Python via .NET:
@@ -551,6 +556,14 @@ class PdfFileEditor:
         Args:
             *args: Variable arguments depending on the overload used.
                    File paths can be strings or pathlib.Path objects.
+            inputs: List of input file paths or streams (keyword-only).
+                    For file-based operations: list of ``str`` or ``pathlib.Path``.
+                    For stream-based operations: list of ``BinaryIO``.
+                    Used with ``output`` to specify inputs and output by name.
+            output: Output file path or stream (keyword-only).
+                    For file-based operations: ``str`` or ``pathlib.Path``.
+                    For stream-based operations: ``BinaryIO``.
+                    Used with ``inputs`` to specify inputs and output by name.
 
         Returns:
             True on success, False on failure (and :attr:`last_exception` says why).
@@ -572,10 +585,38 @@ class PdfFileEditor:
         Concatenate a list of files::
 
             pdf_editor.concatenate(["a.pdf", "b.pdf", "c.pdf"], "output.pdf")
+
+        Using keyword arguments::
+
+            pdf_editor.concatenate(inputs=["a.pdf", "b.pdf"], output="output.pdf")
         """
         try:
             self._ensure_not_disposed()
             self._operation_start()
+
+            # Handle keyword arguments: inputs and output
+            if inputs is not None or output is not None:
+                # When keyword arguments are provided, verify no positional args are also given
+                if args:
+                    raise TypeError(
+                        "concatenate() cannot mix positional and keyword arguments. "
+                        "Use either positional arguments or keyword arguments (inputs=..., output=...), "
+                        "not both."
+                    )
+                if inputs is not None and output is not None:
+                    if len(inputs) == 0:
+                        raise ValueError("inputs list cannot be empty")
+                    args = (inputs, output)
+                elif inputs is not None:
+                    raise TypeError(
+                        "concatenate() requires both 'inputs' and 'output' "
+                        "to be provided as keyword arguments"
+                    )
+                else:
+                    raise TypeError(
+                        "concatenate() requires both 'inputs' and 'output' "
+                        "to be provided as keyword arguments"
+                    )
 
             # Detect overload based on argument count and types
             arg_count = len(args)
@@ -678,9 +719,11 @@ class PdfFileEditor:
             )
 
         except PDF_OPERATION_ERRORS as exc:
-            # Let "unknown signature" TypeErrors propagate; catch others
-            if isinstance(exc, TypeError) and "concatenate() received an unsupported signature" in str(exc):
-                raise
+            # Let "unknown signature" and keyword-argument TypeErrors propagate; catch others
+            if isinstance(exc, (TypeError, ValueError)):
+                msg = str(exc)
+                if "concatenate() received an unsupported signature" in msg or "requires both 'inputs' and 'output'" in msg or "cannot mix positional and keyword arguments" in msg or "inputs list cannot be empty" in msg:
+                    raise
             return self._operation_fail(exc)
         except TypeError:
             raise
