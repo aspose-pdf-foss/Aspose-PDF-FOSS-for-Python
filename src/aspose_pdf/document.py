@@ -5859,9 +5859,10 @@ class Document:
     @page_api(selections=("pages",), scalars=("page_index",))
     def replace_annotation_contents(
         self,
-        search_or_replacements: str | re.Pattern[str] | Mapping[str | re.Pattern[str], str],
+        search_or_replacements: str | re.Pattern[str] | Mapping[str | re.Pattern[str], str] | None = None,
         replacement: str | None = None,
         *,
+        replacements: Mapping[str | re.Pattern[str], str] | None = None,
         page_index: int | None = None,
         pages: Iterable[int] | None = None,
         case_sensitive: bool = True,
@@ -5878,6 +5879,10 @@ class Document:
 
         For multiple patterns, pass a mapping as the first argument:
         ``replace_annotation_contents({search: replacement, ...}, ...)``
+
+        The ``replacements`` keyword argument is also accepted for backward
+        compatibility with batch mode:
+        ``replace_annotation_contents(replacements={search: replacement, ...})``
 
         In single-pattern mode, strings match literal substrings unless
         ``regex=True``; compiled text regexes retain their flags.
@@ -5897,6 +5902,10 @@ class Document:
         replacement
             Replacement text for a single search pattern.
             Required when ``search_or_replacements`` is a single pattern.
+        replacements
+            A mapping of search patterns to replacement strings for batch mode.
+            This argument is accepted for backward compatibility; it cannot be
+            used together with ``search_or_replacements`` or ``replacement``.
         page_index
             One-based page number. If omitted and ``pages`` is also omitted,
             all pages are processed. Cannot be used together with ``pages``.
@@ -5966,26 +5975,41 @@ class Document:
                 "Use page_index for a single page or pages for multiple pages."
             )
 
-        # Determine whether this is single-pattern or batch mode
-        if isinstance(search_or_replacements, Mapping):
+        # Handle backward compatibility: if 'replacements' keyword is provided,
+        # use it for batch mode and validate that other arguments aren't conflicting
+        if replacements is not None:
+            if replacement is not None:
+                raise PdfValidationException(
+                    "'replacements' cannot be used together with 'replacement'."
+                )
+            if isinstance(search_or_replacements, Mapping):
+                raise PdfValidationException(
+                    "'replacements' cannot be used together with 'search_or_replacements'."
+                )
+            batch_replacements = replacements
+        elif search_or_replacements is None:
+            raise PdfValidationException(
+                "Either 'search_or_replacements' (single pattern or mapping) or 'replacements' (mapping) must be provided."
+            )
+        elif isinstance(search_or_replacements, Mapping):
             # Batch mode: search_or_replacements is the mapping
             if replacement is not None:
                 raise PdfValidationException(
                     "'replacement' should not be provided when first argument is a mapping."
                 )
-            replacements = search_or_replacements
+            batch_replacements = search_or_replacements
         else:
             # Single-pattern mode
             if replacement is None:
                 raise PdfValidationException(
                     "'replacement' is required when first argument is a single pattern."
                 )
-            replacements = {search_or_replacements: replacement}
+            batch_replacements = {search_or_replacements: replacement}
 
         from aspose_pdf.engine.link_urls import replace_annotation_contents_in_batch
 
         return replace_annotation_contents_in_batch(
-            self, replacements, pages=pages, regex=regex,
+            self, batch_replacements, pages=pages, regex=regex,
             case_sensitive=case_sensitive, max_count=max_count, dry_run=dry_run,
         )
 

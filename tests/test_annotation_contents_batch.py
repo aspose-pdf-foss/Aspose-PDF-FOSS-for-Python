@@ -560,3 +560,86 @@ def test_remove_annotations_by_contents_invalid_replacement_value():
 
     with pytest.raises(Exception):
         doc.remove_annotations_by_contents({"pattern": "not None"})  # type: ignore
+
+
+# Tests for backward compatibility with 'replacements' keyword argument
+
+
+def test_replace_annotation_contents_replacements_keyword(document_with_annotations):
+    """replace_annotation_contents accepts 'replacements' keyword for backward compatibility."""
+    doc = document_with_annotations
+
+    # Use replacements= keyword (backward compatibility)
+    count = doc.replace_annotation_contents(replacements={"World": "Universe"})
+
+    assert count == 2  # "Hello World" and "World War II history"
+    contents = _get_contents(doc)
+    assert "Hello Universe" in contents
+    assert "Universe War II history" in contents
+    assert "Hello World" not in contents
+    assert "World War II history" not in contents
+
+
+def test_replace_annotation_contents_replacements_with_regex(document_with_annotations):
+    """replace_annotation_contents with replacements= supports regex patterns."""
+    doc = document_with_annotations
+
+    count = doc.replace_annotation_contents(
+        replacements={r"\b\w{5}\b": "***"}, regex=True
+    )
+
+    # Matches 5-letter words: "Hello" and "World" in "Hello World" = 2 matches
+    assert count == 2
+    contents = _get_contents(doc)
+    assert "*** ***" in contents
+
+
+def test_replace_annotation_contents_replacements_with_page_index(document_with_annotations):
+    """replace_annotation_contents with replacements= can target a specific page."""
+    doc = document_with_annotations
+
+    count = doc.replace_annotation_contents(
+        replacements={"World": "Universe"}, pages=[1]
+    )
+
+    assert count == 1  # Only "Hello World" on page 1
+    contents = _get_contents(doc)
+    assert "Hello Universe" in contents
+    # Page 3 should be unchanged
+    assert "World War II history" in contents
+
+
+def test_replace_annotation_contents_replacements_conflict_with_search():
+    """replace_annotation_contents rejects 'replacements' with 'search_or_replacements'."""
+    doc = Document()
+    doc.pages.add(size=(100, 100))
+    doc.pages[1].annotations.add(
+        AnnotationType.TEXT.value, RECT, "Test"
+    )
+
+    with pytest.raises(Exception):
+        doc.replace_annotation_contents("old", "new", replacements={"a": "b"})
+
+
+def test_replace_annotation_contents_replacements_conflict_with_replacement():
+    """replace_annotation_contents rejects 'replacements' with 'replacement'."""
+    doc = Document()
+    doc.pages.add(size=(100, 100))
+    doc.pages[1].annotations.add(
+        AnnotationType.TEXT.value, RECT, "Test"
+    )
+
+    with pytest.raises(Exception):
+        doc.replace_annotation_contents(replacements={"a": "b"}, replacement="new")
+
+
+def test_replace_annotation_contents_replacements_page_method(document_with_annotations):
+    """Page.replace_annotation_contents with 'replacements' keyword works correctly."""
+    doc = document_with_annotations
+
+    count = doc.pages[1].replace_annotation_contents(replacements={"World": "Universe"})
+
+    assert count == 1  # Only on page 1
+    contents = _get_contents(doc)
+    assert "Hello Universe" in contents
+    assert "World War II history" in contents  # Page 3 unchanged

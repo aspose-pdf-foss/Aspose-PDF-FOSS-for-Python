@@ -212,6 +212,7 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   WOFF/WOFF2 decoding fails instead of returning raw WOFF bytes, which would
   produce an invalid font program in the resulting PDF.
 
+- `Document.replace_annotation_contents` and `Page.replace_annotation_contents` now accept `replacements` as a keyword-only parameter for backward compatibility. The parameter was renamed to `search_or_replacements` in a previous update, breaking code that called the function with `replacements=...`. The fix adds `replacements` back as a keyword-only argument that takes precedence when provided. Calling without either `search_or_replacements` or `replacements` raises `PdfValidationException` instead of `TypeError`.
 - Validate `ExtractedTable.page_index` against one-based indexing. The
   constructor now raises `PdfValidationException` for `page_index <= 0`,
   consistent with the documented one-based page numbering.

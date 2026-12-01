@@ -3379,9 +3379,10 @@ class Page:
 
     def replace_annotation_contents(
         self,
-        search_or_replacements: str | re.Pattern[str] | Mapping[str | re.Pattern[str], str],
+        search_or_replacements: str | re.Pattern[str] | Mapping[str | re.Pattern[str], str] | None = None,
         replacement: str | None = None,
         *,
+        replacements: Mapping[str | re.Pattern[str], str] | None = None,
         case_sensitive: bool = True,
         max_count: int = 0,
         regex: bool = False,
@@ -3396,6 +3397,10 @@ class Page:
 
         For multiple patterns, pass a mapping as the first argument:
         ``replace_annotation_contents({search: replacement, ...}, ...)``
+
+        The ``replacements`` keyword argument is also accepted for backward
+        compatibility with batch mode:
+        ``replace_annotation_contents(replacements={search: replacement, ...})``
 
         In single-pattern mode, strings match literal substrings unless
         ``regex=True``; compiled text regexes retain their flags.
@@ -3415,6 +3420,10 @@ class Page:
         replacement
             Replacement text for a single search pattern.
             Required when ``search_or_replacements`` is a single pattern.
+        replacements
+            A mapping of search patterns to replacement strings for batch mode.
+            This argument is accepted for backward compatibility; it cannot be
+            used together with ``search_or_replacements`` or ``replacement``.
         case_sensitive
             If ``True`` (default), matching is case-sensitive. Ignored for
             compiled regex patterns that already have flags set.
@@ -3462,6 +3471,7 @@ class Page:
         """
         return self._document.replace_annotation_contents(
             search_or_replacements, replacement,
+            replacements=replacements,
             pages=[self.number], regex=regex,
             case_sensitive=case_sensitive, max_count=max_count, dry_run=dry_run,
         )
