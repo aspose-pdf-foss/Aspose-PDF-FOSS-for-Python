@@ -789,8 +789,9 @@ class PdfFileEditor:
 
                 # Add blank page from third file (use its first page as blank)
                 with Document(blank_page_file) as blank_doc:
-                    # Add all pages from blank_doc to combined
-                    combined.append(blank_doc)
+                    # Add only the first page from blank_doc to combined, if it has any pages
+                    if blank_doc.page_count > 0:
+                        combined.append_pages(blank_doc, [1])
 
                 combined.save(output)
         return True
@@ -869,7 +870,9 @@ class PdfFileEditor:
                 combined = Document.concatenate([doc1, doc2])
 
                 with Document(blank_bytes) as blank_doc:
-                    combined.append(blank_doc)
+                    # Add only the first page from blank_doc to combined, if it has any pages
+                    if blank_doc.page_count > 0:
+                        combined.append_pages(blank_doc, [1])
 
                 combined.save(output)
         return True

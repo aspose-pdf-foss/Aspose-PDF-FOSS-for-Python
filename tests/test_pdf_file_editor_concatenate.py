@@ -82,6 +82,80 @@ class TestPdfFileEditorConcatenate:
             assert "Second page" in doc.pages[2].extract_text()
             assert "Blank page content" in doc.pages[3].extract_text()
 
+    def test_concatenate_three_files_with_blank_multi_page_file(self, tmp_path):
+        """When blank file has multiple pages, only first page is used (regression test for issue 4a8699a2575bfaa1)."""
+        first = tmp_path / "first.pdf"
+        second = tmp_path / "second.pdf"
+        blank = tmp_path / "blank.pdf"
+        output = tmp_path / "output.pdf"
+
+        with Document() as doc:
+            page = doc.pages.add()
+            page.add_text("First page", 72, 700)
+            doc.save(first)
+
+        with Document() as doc:
+            page = doc.pages.add()
+            page.add_text("Second page", 72, 700)
+            doc.save(second)
+
+        # Blank file with 3 pages - only the first page should be used as separator
+        with Document() as doc:
+            for i in range(3):
+                page = doc.pages.add()
+                page.add_text(f"Blank page {i+1} content", 72, 700)
+            doc.save(str(blank))
+
+        editor = PdfFileEditor()
+        result = editor.concatenate(str(first), str(second), str(blank), str(output))
+
+        assert result is True
+        assert output.exists()
+
+        with Document(output) as doc:
+            # Expected: 1 page from first + 1 blank page + 1 page from second = 3 total
+            # (not 4 = 1+3 from blank file)
+            assert doc.page_count == 3, f"Expected 3 pages, got {doc.page_count}"
+            assert "First page" in doc.pages[1].extract_text()
+            assert "Second page" in doc.pages[2].extract_text()
+            # The first page of the blank file should appear as page 3
+            assert "Blank page 1 content" in doc.pages[3].extract_text()
+            assert "Blank page 2 content" not in doc.pages[3].extract_text()
+            assert "Blank page 3 content" not in doc.pages[3].extract_text()
+
+    def test_concatenate_three_files_with_blank_empty_file(self, tmp_path):
+        """Empty blank file is handled as a no-op (concatenates first and second only)."""
+        first = tmp_path / "first.pdf"
+        second = tmp_path / "second.pdf"
+        blank = tmp_path / "blank.pdf"
+        output = tmp_path / "output.pdf"
+
+        with Document() as doc:
+            page = doc.pages.add()
+            page.add_text("First page", 72, 700)
+            doc.save(first)
+
+        with Document() as doc:
+            page = doc.pages.add()
+            page.add_text("Second page", 72, 700)
+            doc.save(second)
+
+        # Empty blank file (0 pages)
+        with Document() as doc:
+            doc.save(str(blank))
+
+        editor = PdfFileEditor()
+        result = editor.concatenate(str(first), str(second), str(blank), str(output))
+
+        assert result is True
+        assert output.exists()
+
+        with Document(output) as doc:
+            # Expected: 1 page from first + 1 page from second = 2 total
+            assert doc.page_count == 2, f"Expected 2 pages, got {doc.page_count}"
+            assert "First page" in doc.pages[1].extract_text()
+            assert "Second page" in doc.pages[2].extract_text()
+
     def test_concatenate_list_of_files(self, tmp_path):
         """concatenate(inputs: list[str], output) still works (backward compat)."""
         files = []
@@ -148,6 +222,67 @@ class TestPdfFileEditorConcatenate:
         assert "First stream" in result_doc.pages[1].extract_text()
         assert "Second stream" in result_doc.pages[2].extract_text()
         assert "Blank stream" in result_doc.pages[3].extract_text()
+
+    def test_concatenate_three_streams_with_blank_multi_page_file(self, tmp_path):
+        """When blank stream has multiple pages, only first page is used (regression test for issue 4a8699a2575bfaa1)."""
+        first_bytes = _pdf_with_text("First stream")
+        second_bytes = _pdf_with_text("Second stream")
+        # Blank stream with 3 pages
+        blank_buf = io.BytesIO()
+        with Document() as doc:
+            for i in range(3):
+                page = doc.pages.add()
+                page.add_text(f"Blank stream page {i+1}", 72, 700)
+            doc.save(blank_buf)
+        blank_bytes = blank_buf.getvalue()
+
+        first_stream = io.BytesIO(first_bytes)
+        second_stream = io.BytesIO(second_bytes)
+        blank_stream = io.BytesIO(blank_bytes)
+        output_stream = io.BytesIO()
+
+        editor = PdfFileEditor()
+        result = editor.concatenate(first_stream, second_stream, blank_stream, output_stream)
+
+        assert result is True
+
+        output_stream.seek(0)
+        result_doc = Document(output_stream.read())
+        # Expected: 1 + 1 + 1 = 3 pages (not 4 = 1+3 from blank file)
+        assert result_doc.page_count == 3, f"Expected 3 pages, got {result_doc.page_count}"
+        assert "First stream" in result_doc.pages[1].extract_text()
+        assert "Second stream" in result_doc.pages[2].extract_text()
+        # The first page of the blank stream should appear as page 3
+        assert "Blank stream page 1" in result_doc.pages[3].extract_text()
+        assert "Blank stream page 2" not in result_doc.pages[3].extract_text()
+        assert "Blank stream page 3" not in result_doc.pages[3].extract_text()
+
+    def test_concatenate_three_streams_with_blank_empty_stream(self, tmp_path):
+        """Empty blank stream is handled as a no-op (concatenates first and second only)."""
+        first_bytes = _pdf_with_text("First stream")
+        second_bytes = _pdf_with_text("Second stream")
+        # Empty blank stream (0 pages)
+        blank_buf = io.BytesIO()
+        with Document() as doc:
+            doc.save(blank_buf)
+        blank_bytes = blank_buf.getvalue()
+
+        first_stream = io.BytesIO(first_bytes)
+        second_stream = io.BytesIO(second_bytes)
+        blank_stream = io.BytesIO(blank_bytes)
+        output_stream = io.BytesIO()
+
+        editor = PdfFileEditor()
+        result = editor.concatenate(first_stream, second_stream, blank_stream, output_stream)
+
+        assert result is True
+
+        output_stream.seek(0)
+        result_doc = Document(output_stream.read())
+        # Expected: 1 + 1 = 2 pages (empty blank file is a no-op)
+        assert result_doc.page_count == 2, f"Expected 2 pages, got {result_doc.page_count}"
+        assert "First stream" in result_doc.pages[1].extract_text()
+        assert "Second stream" in result_doc.pages[2].extract_text()
 
     def test_concatenate_list_of_streams(self, tmp_path):
         """concatenate(input_streams: list[BinaryIO], output) works."""
