@@ -207,6 +207,7 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Field type subclasses (`TextBoxField`, `ComboBoxField`, `CheckBoxField`, etc.) are now used for field objects instead of the base `Field` class. `isinstance(field, TextBoxField)` returns `True` for text fields, enabling type checks that work with Aspose.PDF for Python via .NET patterns like `is_assignable(document.form[1], ap.forms.TextBoxField)`.
 - `Field.max_len` is now an alias for `Field.max_length` to match Aspose.PDF for Python via .NET naming.
 - `PageTextComparison` now validates `page_index` and `other_page_index` to ensure they are `None` or positive integers (one-based page numbers). Zero, negative, or non-integer values raise `PdfValidationException`.
+- `Document.add_pages_from_images` now accepts `image_paths` as a named parameter again. The parameter name was unintentionally changed to `image_sources` in a previous update, breaking backward compatibility for code that used the keyword argument.
 - `FontDescriptor.get_font_bytes()` now raises `FontEmbeddingException` when
   WOFF/WOFF2 decoding fails instead of returning raw WOFF bytes, which would
   produce an invalid font program in the resulting PDF.

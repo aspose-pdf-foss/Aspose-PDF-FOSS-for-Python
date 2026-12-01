@@ -519,3 +519,31 @@ def test_add_pages_from_images_type_name(document):
     """Test that the parameter name in error messages is correct."""
     with pytest.raises(TypeError, match="list"):
         document.add_pages_from_images("not_a_list")
+
+
+def test_add_pages_from_images_with_image_paths_keyword(document, png_100x50):
+    """Test that image_paths can be used as a keyword argument."""
+    page_numbers = document.add_pages_from_images(image_paths=[png_100x50])
+
+    assert page_numbers == [1]
+    assert document.page_count == 1
+
+
+def test_add_pages_from_images_with_image_sources_keyword(document, png_100x50):
+    """Test that image_sources can be used as a keyword argument (backward compatibility)."""
+    page_numbers = document.add_pages_from_images(image_sources=[png_100x50])
+
+    assert page_numbers == [1]
+    assert document.page_count == 1
+
+
+def test_add_pages_from_images_both_keywords_raises(document, png_100x50):
+    """Test that providing both image_paths and image_sources raises TypeError."""
+    with pytest.raises(TypeError, match="multiple values"):
+        document.add_pages_from_images(image_paths=[png_100x50], image_sources=[png_100x50])
+
+
+def test_add_pages_from_images_no_arguments_raises(document):
+    """Test that not providing image_paths or image_sources raises TypeError."""
+    with pytest.raises(TypeError, match="missing required argument"):
+        document.add_pages_from_images()

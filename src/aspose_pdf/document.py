@@ -3466,7 +3466,7 @@ class Document:
 
     def add_pages_from_images(
         self,
-        image_sources: list[str | Path | bytes | bytearray | BinaryIO],
+        image_paths: list[str | Path | bytes | bytearray | BinaryIO] | None = None,
         layout: str = "grid",
         *,
         size: PageSize | Sequence[float] | str | None = None,
@@ -3476,6 +3476,7 @@ class Document:
         columns: int = 2,
         margin: float = 0.0,
         order: str = "row",
+        image_sources: list[str | Path | bytes | bytearray | BinaryIO] | None = None,
     ) -> list[int]:
         """Add one or more pages from image files, bytes, or streams.
 
@@ -3485,9 +3486,11 @@ class Document:
 
         Parameters
         ----------
-        image_sources : list of str, Path, bytes, bytearray, or BinaryIO
+        image_paths : list of str, Path, bytes, bytearray, or BinaryIO
             Image file paths, raw image bytes, or file-like objects with a ``read()``
             method (JPEG, PNG, BMP, GIF, WebP).
+        image_sources : list of str, Path, bytes, bytearray, or BinaryIO
+            Alias for ``image_paths``. Deprecated: use ``image_paths``.
         layout : str, optional
             Layout strategy. ``"grid"`` (default) places one image per page filling
             the entire page. ``"n_up"`` arranges multiple images on each page in a
@@ -3559,9 +3562,17 @@ class Document:
             image_data = download_image_from_network()
             page_numbers = document.add_pages_from_images([BytesIO(image_data)])
         """
-        if not isinstance(image_sources, list):
-            raise TypeError(f"image_sources must be a list of paths, bytes, or file-like objects, got {type(image_sources).__name__}")
-        if not image_sources:
+        # Support both image_paths and image_sources parameter names
+        if image_paths is not None and image_sources is not None:
+            raise TypeError("add_pages_from_images() got multiple values for the same argument (image_paths and image_sources)")
+        if image_paths is None and image_sources is None:
+            raise TypeError("add_pages_from_images() missing required argument: image_paths")
+        if image_paths is None:
+            image_paths = image_sources
+
+        if not isinstance(image_paths, list):
+            raise TypeError(f"image_paths must be a list of paths, bytes, or file-like objects, got {type(image_paths).__name__}")
+        if not image_paths:
             return []
 
         # Validate layout
@@ -3598,7 +3609,7 @@ class Document:
 
         page_numbers = []
 
-        for source in image_sources:
+        for source in image_paths:
             # Handle file-like objects
             if hasattr(source, "read") and callable(source.read):
                 data = source.read()
