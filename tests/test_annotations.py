@@ -362,3 +362,33 @@ def test_annotations_add_copy_positional_rotation(document):
 
     assert len(dest_page.annotations) == 1
     assert copied_annot.contents == "Test"
+
+
+def test_annotations_add_keyword_subtype(document):
+    """Add annotation using subtype as keyword argument (regression test)."""
+    page = document.pages[1]
+    # Test that subtype can be passed as a keyword argument
+    annot = page.annotations.add(subtype="Text", rect=(100, 100, 200, 200), contents="Keyword test")
+    assert len(page.annotations) == 1
+    assert annot.contents == "Keyword test"
+    assert annot.subtype == "Text"
+    assert annot.rect == (100, 100, 200, 200)
+
+
+def test_annotations_add_keyword_subtype_with_title(document):
+    """Add annotation with subtype and title as keyword arguments."""
+    page = document.pages[1]
+    annot = page.annotations.add(subtype="Text", rect=(50, 50, 150, 150), contents="Title test", title="MyTitle")
+    assert annot.contents == "Title test"
+    assert annot.title == "MyTitle"
+
+
+def test_annotations_add_legacy_subtype_or_annotation(document):
+    """Add annotation using legacy subtype_or_annotation keyword argument for backward compatibility."""
+    page = document.pages[1]
+    # Test that the legacy subtype_or_annotation keyword still works
+    annot = page.annotations.add(subtype_or_annotation="Text", rect=(200, 200, 300, 300), contents="Legacy test")
+    assert len(page.annotations) == 1
+    assert annot.contents == "Legacy test"
+    assert annot.subtype == "Text"
+    assert annot.rect == (200, 200, 300, 300)

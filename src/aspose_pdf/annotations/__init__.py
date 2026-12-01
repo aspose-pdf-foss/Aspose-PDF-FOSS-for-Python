@@ -1882,7 +1882,7 @@ class AnnotationCollection:
 
     def add(
         self,
-        subtype_or_annotation: str | Annotation,
+        subtype: str | Annotation | None = None,
         rect: tuple[float, float, float, float] | None = None,
         contents: str | None = None,
         *,
@@ -1890,6 +1890,7 @@ class AnnotationCollection:
         appearance_normal: bytes | bytearray | None = None,
         properties: dict[str, Any] | None = None,
         consider_rotation: bool = False,
+        **kwargs: Any,
     ) -> Annotation:
         """Add an annotation to the page.
 
@@ -1906,17 +1907,14 @@ class AnnotationCollection:
 
         Parameters
         ----------
-        subtype_or_annotation : str or Annotation
+        subtype : str or Annotation
             Either the annotation subtype (Text, Link, FreeText, etc.) as a
             string, or an existing Annotation object to copy.
-        rect_or_rotation : tuple[float, float, float, float] or bool, optional
-            Either the annotation rectangle as (x0, y0, x1, y1) when creating
-            a new annotation, or the consider_rotation boolean when copying
-            an existing annotation.
-        contents_or_title : str or bool, optional
-            Either the annotation contents text when creating a new annotation,
-            or the consider_rotation boolean when copying an existing annotation
-            (for compatibility with reference API that uses positional args).
+        rect : tuple[float, float, float, float], optional
+            The annotation rectangle as (x0, y0, x1, y1) when creating a new
+            annotation.
+        contents : str, optional
+            The annotation contents text when creating a new annotation.
         title : str, optional
             The annotation's title (T entry).
         appearance_normal : bytes or bytearray, optional
@@ -1937,8 +1935,13 @@ class AnnotationCollection:
         TypeError
             If called with incorrect arguments (neither form matches).
         """
+        # Handle the legacy subtype_or_annotation keyword argument for backward compatibility
+        subtype_or_annotation = kwargs.pop("subtype_or_annotation", None)
+        if subtype_or_annotation is not None:
+            subtype = subtype_or_annotation
+
         # Handle the form: add(annotation, consider_rotation)
-        if isinstance(subtype_or_annotation, Annotation):
+        if isinstance(subtype, Annotation):
             # The second argument (rect) should be either:
             # - a bool (consider_rotation)
             # - None or missing
@@ -1956,7 +1959,7 @@ class AnnotationCollection:
             else:
                 actual_rotation = consider_rotation
 
-            annot = subtype_or_annotation
+            annot = subtype
             # Extract the annotation's data
             data = dict(annot._data)
             payload: dict[str, Any] = {
@@ -1997,10 +2000,16 @@ class AnnotationCollection:
             return self._get_annotation_by_index(len(self) - 1)
 
         # Handle the original form: add(subtype, rect, contents, **kwargs)
-        if not isinstance(subtype_or_annotation, str):
+        if kwargs:
+            raise TypeError(
+                f"add() got unexpected keyword argument(s): {', '.join(sorted(kwargs.keys()))}"
+            )
+        if subtype is None:
+            raise TypeError("add() requires a subtype (str) or Annotation as first argument")
+        if not isinstance(subtype, str):
             raise TypeError(
                 f"First argument must be str (subtype) or Annotation, "
-                f"got {type(subtype_or_annotation).__name__}"
+                f"got {type(subtype).__name__}"
             )
 
         if rect is None:
@@ -2008,7 +2017,6 @@ class AnnotationCollection:
         if contents is None:
             raise TypeError("add() with subtype must have contents argument")
 
-        subtype = subtype_or_annotation
         payload: dict[str, Any] = {
             "Subtype": _subtype_value(subtype),
             "Rect": tuple(float(v) for v in rect),

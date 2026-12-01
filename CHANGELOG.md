@@ -185,6 +185,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `AnnotationCollection.add` now accepts `subtype` as a keyword argument. The parameter was renamed from `subtype_or_annotation` back to `subtype` to restore backward compatibility with code that calls `add(subtype="Text", ...)`. Both positional (`add("Text", rect, contents)`) and keyword (`add(subtype="Text", rect=rect, contents=contents)`) calling forms continue to work.
+
 - `PageCollection.add()` now runs in O(N) time instead of O(N²) for adding N pages. The `PdfDocument.register_object()` method was updated to track the next object number incrementally instead of scanning all object keys to compute `max()`. This fixes quadratic performance when appending large numbers of pages (e.g., when merging documents or generating big reports).
 
 - `Cell.column_span` and `Cell.col_span` now reject non-integer numeric values (e.g., `1.5`, `2.7`, `numpy.float64(1.5)`, `Decimal('1.5')`). Previously, such values were accepted and truncated to integers, causing a mismatch between `row.column_count` and the declared `column_widths` length. Integer numeric values (e.g., `2`, `2.0`, `numpy.int64(3)`, `Decimal('3')`) are still accepted and converted to integers.
