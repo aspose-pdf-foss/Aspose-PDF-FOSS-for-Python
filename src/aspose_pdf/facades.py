@@ -1264,7 +1264,7 @@ class PdfFileEditor:
         end_page: int,
         destination: BinaryIO,
     ) -> bool: ...
-    def insert(self, *args: Any) -> bool:
+    def insert(self, *args: Any, **kwargs: Any) -> bool:
         """Insert pages from one PDF into another.
 
         This method has several overloads matching Aspose.PDF for Python via .NET:
@@ -1287,7 +1287,16 @@ class PdfFileEditor:
             source: Source file path (base PDF) or stream
             position: Where to insert (1-based page number)
             insert_file: File containing pages to insert, or stream
-            *args: Additional arguments depending on overload
+            *args: Additional positional arguments depending on overload
+            **kwargs: Keyword arguments (source, insert_file/insert_stream, destination/output_stream, position, pages, start_page, end_page) - either positional or keyword arguments may be used, but not both
+
+        Returns:
+            True on success, False on failure
+
+        Note:
+            Position must be between 1 and N+1 inclusive, where N is the number
+            of pages in the base document.
+            Mixing positional and keyword arguments is not supported.
 
         Returns:
             True on success, False on failure
@@ -1299,6 +1308,56 @@ class PdfFileEditor:
         try:
             self._ensure_not_disposed()
             self._operation_start()
+
+            # Handle keyword arguments: normalize them to positional args for processing
+            if args and not kwargs:
+                # All positional - use as-is
+                pass
+            elif not args and kwargs:
+                # All keyword - extract and build positional args
+                source = kwargs.get("source")
+                position = kwargs.get("position")
+                insert_file = kwargs.get("insert_file")
+                insert_stream = kwargs.get("insert_stream")
+                # destination and output_stream are aliases for the same parameter
+                output_file = kwargs.get("destination") or kwargs.get("output_stream")
+                pages = kwargs.get("pages")
+                start_page = kwargs.get("start_page")
+                end_page = kwargs.get("end_page")
+
+                # Validate that only one of insert_file or insert_stream is provided
+                if insert_file is not None and insert_stream is not None:
+                    raise TypeError("insert() requires either insert_file or insert_stream, not both")
+                if insert_file is None and insert_stream is None:
+                    raise TypeError("insert() requires either insert_file or insert_stream")
+
+                # Determine if we're using file or stream overload
+                # by checking if insert_stream is provided (stream) or insert_file (file)
+                if insert_stream is not None:
+                    # Stream-based overload
+                    # For 4 args (all pages): source, position, insert_stream, output_stream
+                    if pages is not None and (start_page is not None or end_page is not None):
+                        raise TypeError("insert() requires either pages (list) or start_page/end_page, not both")
+                    if pages is None and start_page is None and end_page is None:
+                        args = (source, position, insert_stream, output_file)
+                    elif start_page is None and end_page is None:
+                        args = (source, position, insert_stream, pages, output_file)
+                    else:
+                        args = (source, position, insert_stream, start_page, end_page, output_file)
+                else:
+                    # File-based overload
+                    # For 4 args (all pages): source, position, insert_file, output_file
+                    if pages is not None and (start_page is not None or end_page is not None):
+                        raise TypeError("insert() requires either pages (list) or start_page/end_page, not both")
+                    if pages is None and start_page is None and end_page is None:
+                        args = (source, position, insert_file, output_file)
+                    elif start_page is None and end_page is None:
+                        args = (source, position, insert_file, pages, output_file)
+                    else:
+                        args = (source, position, insert_file, start_page, end_page, output_file)
+            else:
+                # Mixed args and kwargs - not supported
+                raise TypeError("insert() cannot mix positional and keyword arguments")
 
             # Detect overload based on argument count and types
             arg_count = len(args)

@@ -432,3 +432,129 @@ def test_insert_stream_with_page_range_6_arg(multi_page_documents, tmp_path):
     assert len(result.pages) == 5
     assert "insert page 2" in result.pages[3].extract_text()
     assert "insert page 3" in result.pages[4].extract_text()
+
+
+# --- keyword argument tests --------------------------------------------------
+
+
+def test_insert_with_keyword_arguments_4_arg(documents, tmp_path):
+    """Test insert with keyword arguments (4-arg form)."""
+    base, other = documents
+    output = tmp_path / "out_kwargs.pdf"
+
+    editor = PdfFileEditor()
+    result = editor.insert(
+        source=str(base),
+        insert_file=str(other),
+        destination=str(output),
+        position=1,
+    )
+    assert result is True
+
+    result_doc = Document(str(output))
+    assert len(result_doc.pages) == 2
+    assert "other text" in result_doc.pages[1].extract_text()
+
+
+def test_insert_with_keyword_arguments_5_arg(documents, tmp_path):
+    """Test insert with keyword arguments (5-arg form with pages list)."""
+    base, other = documents
+    output = tmp_path / "out_kwargs5.pdf"
+
+    editor = PdfFileEditor()
+    result = editor.insert(
+        source=str(base),
+        position=1,
+        insert_file=str(other),
+        pages=[1],
+        destination=str(output),
+    )
+    assert result is True
+
+    result_doc = Document(str(output))
+    assert len(result_doc.pages) == 2
+    assert "other text" in result_doc.pages[1].extract_text()
+
+
+def test_insert_with_keyword_arguments_6_arg(documents, tmp_path):
+    """Test insert with keyword arguments (6-arg form with page range)."""
+    base, other = documents
+    output = tmp_path / "out_kwargs6.pdf"
+
+    editor = PdfFileEditor()
+    result = editor.insert(
+        source=str(base),
+        position=1,
+        insert_file=str(other),
+        start_page=1,
+        end_page=1,
+        destination=str(output),
+    )
+    assert result is True
+
+    result_doc = Document(str(output))
+    assert len(result_doc.pages) == 2
+    assert "other text" in result_doc.pages[1].extract_text()
+
+
+def test_insert_with_keyword_arguments_stream_4_arg(documents, tmp_path):
+    """Test insert with keyword arguments using streams (4-arg form)."""
+    base, other = documents
+    output = tmp_path / "out_stream_kwargs.pdf"
+
+    with open(base, "rb") as src, open(other, "rb") as insert, open(output, "wb") as dest:
+        editor = PdfFileEditor()
+        result = editor.insert(
+            source=src,
+            position=1,
+            insert_stream=insert,
+            destination=dest,
+        )
+        assert result is True
+
+    result_doc = Document(str(output))
+    assert len(result_doc.pages) == 2
+    assert "other text" in result_doc.pages[1].extract_text()
+
+
+def test_insert_with_keyword_arguments_stream_5_arg(documents, tmp_path):
+    """Test insert with keyword arguments using streams (5-arg form with pages)."""
+    base, other = documents
+    output = tmp_path / "out_stream_kwargs5.pdf"
+
+    with open(base, "rb") as src, open(other, "rb") as insert, open(output, "wb") as dest:
+        editor = PdfFileEditor()
+        result = editor.insert(
+            source=src,
+            position=1,
+            insert_stream=insert,
+            pages=[1],
+            destination=dest,
+        )
+        assert result is True
+
+    result_doc = Document(str(output))
+    assert len(result_doc.pages) == 2
+    assert "other text" in result_doc.pages[1].extract_text()
+
+
+def test_insert_with_keyword_arguments_stream_6_arg(documents, tmp_path):
+    """Test insert with keyword arguments using streams (6-arg form with page range)."""
+    base, other = documents
+    output = tmp_path / "out_stream_kwargs6.pdf"
+
+    with open(base, "rb") as src, open(other, "rb") as insert, open(output, "wb") as dest:
+        editor = PdfFileEditor()
+        result = editor.insert(
+            source=src,
+            position=1,
+            insert_stream=insert,
+            start_page=1,
+            end_page=1,
+            destination=dest,
+        )
+        assert result is True
+
+    result_doc = Document(str(output))
+    assert len(result_doc.pages) == 2
+    assert "other text" in result_doc.pages[1].extract_text()
