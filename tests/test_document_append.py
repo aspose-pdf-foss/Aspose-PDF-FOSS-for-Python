@@ -728,3 +728,81 @@ class TestPdfFileEditorAppend:
             assert combined.page_count == 4
             assert "Target 1" in combined.pages[1].extract_text()
             assert "Source 2" in combined.pages[4].extract_text()
+
+    def test_append_with_keyword_args(self, tmp_path: Path):
+        """Test append with keyword arguments (source, append_source, destination)."""
+        from aspose_pdf import PdfFileEditor
+
+        target = tmp_path / "target.pdf"
+        source = tmp_path / "source.pdf"
+        output = tmp_path / "output.pdf"
+
+        # Create target with 2 pages
+        with Document() as doc:
+            doc.pages.add().add_text("Target 1", 72, 700)
+            doc.pages.add().add_text("Target 2", 72, 700)
+            doc.save(target)
+
+        # Create source with 2 pages
+        with Document() as doc:
+            doc.pages.add().add_text("Source 1", 72, 700)
+            doc.pages.add().add_text("Source 2", 72, 700)
+            doc.save(source)
+
+        # Test 3-arg keyword call
+        editor = PdfFileEditor()
+        result = editor.append(source=str(target), append_source=str(source), destination=str(output))
+        assert result is True
+        editor.dispose()
+
+        with Document(output) as combined:
+            assert combined.page_count == 4
+            assert "Target 1" in combined.pages[1].extract_text()
+            assert "Source 2" in combined.pages[4].extract_text()
+
+        # Test 5-arg keyword call
+        output2 = tmp_path / "output2.pdf"
+        editor = PdfFileEditor()
+        result = editor.append(
+            source=str(target), append_source=str(source), start_page=1, end_page=1, destination=str(output2)
+        )
+        assert result is True
+        editor.dispose()
+
+        with Document(output2) as combined:
+            assert combined.page_count == 3  # 2 target + 1 from source
+            assert "Target 1" in combined.pages[1].extract_text()
+            assert "Target 2" in combined.pages[2].extract_text()
+            assert "Source 1" in combined.pages[3].extract_text()
+
+    def test_append_with_keyword_args_stream(self):
+        """Test append with keyword arguments using streams."""
+        from aspose_pdf import PdfFileEditor
+
+        # Create target
+        target_buf = io.BytesIO()
+        with Document() as doc:
+            doc.pages.add().add_text("Target", 72, 700)
+            doc.save(target_buf)
+        target_buf.seek(0)
+
+        # Create source
+        source_buf = io.BytesIO()
+        with Document() as doc:
+            doc.pages.add().add_text("Source", 72, 700)
+            doc.save(source_buf)
+        source_buf.seek(0)
+
+        output_buf = io.BytesIO()
+
+        # Test 3-arg keyword stream call
+        editor = PdfFileEditor()
+        result = editor.append(source=target_buf, append_source=source_buf, destination=output_buf)
+        assert result is True
+        editor.dispose()
+
+        output_buf.seek(0)
+        with Document(output_buf) as combined:
+            assert combined.page_count == 2
+            assert "Target" in combined.pages[1].extract_text()
+            assert "Source" in combined.pages[2].extract_text()

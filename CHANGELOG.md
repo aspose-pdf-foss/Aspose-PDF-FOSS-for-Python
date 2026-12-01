@@ -185,6 +185,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `PdfFileEditor.append` now accepts `source`, `append_source`, and `destination` as keyword arguments. The method signature was updated in a previous change to use generic `arg1`, `arg2`, etc. names, breaking backward compatibility for code that calls `append(source=..., append_source=..., destination=...)`. The fix restores these keyword arguments while maintaining support for positional calls and the 5-argument overloads for range-based appending. Both keyword (`append(source="target.pdf", append_source="source.pdf", destination="output.pdf")`) and positional (`append("target.pdf", "source.pdf", "output.pdf")`) calling forms continue to work.
+
 - `AnnotationCollection.add` now accepts `subtype` as a keyword argument. The parameter was renamed from `subtype_or_annotation` back to `subtype` to restore backward compatibility with code that calls `add(subtype="Text", ...)`. Both positional (`add("Text", rect, contents)`) and keyword (`add(subtype="Text", rect=rect, contents=contents)`) calling forms continue to work.
 
 - `PageCollection.add()` now runs in O(N) time instead of O(N²) for adding N pages. The `PdfDocument.register_object()` method was updated to track the next object number incrementally instead of scanning all object keys to compute `max()`. This fixes quadratic performance when appending large numbers of pages (e.g., when merging documents or generating big reports).

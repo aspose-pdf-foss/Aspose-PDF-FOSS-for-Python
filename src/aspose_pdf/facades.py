@@ -1682,13 +1682,55 @@ class PdfFileEditor:
                         exc,
                     )
 
+    @overload
     def append(
         self,
-        arg1: str | BinaryIO,
-        arg2: str | list[str] | BinaryIO | list[BinaryIO],
-        arg3: int | str,
-        arg4: int | BinaryIO | None = None,
-        arg5: str | BinaryIO | None = None,
+        source: str,
+        append_source: str,
+        destination: str,
+    ) -> bool: ...
+
+    @overload
+    def append(
+        self,
+        source: str,
+        append_source: str | list[str],
+        start_page: int,
+        end_page: int,
+        destination: str,
+    ) -> bool: ...
+
+    @overload
+    def append(
+        self,
+        source: BinaryIO,
+        append_source: BinaryIO,
+        destination: BinaryIO,
+    ) -> bool: ...
+
+    @overload
+    def append(
+        self,
+        source: BinaryIO,
+        append_source: BinaryIO | list[BinaryIO],
+        start_page: int,
+        end_page: int,
+        destination: BinaryIO,
+    ) -> bool: ...
+
+    def append(
+        self,
+        *args: Any,
+        arg1: Any | None = None,
+        arg2: Any | list[Any] | None = None,
+        arg3: Any | None = None,
+        arg4: int | None = None,
+        arg5: Any | None = None,
+        source: str | BinaryIO | None = None,
+        append_source: str | list[str] | BinaryIO | list[BinaryIO] | None = None,
+        destination: str | BinaryIO | None = None,
+        start_page: int | None = None,
+        end_page: int | None = None,
     ) -> bool:
         """Append pages from source documents to a target document.
 
@@ -1697,26 +1739,22 @@ class PdfFileEditor:
         **File-based overloads:**
         - ``append(source, append_source, destination)`` - Append all pages from
           one file to another.
-        - ``append(input_file, port_files, start_page, end_page, output_file)`` -
+        - ``append(source, append_source, start_page, end_page, destination)`` -
           Append a range of pages from one or more source files to a target file.
 
         **Stream-based overloads:**
-        - ``append(input_stream, port_stream, output_stream)`` - Append all pages
+        - ``append(source, append_source, destination)`` - Append all pages
           from one stream to another.
-        - ``append(input_stream, port_streams, start_page, end_page, output_stream)`` -
+        - ``append(source, append_source, start_page, end_page, destination)`` -
           Append a range of pages from one or more source streams to a target stream.
 
         Args:
-            arg1: For file-based: target file path (or input stream for stream-based)
-            arg2: For file-based: source file path or list of source paths
+            source: For file-based: target file path (or input stream for stream-based)
+            append_source: For file-based: source file path or list of source paths
                   (or source stream(s) for stream-based)
-            arg3: For 5-arg file/stream: start page (1-based, inclusive)
-                  For 3-arg file: destination file path
-                  For 3-arg stream: output stream
-            arg4: For 5-arg file/stream: end page (1-based, inclusive)
-                  For 3-arg stream: output stream (optional)
-            arg5: For 5-arg file: output file path
-                  For 3-arg stream: not used
+            destination: For file-based: destination file path (or output stream for stream-based)
+            start_page: For range-based: start page (1-based, inclusive)
+            end_page: For range-based: end page (1-based, inclusive)
 
         Returns:
             True on success, False on failure (and :attr:`last_exception` says why).
@@ -1734,45 +1772,315 @@ class PdfFileEditor:
         Append pages from multiple source files::
 
             pdf_editor.append("target.pdf", ["src1.pdf", "src2.pdf"], 1, 5, "output.pdf")
+
+        Using keyword arguments::
+
+            pdf_editor.append(source="target.pdf", append_source="source.pdf", destination="output.pdf")
         """
         try:
             self._ensure_not_disposed()
             self._operation_start()
 
+            # Helper to check if arg is a file path (str)
+            def _is_path(arg: Any) -> bool:
+                return isinstance(arg, str)
 
-            # Detect which overload based on argument types
+            # Helper to check if arg is a stream (has read method)
+            def _is_stream(arg: Any) -> bool:
+                return hasattr(arg, 'read') and hasattr(arg, 'seek')
+
+            # Helper to check if arg is a list of paths or streams
+            def _is_path_list(arg: Any) -> bool:
+                return isinstance(arg, list) and arg and all(isinstance(x, str) for x in arg)
+
+            def _is_stream_list(arg: Any) -> bool:
+                return isinstance(arg, list) and arg and all(hasattr(x, 'read') for x in arg)
+
+            # Helper to check if arg is int (page number)
+            def _is_int(arg: Any) -> bool:
+                return isinstance(arg, int) and not isinstance(arg, bool)
+
+            # Helper to check if arg is a BinaryIO
+            def _is_binary_io(arg: Any) -> bool:
+                return hasattr(arg, 'read') and hasattr(arg, 'seek')
+
+            # Number of positional arguments (excluding keyword-only args)
+            arg_count = len(args)
+
+            # Helper to check if keyword args are provided (not None)
+            def _kwarg_provided(name: str, value: Any) -> bool:
+                return value is not None
+
+            # Check for legacy keyword args (arg1, arg2, arg3, arg4, arg5)
+            kw_arg1_provided = _kwarg_provided("arg1", arg1)
+            kw_arg2_provided = _kwarg_provided("arg2", arg2)
+            kw_arg3_provided = _kwarg_provided("arg3", arg3)
+            kw_arg4_provided = _kwarg_provided("arg4", arg4)
+            kw_arg5_provided = _kwarg_provided("arg5", arg5)
+            any_legacy_kw_provided = kw_arg1_provided or kw_arg2_provided or kw_arg3_provided or kw_arg4_provided or kw_arg5_provided
+
+            # Check for new keyword args (source, append_source, destination, start_page, end_page)
+            kw_source_provided = _kwarg_provided("source", source)
+            kw_append_source_provided = _kwarg_provided("append_source", append_source)
+            kw_destination_provided = _kwarg_provided("destination", destination)
+            kw_start_page_provided = _kwarg_provided("start_page", start_page)
+            kw_end_page_provided = _kwarg_provided("end_page", end_page)
+            any_new_kw_provided = kw_source_provided or kw_append_source_provided or kw_destination_provided or kw_start_page_provided or kw_end_page_provided
+
+            # Check for duplicate parameter specifications (both positional and keyword for same param)
+            # Mapping: arg1=source, arg2=append_source, arg3=start_page, arg4=end_page, arg5=destination
+            duplicate_params = []
+
+            # Check conflicts between legacy and new keyword names (regardless of positional args)
+            if kw_source_provided and kw_arg1_provided:
+                duplicate_params.append("source/arg1")
+            if kw_append_source_provided and kw_arg2_provided:
+                duplicate_params.append("append_source/arg2")
+            if kw_start_page_provided and kw_arg3_provided:
+                duplicate_params.append("start_page/arg3")
+            if kw_end_page_provided and kw_arg4_provided:
+                duplicate_params.append("end_page/arg4")
+            if kw_destination_provided and kw_arg5_provided:
+                duplicate_params.append("destination/arg5")
+
+            # Check positional vs new keyword names
+            if arg_count >= 1 and kw_source_provided:
+                duplicate_params.append("source")
+            if arg_count >= 2 and kw_append_source_provided:
+                duplicate_params.append("append_source")
+            if arg_count >= 3 and kw_start_page_provided:
+                duplicate_params.append("start_page")
+            if arg_count >= 4 and kw_end_page_provided:
+                duplicate_params.append("end_page")
+            if arg_count >= 5 and kw_destination_provided:
+                duplicate_params.append("destination")
+
+            # Check positional vs legacy keyword names
+            if arg_count >= 1 and kw_arg1_provided:
+                duplicate_params.append("arg1")
+            if arg_count >= 2 and kw_arg2_provided:
+                duplicate_params.append("arg2")
+            if arg_count >= 3 and kw_arg3_provided:
+                duplicate_params.append("arg3")
+            if arg_count >= 4 and kw_arg4_provided:
+                duplicate_params.append("arg4")
+            if arg_count >= 5 and kw_arg5_provided:
+                duplicate_params.append("arg5")
+
+            if duplicate_params:
+                raise TypeError(f"append() got multiple values for argument(s): {', '.join(duplicate_params)}")
+
+            # Check for unexpected keyword arguments
+            # Only source, append_source, destination, start_page, end_page are valid
+            # Any other keyword should raise TypeError
+            # (In Python, this is already handled by the function signature since we're using keyword-only args)
+            # But we need to ensure no extra kwargs are passed - Python handles this automatically
+            # when we don't use **kwargs. The current signature handles this correctly.
+
+            # Helper to get value from either legacy (arg1-arg5) or new (source, ...) parameters
+            # Legacy mapping: arg1=source, arg2=append_source, arg3=start_page, arg4=end_page, arg5=destination
+            def _get_legacy_value(legacy_name: str) -> Any:
+                if legacy_name == 'arg1':
+                    return arg1
+                elif legacy_name == 'arg2':
+                    return arg2
+                elif legacy_name == 'arg3':
+                    return arg3
+                elif legacy_name == 'arg4':
+                    return arg4
+                elif legacy_name == 'arg5':
+                    return arg5
+                return None
+
+            def _get_new_value(name: str) -> Any:
+                if name == 'source':
+                    return source
+                elif name == 'append_source':
+                    return append_source
+                elif name == 'destination':
+                    return destination
+                elif name == 'start_page':
+                    return start_page
+                elif name == 'end_page':
+                    return end_page
+                return None
+
+            def _get_param(new_name: str, legacy_name: str | None = None) -> Any:
+                # First try legacy value if provided
+                if legacy_name:
+                    val = _get_legacy_value(legacy_name)
+                    if val is not None:
+                        return val
+                # Otherwise use new name
+                return _get_new_value(new_name)
+
+            # Helper to get effective value for a parameter, preferring positional over keyword
+            def _effective_source():
+                if arg_count >= 1:
+                    return args[0]
+                if kw_source_provided:
+                    return source
+                return arg1
+            def _effective_append_source():
+                if arg_count >= 2:
+                    return args[1]
+                if kw_append_source_provided:
+                    return append_source
+                return arg2
+            def _effective_destination():
+                if arg_count == 3:
+                    return args[2]
+                if arg_count == 5:
+                    return args[4]
+                if kw_destination_provided:
+                    return destination
+                # In 5-arg form: arg5 is destination, arg3 is start_page
+                # In 3-arg form: arg3 is destination, arg5 is None
+                # Since is_5arg_form is already computed, use it to determine
+                if is_5arg_form:
+                    if kw_arg5_provided:
+                        return arg5
+                    if kw_arg3_provided:
+                        return arg3
+                else:
+                    if kw_arg3_provided:
+                        return arg3
+                    if kw_arg5_provided:
+                        return arg5
+                return None
+            def _effective_start_page():
+                if arg_count == 5:
+                    return args[2]
+                if kw_start_page_provided:
+                    return start_page
+                if kw_arg3_provided:
+                    return arg3
+                return None
+            def _effective_end_page():
+                if arg_count == 5:
+                    return args[3]
+                if kw_end_page_provided:
+                    return end_page
+                if kw_arg4_provided:
+                    return arg4
+                return None
+
+            # Determine if we're in a keyword call or mixed call
+            using_keywords = arg_count == 0 or (any_legacy_kw_provided or any_new_kw_provided)
+
+            if using_keywords:
+                # Determine if 5-arg or 3-arg form
+                # 5-arg form requires start_page, end_page, AND destination
+                # 5-arg form: check both legacy (arg3, arg4, arg5) and new (start_page, end_page, destination)
+                is_5arg_form = ((kw_start_page_provided or kw_arg3_provided) and
+                               (kw_end_page_provided or kw_arg4_provided) and
+                               (kw_destination_provided or kw_arg5_provided))
+
+                if is_5arg_form:
+                    # 5-arg form
+                    start_page_val = _effective_start_page()
+                    end_page_val = _effective_end_page()
+                    if not _is_int(start_page_val) or not _is_int(end_page_val):
+                        raise TypeError("append() 5-arg: start_page and end_page must be integers")
+
+                # Check required params for 3-arg or 5-arg
+                kw_source = _effective_source()
+                kw_append_source = _effective_append_source()
+                kw_destination = _effective_destination()
+
+                if kw_source is None or kw_append_source is None or kw_destination is None:
+                    raise TypeError("append() requires source, append_source, and destination")
+
+                if is_5arg_form:
+                    # Validate start_page and end_page - can come from either legacy or new names
+                    start_page_val = _effective_start_page()
+                    end_page_val = _effective_end_page()
+                    if not _is_int(start_page_val) or not _is_int(end_page_val):
+                        raise TypeError("append() 5-arg: start_page and end_page must be integers")
+
+                    # Get source, append_source, destination values using effective values
+                    kw_source = _effective_source()
+                    kw_append_source = _effective_append_source()
+                    kw_start_page = _effective_start_page()
+                    kw_end_page = _effective_end_page()
+                    kw_destination = _effective_destination()
+
+                    if _is_path(kw_source) and _is_path(kw_destination):
+                        port_files: list[str] = []
+                        if _is_path(kw_append_source):
+                            port_files = [kw_append_source]
+                        elif _is_path_list(kw_append_source):
+                            port_files = kw_append_source
+                        else:
+                            raise TypeError("append() 5-arg file: append_source must be str or list[str]")
+                        return self._append_files_range(kw_source, port_files, kw_start_page, kw_end_page, kw_destination)
+                    if _is_binary_io(kw_source) and _is_binary_io(kw_destination):
+                        port_streams: list[BinaryIO] = []
+                        if _is_binary_io(kw_append_source):
+                            port_streams = [kw_append_source]
+                        elif _is_stream_list(kw_append_source):
+                            port_streams = kw_append_source
+                        else:
+                            raise TypeError("append() 5-arg stream: append_source must be BinaryIO or list[BinaryIO]")
+                        return self._append_streams_range(kw_source, port_streams, kw_start_page, kw_end_page, kw_destination)
+                    raise TypeError("append() 5-arg: source, destination must be str or BinaryIO, start_page and end_page must be int")
+
+                # 3-arg: source, append_source, destination (or arg1, arg2, arg3)
+                kw_source = _effective_source()
+                kw_append_source = _effective_append_source()
+                kw_destination = _effective_destination()
+
+                if kw_source is None or kw_append_source is None or kw_destination is None:
+                    raise TypeError("append() 3-arg requires source, append_source, and destination")
+
+                if _is_path(kw_source) and _is_path(kw_append_source) and _is_path(kw_destination):
+                    return self._append_files_all(kw_source, kw_append_source, kw_destination)
+                if _is_binary_io(kw_source) and _is_binary_io(kw_append_source) and _is_binary_io(kw_destination):
+                    return self._append_streams_all(kw_source, kw_append_source, kw_destination)
+                raise TypeError("append() 3-arg: all arguments must be str (file) or BinaryIO (stream)")
+
+            # Positional call - determine overload by count and types
             # 3-arg file: str, str, str
-            if isinstance(arg1, str) and isinstance(arg2, str) and isinstance(arg3, str) and arg4 is None and arg5 is None:
-                return self._append_files_all(arg1, arg2, arg3)
+            if arg_count == 3:
+                if _is_path(args[0]) and _is_path(args[1]) and _is_path(args[2]):
+                    return self._append_files_all(args[0], args[1], args[2])
+                if _is_binary_io(args[0]) and _is_binary_io(args[1]) and _is_binary_io(args[2]):
+                    return self._append_streams_all(args[0], args[1], args[2])
+                raise TypeError("append() 3-arg: all arguments must be str (file) or BinaryIO (stream)")
 
             # 5-arg file: str, str|list[str], int, int, str
-            if isinstance(arg1, str) and isinstance(arg3, int) and isinstance(arg4, int) and isinstance(arg5, str):
-                if isinstance(arg2, str):
-                    port_files_list = [arg2]
-                else:
-                    port_files_list = list(arg2)
-                return self._append_files_range(arg1, port_files_list, arg3, arg4, arg5)
+            if arg_count == 5:
+                if _is_path(args[0]) and _is_int(args[2]) and _is_int(args[3]) and _is_path(args[4]):
+                    if _is_path(args[1]):
+                        port_files_list = [args[1]]
+                    elif _is_path_list(args[1]):
+                        port_files_list = args[1]
+                    else:
+                        raise TypeError(f"append() 5-arg file: arg2 must be str or list[str], got {type(args[1])}")
+                    return self._append_files_range(args[0], port_files_list, args[2], args[3], args[4])
 
-            # 3-arg stream: BinaryIO, BinaryIO, BinaryIO
-            if hasattr(arg1, 'read') and hasattr(arg2, 'read') and hasattr(arg3, 'read') and arg4 is None and arg5 is None:
-                return self._append_streams_all(arg1, arg2, arg3)
+                # 5-arg stream: BinaryIO, BinaryIO|list[BinaryIO], int, int, BinaryIO
+                if _is_binary_io(args[0]) and _is_int(args[2]) and _is_int(args[3]) and _is_binary_io(args[4]):
+                    if _is_binary_io(args[1]):
+                        port_streams_list = [args[1]]
+                    elif _is_stream_list(args[1]):
+                        port_streams_list = args[1]
+                    else:
+                        raise TypeError(f"append() 5-arg stream: arg2 must be BinaryIO or list[BinaryIO], got {type(args[1])}")
+                    return self._append_streams_range(args[0], port_streams_list, args[2], args[3], args[4])
 
-            # 5-arg stream: BinaryIO, BinaryIO|list[BinaryIO], int, int, BinaryIO
-            if hasattr(arg1, 'read') and isinstance(arg3, int) and isinstance(arg4, int) and hasattr(arg5, 'read'):
-                if hasattr(arg2, 'read'):
-                    port_streams_list = [arg2]
-                else:
-                    port_streams_list = list(arg2)
-                return self._append_streams_range(arg1, port_streams_list, arg3, arg4, arg5)
+                raise TypeError(
+                    "append() 5-arg requires (str or BinaryIO), (str or list[str] or BinaryIO or list[BinaryIO]), int, int, (str or BinaryIO)"
+                )
 
-            # Unknown signature
             raise TypeError(
-                f"append() takes 4 positional arguments but {4 if arg5 is None else 5} were given"
+                f"append() takes 3 or 5 positional arguments but {arg_count} were given"
             )
 
         except PDF_OPERATION_ERRORS as exc:
-            return self._operation_fail(exc)
-        except TypeError as exc:
+            # Re-raise TypeErrors for programming errors (like mixing positional/keyword args)
+            if isinstance(exc, TypeError):
+                raise
             return self._operation_fail(exc)
 
     def _append_files_all(self, input_file: str, port_file: str, output_file: str) -> bool:
