@@ -349,3 +349,152 @@ def test_bilevel_dithering_preserves_tonal_range() -> None:
     # Without dithering, alternating 0/128 at threshold=128 gives 50% white (8 out of 16)
     # Accept 3-6 to ensure dithering is active (4 is the expected value)
     assert 3 <= white_count <= 6
+
+
+def test_from_bilevel_round_trip_with_black_on_white() -> None:
+    """from_bilevel should round-trip with to_bilevel when black_on_white=True."""
+    # Create a test raster with a pattern
+    pattern = bytes([0, 0, 0, 255, 255, 255, 0, 0, 0, 255, 255, 255])  # 4x1 alternating
+    raster = RasterizedPage(width=4, height=1, pixels=pattern, dpi=72.0)
+
+    # Convert to bilevel
+    bilevel = raster.to_bilevel(threshold=128, dither=False)
+
+    # Create a new raster from bilevel
+    raster2 = RasterizedPage.from_bilevel(4, 1, bilevel, dpi=72.0, black_on_white=True)
+
+    # The bilevel output should be the same
+    bilevel2 = raster2.to_bilevel(threshold=128, dither=False)
+    assert bilevel == bilevel2
+
+    # The pixels should be the same (both black and white at threshold=128)
+    assert raster2.pixels == pattern
+
+
+def test_from_bilevel_round_trip_with_white_on_black() -> None:
+    """from_bilevel should round-trip with to_bilevel when black_on_white=False."""
+    # Create bilevel data with a pattern where bit 0 = white, bit 1 = black
+    # For a 4x1 image: bytes([0x50]) = 0b01010000
+    # Bits: 0,1,0,1 (MSB first)
+    # With black_on_white=False: bit 0 = white, bit 1 = black
+    # So the pattern is: white, black, white, black
+    data = bytes([0x50])  # 0b01010000
+    raster = RasterizedPage.from_bilevel(4, 1, data, dpi=72.0, black_on_white=False)
+
+    # The round-trip should return the original bilevel data
+    # With black_on_white=False, to_bilevel should invert the bits back
+    bilevel_back = raster.to_bilevel(threshold=128, dither=False, black_on_white=False)
+    assert bilevel_back == data
+
+    # Verify the pixel values
+    assert raster.get_pixel(0, 0) == (255, 255, 255)  # bit 0 = 0 = white
+    assert raster.get_pixel(1, 0) == (0, 0, 0)        # bit 1 = 1 = black
+    assert raster.get_pixel(2, 0) == (255, 255, 255)  # bit 2 = 0 = white
+    assert raster.get_pixel(3, 0) == (0, 0, 0)        # bit 3 = 1 = black
+
+
+def test_from_bilevel_round_trip_inverted() -> None:
+    """Round-trip should work with both black_on_white settings."""
+    # Test with black_on_white=True
+    # For 6x2 image: 6 pixels per row, 1 byte per row
+    # 0xC0 = 0b11000000: bits [1,1,0,0,0,0] with padding [0,0]
+    data_true = bytes([0xC0, 0xC0])
+    raster_true = RasterizedPage.from_bilevel(6, 2, data_true, dpi=72.0, black_on_white=True)
+    bilevel_true = raster_true.to_bilevel(threshold=128, dither=False, black_on_white=True)
+    assert bilevel_true == data_true
+
+    # Test with black_on_white=False
+    # For 6 pixels with black_on_white=False:
+    # bit 0 = white, bit 1 = black
+    # To get the same visual pattern as black_on_white=True with 0xC0,
+    # we need to invert the bits: 0x03 = 0b00000011 -> bits [0,0,1,1,1,1]
+    # But we need padding bits to be 0, so 0x03 = 0b00000011 has padding [1,1]
+    # The correct inverted pattern with 0 padding is 0x3C = 0b00111100
+    # bits [0,0,1,1,1,1] with padding [0,0]
+    data_false = bytes([0x3C, 0x3C])
+    raster_false = RasterizedPage.from_bilevel(6, 2, data_false, dpi=72.0, black_on_white=False)
+    bilevel_false = raster_false.to_bilevel(threshold=128, dither=False, black_on_white=False)
+    assert bilevel_false == data_false
+
+
+def test_from_bilevel_validates_dimensions() -> None:
+    """from_bilevel should raise ValueError for non-positive dimensions."""
+    data = bytes([0])
+
+    with pytest.raises(ValueError, match="width and height must be positive"):
+        RasterizedPage.from_bilevel(0, 10, data)
+
+    with pytest.raises(ValueError, match="width and height must be positive"):
+        RasterizedPage.from_bilevel(10, 0, data)
+
+    with pytest.raises(ValueError, match="width and height must be positive"):
+        RasterizedPage.from_bilevel(-1, 10, data)
+
+    with pytest.raises(ValueError, match="width and height must be positive"):
+        RasterizedPage.from_bilevel(10, -1, data)
+
+
+def test_from_bilevel_validates_data_length() -> None:
+    """from_bilevel should raise ValueError for incorrect data length."""
+    # 2x2 image needs 1 byte per row = 2 bytes total
+    wrong_length = bytes([0])  # only 1 byte
+    with pytest.raises(ValueError, match="data length must be"):
+        RasterizedPage.from_bilevel(2, 2, wrong_length)
+
+    # Too long data
+    too_long = bytes([0, 0, 0])
+    with pytest.raises(ValueError, match="data length must be"):
+        RasterizedPage.from_bilevel(2, 2, too_long)
+
+
+def test_from_bilevel_default_black_on_white() -> None:
+    """from_bilevel should default to black_on_white=True."""
+    # 2x2 black image: bits = 00, 00 -> bytes([0, 0])
+    data = bytes([0, 0])
+    raster = RasterizedPage.from_bilevel(2, 2, data)
+
+    # With black_on_white=True, bit 0 should be black
+    assert raster.get_pixel(0, 0) == (0, 0, 0)
+    assert raster.get_pixel(1, 0) == (0, 0, 0)
+    assert raster.get_pixel(0, 1) == (0, 0, 0)
+    assert raster.get_pixel(1, 1) == (0, 0, 0)
+
+
+def test_from_bilevel_inverted_mapping() -> None:
+    """from_bilevel should invert colors when black_on_white=False."""
+    # 2x2 image with all white bits: 11, 11 -> bytes([0xFF, 0xFF])
+    data = bytes([0xFF, 0xFF])
+
+    # With black_on_white=True: bit 1 = white
+    raster1 = RasterizedPage.from_bilevel(2, 2, data, black_on_white=True)
+    assert raster1.get_pixel(0, 0) == (255, 255, 255)
+
+    # With black_on_white=False: bit 1 = black
+    raster2 = RasterizedPage.from_bilevel(2, 2, data, black_on_white=False)
+    assert raster2.get_pixel(0, 0) == (0, 0, 0)
+
+
+def test_from_bilevel_large_image() -> None:
+    """from_bilevel should handle larger images with multiple bytes per row."""
+    # 10x5 image: 10 pixels per row needs 2 bytes per row (ceil(10/8)=2)
+    # First 10 bits per row should be 1 (white), last 6 bits padding
+    # Byte 0: 0xFF = 0b11111111 (bits 0-7 are 1)
+    # Byte 1: 0xC0 = 0b11000000 (bits 8,9 are 1, bits 10-15 are padding)
+    data = bytes([0xFF, 0xC0] * 5)
+    raster = RasterizedPage.from_bilevel(10, 5, data)
+
+    # All pixels should be white (bit 1 = white with black_on_white=True)
+    for y in range(5):
+        for x in range(10):
+            assert raster.get_pixel(x, y) == (255, 255, 255)
+
+
+def test_from_bilevel_preserves_dpi() -> None:
+    """from_bilevel should preserve the dpi parameter."""
+    # 2x2 image: 1 byte per row = 2 bytes total
+    data = bytes([0, 0])
+    raster = RasterizedPage.from_bilevel(2, 2, data, dpi=300.0)
+    assert raster.dpi == 300.0
+
+    raster_default = RasterizedPage.from_bilevel(2, 2, data)
+    assert raster_default.dpi == 72.0

@@ -131,11 +131,16 @@ class RasterizedPage:
         """Return this raster as one 8-bit luminance byte per pixel (Rec. 601)."""
         return rgb_to_gray(self.pixels)
 
-    def to_bilevel(self, threshold: int = 128, dither: bool = False) -> bytes:
-        """Return this raster as packed 1-bit rows, ``1`` = white.
+    def to_bilevel(
+        self, threshold: int = 128, dither: bool = False, *, black_on_white: bool = True
+    ) -> bytes:
+        """Return this raster as packed 1-bit rows.
 
         Pixels are thresholded on luminance -- at or above *threshold* is white --
-        with each row padded to a byte boundary.
+        with each row padded to a byte boundary. The bit meaning depends on the
+        *black_on_white* flag: when ``True`` (default), bit 0 represents black
+        and bit 1 represents white; when ``False``, bit 0 represents white and
+        bit 1 represents black.
 
         If *dither* is ``False`` (the default), a simple threshold is applied,
         which is suitable for text and line art. If *dither* is ``True``,
@@ -145,20 +150,112 @@ class RasterizedPage:
         """
         gray = self.to_gray()
         if dither:
-            return self._to_bilevel_floyd_steinberg(gray, threshold)
+            return self._to_bilevel_floyd_steinberg(gray, threshold, black_on_white)
         limit = _byte(threshold)
         # Map each luminance byte to the ASCII digit of its bit, then let the
         # big-integer parser pack a whole row at C speed.
-        digits = bytes(0x30 if value < limit else 0x31 for value in range(256))
+        if black_on_white:
+            # bit 0 = black (low luminance), bit 1 = white (high luminance)
+            digits = bytes(0x30 if value < limit else 0x31 for value in range(256))
+        else:
+            # bit 0 = white (high luminance), bit 1 = black (low luminance)
+            digits = bytes(0x31 if value < limit else 0x30 for value in range(256))
         row_bytes = (self.width + 7) // 8
         padding = b"0" * (row_bytes * 8 - self.width)
         out = bytearray()
         for y in range(self.height):
             row = gray[y * self.width : (y + 1) * self.width].translate(digits)
-            out += int(row + padding, 2).to_bytes(row_bytes, "big")
+            bits = int(row + padding, 2)
+            out += bits.to_bytes(row_bytes, "big")
         return bytes(out)
 
-    def _to_bilevel_floyd_steinberg(self, gray: bytes, threshold: int) -> bytes:
+    @classmethod
+    def from_bilevel(
+        cls,
+        width: int,
+        height: int,
+        data: bytes,
+        dpi: float = 72.0,
+        *,
+        black_on_white: bool = True,
+    ) -> RasterizedPage:
+        """Create a RasterizedPage from packed 1-bit bilevel data.
+
+        The bilevel data is interpreted as 1 bit per pixel, MSB first, with
+        each row padded to a byte boundary. The *black_on_white* flag determines
+        whether bit 0 represents black (foreground) or white.
+
+        Parameters
+        ----------
+        width : int
+            Width in pixels. Must be positive.
+        height : int
+            Height in pixels. Must be positive.
+        data : bytes
+            Packed bilevel data. Must be exactly ceil(width/8) * height bytes.
+        dpi : float, optional
+            Horizontal and vertical resolution in dots per inch. Default is 72.0.
+        black_on_white : bool, optional
+            If True (default), bit 0 = black (0,0,0) and bit 1 = white (255,255,255).
+            If False, bit 0 = white (255,255,255) and bit 1 = black (0,0,0).
+
+        Returns
+        -------
+        RasterizedPage
+            A new RasterizedPage with RGB pixels expanded from the bilevel data.
+
+        Raises
+        ------
+        ValueError
+            If width <= 0, height <= 0, or data length does not match expected.
+        """
+        if width <= 0 or height <= 0:
+            raise ValueError("width and height must be positive")
+        row_bytes = (width + 7) // 8
+        expected_len = row_bytes * height
+        if len(data) != expected_len:
+            raise ValueError(
+                f"data length must be {expected_len} bytes for {width}x{height} "
+                f"(got {len(data)} bytes)"
+            )
+
+        pixels = bytearray(width * height * 3)
+        byte_idx = 0
+
+        for y in range(height):
+            for x in range(width):
+                # Read the bit (MSB first within each byte)
+                bit = (data[byte_idx] >> (7 - (x % 8))) & 1
+
+                # Determine pixel color based on black_on_white setting
+                if black_on_white:
+                    # bit 0 = black, bit 1 = white
+                    is_black = bit == 0
+                else:
+                    # bit 0 = white, bit 1 = black
+                    is_black = bit == 1
+
+                # Set RGB values (0,0,0) for black, (255,255,255) for white
+                offset = (y * width + x) * 3
+                if is_black:
+                    pixels[offset] = 0
+                    pixels[offset + 1] = 0
+                    pixels[offset + 2] = 0
+                else:
+                    pixels[offset] = 255
+                    pixels[offset + 1] = 255
+                    pixels[offset + 2] = 255
+
+                # Move to next bit (or next byte when we've used all 8 bits)
+                if (x + 1) % 8 == 0:
+                    byte_idx += 1
+            # Move to next byte at row end if width is not multiple of 8
+            if width % 8 != 0:
+                byte_idx += 1
+
+        return cls(width=width, height=height, pixels=bytes(pixels), dpi=dpi)
+
+    def _to_bilevel_floyd_steinberg(self, gray: bytes, threshold: int, black_on_white: bool = True) -> bytes:
         """Diffuse errors with two rows of doubles instead of a full float image."""
         width = self.width
         height = self.height
@@ -176,8 +273,12 @@ class RasterizedPage:
             for x in range(width):
                 old_val = current[x]
                 new_val = 255.0 if old_val >= normalized_threshold else 0.0
-                if new_val >= normalized_threshold:
-                    out[y * row_bytes + x // 8] |= 0x80 >> (x % 8)
+                if black_on_white:
+                    if new_val >= normalized_threshold:
+                        out[y * row_bytes + x // 8] |= 0x80 >> (x % 8)
+                else:
+                    if new_val < normalized_threshold:
+                        out[y * row_bytes + x // 8] |= 0x80 >> (x % 8)
                 error = old_val - new_val
                 if x + 1 < width:
                     current[x + 1] += error * 7 / 16
@@ -191,14 +292,16 @@ class RasterizedPage:
         return bytes(out)
 
 
-    def _samples(self, mode: str, threshold: int, dither: bool = False) -> tuple[str, bytes]:
+    def _samples(
+        self, mode: str, threshold: int, dither: bool = False, black_on_white: bool = True
+    ) -> tuple[str, bytes]:
         """Return ``(encoder mode, samples)`` for a public colour *mode*."""
         normalized = _raster_mode(mode)
         if normalized == "rgb":
             return "RGB", self.pixels
         if normalized == "gray":
             return "L", self.to_gray()
-        return "1", self.to_bilevel(threshold, dither)
+        return "1", self.to_bilevel(threshold=threshold, dither=dither, black_on_white=black_on_white)
 
     def to_png(self, *, mode: str = "rgb", threshold: int = 128, dither: bool = False) -> bytes:
         """Encode this raster as a PNG file.
