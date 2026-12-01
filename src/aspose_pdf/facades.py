@@ -25,6 +25,7 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any, BinaryIO, ClassVar, overload
 
+from aspose_pdf.document import Document
 from aspose_pdf.exceptions import (
     PDF_OPERATION_ERRORS,
     AsposePdfException,
@@ -255,7 +256,7 @@ class PdfExtractor:
 
     def bind_pdf(
         self,
-        source: str | Path | bytes,
+        source: str | Path | bytes | Document,
         password: str | None = None,
         *,
         limits: PdfLoadLimits | None = None,
@@ -265,6 +266,12 @@ class PdfExtractor:
         For encrypted documents, pass ``password`` or set :attr:`PdfExtractor.password` first.
         An explicit ``password`` argument overrides the property for this call only.
         Use ``limits`` to constrain loading and subsequent text extraction.
+
+        Parameters
+        ----------
+        source : str, Path, bytes, or Document
+            PDF source: a file path, raw bytes, or an open ``Document`` instance.
+            When a ``Document`` is passed, it is converted to bytes internally.
         """
         self._ensure_not_disposed()
         from aspose_pdf.engine.simple_pdf import SimplePdf
@@ -273,6 +280,13 @@ class PdfExtractor:
         load_kwargs = {} if limits is None else {"limits": limits}
         if isinstance(source, (str, Path)):
             self._bound_pdf = SimplePdf.from_file(source, pwd, **load_kwargs)
+        elif isinstance(source, Document):
+            # If the document is encrypted and no password is stored, use the provided password
+            # to unlock it before converting to bytes
+            if source._engine_pdf and source._engine_pdf.encrypted and not source._password and pwd:
+                source._engine_pdf.unlock(pwd)
+                source._password = pwd
+            self._bound_pdf = SimplePdf.from_bytes(source.to_bytes(), pwd, **load_kwargs)
         else:
             self._bound_pdf = SimplePdf.from_bytes(source, pwd, **load_kwargs)
 

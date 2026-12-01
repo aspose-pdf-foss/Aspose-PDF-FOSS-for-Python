@@ -165,3 +165,81 @@ def test_the_text_extractor_plugin_writes_its_result(document):
     result = TextExtractor().process(options)
     assert result[0].to_string() == Document(document).extract_text()
     assert bytes(sink.data) == result[0].to_array()
+
+
+def test_bind_pdf_accepts_document_instance():
+    """PdfExtractor.bind_pdf should accept a Document instance (regression test)."""
+    # Create a simple PDF in memory
+    doc = Document()
+    page = doc.pages.add()
+    page.add_text("Test text", x=72, y=700)
+
+    # Bind using Document object and extract text
+    extractor = PdfExtractor()
+    extractor.bind_pdf(doc)
+    extractor.extract_text()
+    text = extractor.get_text()
+
+    assert "Test text" in text
+    extractor.dispose()
+
+
+def test_bind_pdf_document_with_existing_file(document):
+    """PdfExtractor.bind_pdf should work with Document loaded from file."""
+    # Load document from file
+    doc = Document(document)
+
+    # Bind using Document object and extract text
+    extractor = PdfExtractor()
+    extractor.bind_pdf(doc)
+    extractor.extract_text()
+    text = extractor.get_text()
+
+    # Should contain text from the document
+    assert "First page text" in text
+    assert "Second page text" in text
+    extractor.dispose()
+
+
+def test_bind_pdf_document_with_images(document):
+    """PdfExtractor.bind_pdf with Document should allow image extraction."""
+    doc = Document(document)
+    extractor = PdfExtractor()
+    extractor.bind_pdf(doc)
+    extractor.extract_image()
+
+    images = []
+    while extractor.has_next_image():
+        images.append((extractor.get_next_image_name(), extractor.get_next_image()))
+
+    # The document has 2 images (PNG and JPEG from the fixture)
+    assert len(images) == 2
+    extractor.dispose()
+
+
+def test_bind_pdf_encrypted_document_with_password():
+    """PdfExtractor.bind_pdf should work with encrypted Document and password."""
+    import io
+
+    # Create an encrypted PDF in memory
+    doc = Document()
+    page = doc.pages.add()
+    page.add_text("Encrypted text", x=72, y=700)
+
+    # Encrypt the document
+    doc.encrypt("userpass", "ownerpass", algorithm="AES-128")
+
+    # Save to bytes
+    encrypted_bytes = doc.to_bytes()
+
+    # Load the encrypted document with password
+    doc_with_pwd = Document(io.BytesIO(encrypted_bytes), password="userpass")
+
+    # Bind using Document object with password parameter
+    extractor = PdfExtractor()
+    extractor.bind_pdf(doc_with_pwd, password="userpass")
+    extractor.extract_text()
+    text = extractor.get_text()
+
+    assert "Encrypted text" in text
+    extractor.dispose()
