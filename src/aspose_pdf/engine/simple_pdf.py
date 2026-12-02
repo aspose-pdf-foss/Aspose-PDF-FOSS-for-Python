@@ -5048,9 +5048,9 @@ class SimplePdf:
     ) -> None:
         """Enable encryption for the document.
 
-        *algorithm* is ``"AES-256"`` (the default), ``"AES-128"`` or ``"RC4"``
-        (128-bit). An unrecognised name raises instead of silently falling back
-        to a weaker cipher.
+        *algorithm* is ``"AES-256"`` (the default), ``"AES-128"``, ``"RC4"``
+        (128-bit), or ``"RC4-40"`` (40-bit). An unrecognised name raises instead
+        of silently falling back to a weaker cipher.
         """
         self._ensure_not_disposed()
         algorithm = normalize_encryption_algorithm(algorithm)
@@ -5110,8 +5110,12 @@ class SimplePdf:
                 # V4/R4 - 128-bit AES
                 key_length = 16
                 revision = 4
+            elif algorithm == "RC4-40":
+                # V1/R2 - 40-bit RC4 (legacy)
+                key_length = 5  # 40-bit RC4
+                revision = 2
             else:
-                # V2/R3 - RC4 (legacy)
+                # V2/R3 - 128-bit RC4 (legacy)
                 key_length = 16  # 128-bit RC4
                 revision = 3
 
@@ -5249,7 +5253,15 @@ class SimplePdf:
             PdfName("U"): PdfString(self.U or b""),
             PdfName("P"): PdfNumber(self.P),
         }
+        if algorithm == "RC4-40":
+            # V1/R2 - 40-bit RC4 (legacy)
+            key_bits = 8 * len(self.encryption_key or b"\x00" * 5)
+            entries[PdfName("V")] = PdfNumber(1)
+            entries[PdfName("R")] = PdfNumber(2)
+            entries[PdfName("Length")] = PdfNumber(key_bits)
+            return PdfDictionary(entries)
         if algorithm == "RC4":
+            # V2/R3 - 128-bit RC4 (legacy)
             key_bits = 8 * len(self.encryption_key or b"\x00" * 16)
             entries[PdfName("V")] = PdfNumber(2)
             entries[PdfName("R")] = PdfNumber(3)

@@ -634,3 +634,73 @@ def test_serialize_indirect_encrypts_what_serialize_object_cannot():
     assert "fieldname" not in writer.serialize_indirect(7, value)
     # ...and the state does not leak into the next call.
     assert "fieldname" in writer.serialize_object(value)
+
+
+# ---------------------------------------------------------------------------
+# RC4-40 (40-bit RC4, V1/R2) specific tests
+# ---------------------------------------------------------------------------
+
+
+def test_rc4_40_encrypts_a_document() -> None:
+    """RC4-40 encrypts with revision 2 (/V 1 /R 2, 5-byte key)."""
+    from aspose_pdf import Permissions
+
+    with Document() as doc:
+        doc.pages.add()
+        doc.encrypt("user", "owner", permissions=Permissions.all(), algorithm="RC4-40")
+        buffer = io.BytesIO()
+        doc.save(buffer)
+        data = buffer.getvalue()
+
+    assert b"/Encrypt" in data
+    # V=1, R=2 for 40-bit RC4 (PDF 1.1 legacy)
+    assert b"/V 1" in data
+    assert b"/R 2" in data
+
+    # Reopen with correct password
+    reopened = Document(io.BytesIO(data), password="user")
+    assert len(reopened.pages) == 1
+
+
+def test_rc4_40_alias_works() -> None:
+    """RC440 alias produces the same V1/R2 encryption as RC4-40."""
+    from aspose_pdf import Permissions
+
+    with Document() as doc:
+        doc.pages.add()
+        doc.encrypt("user", "owner", permissions=Permissions.all(), algorithm="RC440")
+        buffer = io.BytesIO()
+        doc.save(buffer)
+        data = buffer.getvalue()
+
+    # Should produce same V1/R2 as RC4-40
+    assert b"/V 1" in data
+    assert b"/R 2" in data
+
+    reopened = Document(io.BytesIO(data), password="user")
+    assert len(reopened.pages) == 1
+
+
+def test_rc4_40_key_length_is_40_bits() -> None:
+    """RC4-40 produces a 5-byte encryption key (40 bits)."""
+    from aspose_pdf import Permissions
+
+    doc = Document()
+    try:
+        doc.pages.add()
+        doc.encrypt("user", "owner", permissions=Permissions.all(), algorithm="RC4-40")
+
+        # The encryption key should be 5 bytes for 40-bit RC4
+        assert doc._engine_pdf.encryption_key is not None
+        assert len(doc._engine_pdf.encryption_key) == 5
+
+        # Verify the encryption dictionary has Length=40
+        doc.save(io.BytesIO())
+        encrypt_dict = doc._engine_pdf._encryption_dictionary()
+
+        assert encrypt_dict is not None
+        length_entry = encrypt_dict.mapping.get(PdfName("Length"))
+        assert isinstance(length_entry, PdfNumber)
+        assert length_entry.value == 40
+    finally:
+        doc.dispose()

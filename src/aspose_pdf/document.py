@@ -11112,9 +11112,10 @@ class Document:
             :meth:`Permissions.all` (``-4``), every permission granted.
         algorithm : str
             ``"AES-256"`` (the default, ``/V 5 /R 6``), ``"AES-128"``
-            (``/V 4 /R 4``, AESV2) or ``"RC4"`` (128-bit, ``/V 2 /R 3``).
-            RC4 is offered for readers that predate AES and is weak; prefer a
-            default AES-256 document. An unrecognised name raises
+            (``/V 4 /R 4``, AESV2), ``"RC4"`` (128-bit, ``/V 2 /R 3``), or
+            ``"RC4-40"`` (40-bit, ``/V 1 /R 2``).
+            RC4 variants are offered for readers that predate AES and are weak;
+            prefer a default AES-256 document. An unrecognised name raises
             :class:`~aspose_pdf.exceptions.PdfSecurityException` rather than
             quietly encrypting with a different cipher.
 

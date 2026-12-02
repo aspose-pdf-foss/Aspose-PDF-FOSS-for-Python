@@ -390,13 +390,13 @@ flowchart TD
   streams for the standard shape and text-markup annotation subtypes.
 - `Document.encrypt(..., algorithm=...)` and `Document.decrypt()` apply and remove standard-handler
   password protection — AES-256 (`/V 5 /R 6`) by default, AES-128 or 128-bit RC4 on request — and
-  every standard-handler flavour, including 40-bit RC4 and owner-password-only documents, can be
-  opened. Encryption is applied as the document is serialised, per object, so an encrypted save
-  keeps the form fields, attachments, layers and tags of the document it was given, signatures
-  included; `Document.sign()`, `add_ltv()` and `add_document_timestamp()` sign a document up to
-  PAdES-LTA without breaking the signatures it already has, and `PdfSignature.validate()`
-  cryptographically verifies a signer's identity, trust chain, revocation status, and PAdES
-  conformance level.
+  every standard-handler flavour, including 40-bit RC4 (`"RC4-40"`), 128-bit RC4 (`"RC4"`),
+  and owner-password-only documents, can be opened. Encryption is applied as the document is
+  serialised, per object, so an encrypted save keeps the form fields, attachments, layers and tags
+  of the document it was given, signatures included; `Document.sign()`, `add_ltv()` and
+  `add_document_timestamp()` sign a document up to PAdES-LTA without breaking the signatures it
+  already has, and `PdfSignature.validate()` cryptographically verifies a signer's identity, trust
+  chain, revocation status, and PAdES conformance level.
 - `SignatureAppearance` makes a signature **visible**: who signed, when, why and where, plus a
   scanned signature or seal, drawn into the field instead of the empty box a signature field is
   otherwise. It is written before the document is serialised, so the signature covers it — edit

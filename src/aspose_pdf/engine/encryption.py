@@ -70,15 +70,17 @@ AES_OBJECT_KEY_SALT = b"sAlT"
 
 # Canonical standard-security-handler algorithm names used across the engine.
 RC4_ALGORITHM = "RC4"
+RC4_40_ALGORITHM = "RC4-40"
 AES_128_ALGORITHM = "AES-128"
 AES_256_ALGORITHM = "AES-256"
 IDENTITY_ALGORITHM = "Identity"
 
-ENCRYPTION_ALGORITHMS = (RC4_ALGORITHM, AES_128_ALGORITHM, AES_256_ALGORITHM)
+ENCRYPTION_ALGORITHMS = (RC4_40_ALGORITHM, RC4_ALGORITHM, AES_128_ALGORITHM, AES_256_ALGORITHM)
 
 _ALGORITHM_ALIASES = {
     "RC4": RC4_ALGORITHM,
     "RC4128": RC4_ALGORITHM,
+    "RC440": RC4_40_ALGORITHM,
     "ARC4": RC4_ALGORITHM,
     "AES128": AES_128_ALGORITHM,
     "AES256": AES_256_ALGORITHM,
@@ -90,8 +92,8 @@ _ALGORITHM_ALIASES = {
 def normalize_encryption_algorithm(value: str) -> str:
     """Return the canonical name for an encryption algorithm.
 
-    Accepts the canonical names (``"RC4"``, ``"AES-128"``, ``"AES-256"``) and
-    common spellings such as ``"aes256"`` or ``"rc4-128"``. Anything else
+    Accepts the canonical names (``"RC4-40"``, ``"RC4"``, ``"AES-128"``, ``"AES-256"``) and
+    common spellings such as ``"aes256"``, ``"rc4-128"``, ``"rc4-40"``. Anything else
     raises rather than silently falling back to a weaker cipher.
     """
     if not isinstance(value, str):

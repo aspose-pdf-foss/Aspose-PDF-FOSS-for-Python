@@ -2731,8 +2731,10 @@ class PdfFileSecurity(_BoundFacade):
             return 256
         elif "AES-128" in algorithm:
             return 128
+        elif "RC440" in algorithm or "RC4-40" in algorithm:
+            return 40
         elif "RC4" in algorithm:
-            # RC4 can be 40-bit or 128-bit
+            # RC4 is 128-bit
             return 128
         return 0
 
