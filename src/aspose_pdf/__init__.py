@@ -150,6 +150,8 @@ from .permissions import Permissions
 from .recipients import Recipient
 from .rotation import Rotation
 from .sanitization import SanitizationReport
+from .save_format import SaveFormat
+from .save_options import DocFormat
 from .signature import PdfSignature
 from .signature_appearance import SignatureAppearance
 from .stamps import (
@@ -236,6 +238,7 @@ __all__ = [
     "DataSource",
     "Destination",
     "Direction",
+    "DocFormat",
     "Document",
     "DocumentComparison",
     "DocumentFont",
@@ -361,6 +364,7 @@ __all__ = [
     "Rotation",
     "Row",
     "SanitizationReport",
+    "SaveFormat",
     "SignatureAppearance",
     "SignatureField",
     "SplitOptions",

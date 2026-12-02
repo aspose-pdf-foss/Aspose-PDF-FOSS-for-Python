@@ -302,6 +302,22 @@ def test_save_still_honours_the_overwrite_guard(tmp_path: Path) -> None:
         doc.save(str(destination), SaveFormat.PDF, overwrite=True)
 
 
+def test_save_format_mobi_xml_is_recognized_as_pdf_format(tmp_path: Path) -> None:
+    """SaveFormat.MOBI_XML and its alias MobiXml are accepted as PDF save formats."""
+    source = tmp_path / "in.pdf"
+    write_min_pdf(source, page_count=1)
+    destination = tmp_path / "out.mobi"
+
+    with Document(str(source)) as doc:
+        doc.save(str(destination), SaveFormat.MOBI_XML)
+        assert destination.read_bytes().startswith(b"%PDF-")
+
+    destination2 = tmp_path / "out2.mobi"
+    with Document(str(source)) as doc:
+        doc.save(str(destination2), SaveFormat.MobiXml)
+        assert destination2.read_bytes().startswith(b"%PDF-")
+
+
 # ---------------------------------------------------------------------------
 # The placeholder modules stay import-only
 # ---------------------------------------------------------------------------

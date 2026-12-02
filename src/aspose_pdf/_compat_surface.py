@@ -43,11 +43,30 @@ _UNSUPPORTED_TYPES: dict[str, str] = {
 # (enum class name, member name) -> feature the member stands for.
 _UNSUPPORTED_MEMBERS: dict[tuple[str, str], str] = {
     ("SaveFormat", "PPTX"): "PPTX export",
+    ("SaveFormat", "Doc"): "DOC format export",
+    ("SaveFormat", "Xps"): "XPS format export",
+    ("SaveFormat", "Html"): "HTML format export",
+    ("SaveFormat", "Xml"): "XML format export",
+    ("SaveFormat", "TeX"): "TeX format export",
+    ("SaveFormat", "DocX"): "DOCX format export",
+    ("SaveFormat", "Svg"): "SVG format export",
+    ("SaveFormat", "MOBI_XML"): "MobiXML format export",
+    ("SaveFormat", "Excel"): "Excel format export",
+    ("SaveFormat", "Epub"): "EPUB format export",
+    ("SaveFormat", "Aps"): "APS XML file export",
+    ("SaveFormat", "PdfXml"): "PDF XML structure export",
+    ("SaveFormat", "Ps"): "PostScript format export",
+    ("SaveFormat", "Eps"): "Encapsulated PostScript format export",
+    ("SaveFormat", "Markdown"): "Markdown format export",
 }
 
 # (enum class name, member name) pairs that mean "plain PDF".
 _PDF_MEMBERS: frozenset[tuple[str, str]] = frozenset(
-    {("DocFormat", "PDF"), ("SaveFormat", "PDF")}
+    {
+        ("DocFormat", "PDF"),
+        ("SaveFormat", "PDF"),
+        ("SaveFormat", "MOBI_XML"),
+    }
 )
 
 
