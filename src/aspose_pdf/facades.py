@@ -2977,6 +2977,7 @@ class PdfFileStamp(_BoundFacade):
     POS_BOTTOM_RIGHT = "POS_BOTTOM_RIGHT"
     POS_TOP_LEFT = "POS_TOP_LEFT"
     POS_TOP_RIGHT = "POS_TOP_RIGHT"
+    POS_UPPER_RIGHT = "POS_UPPER_RIGHT"
     POS_TOP_CENTER = "POS_TOP_CENTER"
     POS_BOTTOM_CENTER = "POS_BOTTOM_CENTER"
     POS_CENTER = "POS_CENTER"
@@ -3047,7 +3048,7 @@ class PdfFileStamp(_BoundFacade):
             x: X coordinate for page number placement (optional).
             y: Y coordinate for page number placement (optional).
             position: Position constant (``POS_BOTTOM_LEFT``, ``POS_BOTTOM_RIGHT``,
-                ``POS_TOP_LEFT``, ``POS_TOP_RIGHT``, ``POS_TOP_CENTER``, ``POS_BOTTOM_CENTER``
+                ``POS_TOP_LEFT``, ``POS_TOP_RIGHT``, ``POS_UPPER_RIGHT``, ``POS_TOP_CENTER``, ``POS_BOTTOM_CENTER``
                 or ``POS_CENTER``) when using position-based placement.
             left_margin, right_margin, top_margin, bottom_margin: Margins for
                 position-based placement.
@@ -3186,6 +3187,7 @@ class PdfFileStamp(_BoundFacade):
             "POS_BOTTOM_RIGHT": ("Right", "Bottom"),
             "POS_TOP_LEFT": ("Left", "Top"),
             "POS_TOP_RIGHT": ("Right", "Top"),
+            "POS_UPPER_RIGHT": ("Right", "Top"),
             "POS_TOP_CENTER": ("Center", "Top"),
             "POS_BOTTOM_CENTER": ("Center", "Bottom"),
             "POS_CENTER": ("Center", "Center"),

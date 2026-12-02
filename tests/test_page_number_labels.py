@@ -491,6 +491,7 @@ def test_add_page_number_position_constants_exist():
     assert PdfFileStamp.POS_BOTTOM_RIGHT == "POS_BOTTOM_RIGHT"
     assert PdfFileStamp.POS_TOP_LEFT == "POS_TOP_LEFT"
     assert PdfFileStamp.POS_TOP_RIGHT == "POS_TOP_RIGHT"
+    assert PdfFileStamp.POS_UPPER_RIGHT == "POS_UPPER_RIGHT"
     assert PdfFileStamp.POS_TOP_CENTER == "POS_TOP_CENTER"
     assert PdfFileStamp.POS_BOTTOM_CENTER == "POS_BOTTOM_CENTER"
     assert PdfFileStamp.POS_CENTER == "POS_CENTER"
