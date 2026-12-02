@@ -905,21 +905,94 @@ class PdfFileEditor:
                         exc,
                     )
 
-    def try_concatenate(self, first_input_file: str, second_input_file: str, output_file: str) -> bool:
-        """Attempt to concatenate two PDF files into one.
+    def try_concatenate(self, *args: Any, **kwargs: Any) -> bool:
+        """Attempt to concatenate PDF files into one.
 
-        This is an alias for :meth:`concatenate([first_input_file, second_input_file], output_file)`
-        for compatibility with Aspose.PDF for .NET.
+        This is an alias for :meth:`concatenate` for compatibility with Aspose.PDF for .NET.
+
+        This method has several overloads:
+
+        **File-based overloads:**
+        - ``try_concatenate(src, dest)`` - Copy a single file to destination.
+        - ``try_concatenate(first, second, output)`` - Concatenate two files into one.
+        - ``try_concatenate(first, second, blank_page_file, output)`` - Concatenate two files with a blank page.
+        - ``try_concatenate([inputs...], output)`` - Concatenate a list of files.
+
+        **Stream-based overloads:**
+        - ``try_concatenate(input_stream, output_stream)`` - Copy a single stream to output.
+        - ``try_concatenate(first, second, output)`` - Concatenate two streams into one.
+        - ``try_concatenate(first, second, blank_page_stream, output)`` - Concatenate two streams with a blank page.
+        - ``try_concatenate([streams...], output)`` - Concatenate a list of streams.
 
         Args:
-            first_input_file: First file to concatenate
-            second_input_file: Second file to concatenate
-            output_file: Output file path
+            *args: Variable arguments depending on the overload used.
+                   File paths can be strings or pathlib.Path objects.
+            **kwargs: Keyword arguments for some forms (e.g., ``inputs`` and ``output``).
 
         Returns:
             True on success, False on failure (and :attr:`last_exception` says why).
+
+        Examples
+        --------
+        Copy a single file::
+
+            pdf_editor.try_concatenate("source.pdf", "output.pdf")
+
+        Concatenate two files::
+
+            pdf_editor.try_concatenate("file1.pdf", "file2.pdf", "output.pdf")
+
+        Concatenate a list of files::
+
+            pdf_editor.try_concatenate(["a.pdf", "b.pdf", "c.pdf"], "output.pdf")
         """
-        return self.concatenate([first_input_file, second_input_file], output_file)
+        try:
+            self._ensure_not_disposed()
+            self._operation_start()
+
+            # Helper to check if arg is a file path (str or Path)
+            def _is_path(arg: Any) -> bool:
+                return isinstance(arg, (str, Path))
+
+            # Detect overload based on argument count and types
+            arg_count = len(args)
+
+            # 2-arg file: list[str|Path], str|Path
+            if (
+                arg_count == 2
+                and isinstance(args[0], list)
+                and _is_path(args[1])
+                and all(_is_path(item) for item in args[0])
+            ):
+                return self._concatenate_files_list(
+                    [str(item) for item in args[0]], str(args[1])
+                )
+
+            # 2-arg stream: list[BinaryIO], BinaryIO
+            if (
+                arg_count == 2
+                and isinstance(args[0], list)
+                and hasattr(args[1], "write")
+                and all(hasattr(item, "read") for item in args[0])
+            ):
+                return self._concatenate_streams_list(args[0], args[1])
+
+            # Delegates to concatenate() for all other signatures
+            return self.concatenate(*args, **kwargs)
+
+        except TypeError as exc:
+            # Let "unknown signature" TypeErrors propagate
+            msg = str(exc)
+            if (
+                "concatenate() received an unsupported signature" in msg
+                or "requires both 'inputs' and 'output'" in msg
+                or "cannot mix positional and keyword arguments" in msg
+                or "inputs list cannot be empty" in msg
+            ):
+                raise
+            return self._operation_fail(exc)
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
 
     def make_n_up(
         self,

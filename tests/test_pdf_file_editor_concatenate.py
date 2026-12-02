@@ -523,6 +523,102 @@ class TestPdfFileEditorConcatenate:
         with pytest.raises(ValueError, match="inputs list cannot be empty"):
             editor.concatenate(inputs=[], output="out.pdf")
 
+    def test_try_concatenate_list_of_files(self, tmp_path):
+        """try_concatenate(inputs: list[str], output) works (Aspose.NET compatibility)."""
+        files = []
+        for i in range(3):
+            f = tmp_path / f"file{i}.pdf"
+            with Document() as doc:
+                page = doc.pages.add()
+                page.add_text(f"Page {i}", 72, 700)
+                doc.save(f)
+            files.append(str(f))
+
+        output = tmp_path / "output.pdf"
+        editor = PdfFileEditor()
+        result = editor.try_concatenate(files, str(output))
+
+        assert result is True
+        assert output.exists()
+
+        with Document(output) as doc:
+            assert doc.page_count == 3
+            assert "Page 0" in doc.pages[1].extract_text()
+            assert "Page 1" in doc.pages[2].extract_text()
+            assert "Page 2" in doc.pages[3].extract_text()
+
+    def test_try_concatenate_two_files(self, tmp_path):
+        """try_concatenate(first, second, output) still works."""
+        first = tmp_path / "first.pdf"
+        second = tmp_path / "second.pdf"
+        output = tmp_path / "output.pdf"
+
+        with Document() as doc:
+            page = doc.pages.add()
+            page.add_text("First page", 72, 700)
+            doc.save(first)
+
+        with Document() as doc:
+            page = doc.pages.add()
+            page.add_text("Second page", 72, 700)
+            doc.save(second)
+
+        editor = PdfFileEditor()
+        result = editor.try_concatenate(str(first), str(second), str(output))
+
+        assert result is True
+        assert output.exists()
+
+        with Document(output) as doc:
+            assert doc.page_count == 2
+            assert "First page" in doc.pages[1].extract_text()
+            assert "Second page" in doc.pages[2].extract_text()
+
+    def test_try_concatenate_single_file(self, tmp_path):
+        """try_concatenate(src, dest) copies single file to destination."""
+        source = tmp_path / "source.pdf"
+        output = tmp_path / "output.pdf"
+
+        with Document() as doc:
+            page = doc.pages.add()
+            page.add_text("Single file content", 72, 700)
+            doc.save(source)
+
+        editor = PdfFileEditor()
+        result = editor.try_concatenate(str(source), str(output))
+
+        assert result is True
+        assert output.exists()
+
+        with Document(output) as doc:
+            assert doc.page_count == 1
+            assert "Single file content" in doc.pages[1].extract_text()
+
+    def test_try_concatenate_invalid_signature_raises_type_error(self, tmp_path):
+        """try_concatenate raises TypeError for unknown argument signatures."""
+        first = tmp_path / "first.pdf"
+
+        with Document() as doc:
+            page = doc.pages.add()
+            page.add_text("First", 72, 700)
+            doc.save(first)
+
+        editor = PdfFileEditor()
+
+        # Too few arguments - single file path (no output)
+        with pytest.raises(TypeError):
+            editor.try_concatenate(str(first))
+
+        # Too many arguments (5 files)
+        with pytest.raises(TypeError):
+            editor.try_concatenate(
+                str(first), str(first), str(first), str(first), str(first)
+            )
+
+        # Wrong types (all integers)
+        with pytest.raises(TypeError):
+            editor.try_concatenate(123, 456, 789)
+
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
