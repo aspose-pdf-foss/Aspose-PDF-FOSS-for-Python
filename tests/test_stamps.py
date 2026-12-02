@@ -977,3 +977,40 @@ def test_text_stamp_trim_non_string_unchanged():
     ts2 = TextStamp(value=[1, 2, 3])
     ts2.trim()
     assert ts2.value == [1, 2, 3]
+
+
+def test_stamp_rotate_accepts_rotation_enum():
+    """Stamp.rotate accepts Rotation enum values like Aspose.PDF for .NET."""
+    from aspose_pdf import Rotation
+
+    # Test ImageStamp with Rotation enum
+    stamp = ImageStamp(_png((255, 0, 0)), width=10, height=10, rotate=Rotation.ON270)
+    placement = stamp._placement()
+    assert placement["rotate"] == 270.0
+
+    # Test TextStamp with Rotation enum
+    text_stamp = TextStamp("test", rotate=Rotation.ON90)
+    text_placement = text_stamp._placement()
+    assert text_placement["rotate"] == 90.0
+
+    # Test PageNumberStamp with Rotation enum
+    page_num_stamp = PageNumberStamp("{page}", rotate=Rotation.ON180)
+    pn_placement = page_num_stamp._placement()
+    assert pn_placement["rotate"] == 180.0
+
+    # Test that the enum works with any member (includes lowercase aliases)
+    stamp_lower = ImageStamp(_png((255, 0, 0)), width=10, height=10, rotate=Rotation.on270)
+    placement_lower = stamp_lower._placement()
+    assert placement_lower["rotate"] == 270.0
+
+
+def test_stamp_rotate_numeric_values_still_work():
+    """Stamp.rotate continues to accept numeric values (backwards compatibility)."""
+    stamp1 = ImageStamp(_png((255, 0, 0)), width=10, height=10, rotate=45.0)
+    assert stamp1._placement()["rotate"] == 45.0
+
+    stamp2 = ImageStamp(_png((255, 0, 0)), width=10, height=10, rotate=90)
+    assert stamp2._placement()["rotate"] == 90.0
+
+    stamp3 = ImageStamp(_png((255, 0, 0)), width=10, height=10, rotate=0.5)
+    assert stamp3._placement()["rotate"] == 0.5

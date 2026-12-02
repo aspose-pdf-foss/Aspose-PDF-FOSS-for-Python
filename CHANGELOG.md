@@ -201,6 +201,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `Stamp.rotate` now accepts the `Rotation` enum (e.g., `Rotation.ON270`) in addition to numeric values. The `_placement` method converts the enum to degrees via `int()` before casting to `float`, matching Aspose.PDF for Python via .NET's API where code written for the reference that sets `image_stamp.rotate = ap.Rotation.ON270` now runs on the library. This is a minor API extension: existing numeric rotate values continue to work unchanged, and the change only affects code that explicitly uses the `Rotation` enum.
+
 - `Page.add_text()` now handles tab characters (0x09) in text when using default fonts. Previously, adding text with a tab character raised `PdfValidationException` with "WinAnsiEncoding has no code for '\\t'". The fix encodes the tab as its ordinal byte value (0x09), allowing it to be rendered correctly in the content stream. Newline and carriage return characters are silently skipped, consistent with the rasterizer fallback, since they don't produce visible glyphs in simple fonts and the text extraction does not preserve them. Form feed and other control characters still raise `PdfValidationException` as they are not valid for simple fonts.
 
 - `Document.encrypt()` now supports `"RC4-40"` and `"RC440"` as algorithm names for 40-bit RC4 encryption (revision 2, `/V 1 /R 2`). Previously, these algorithm names raised `PdfSecurityException` with "Unsupported encryption algorithm" even though the README documented 40-bit RC4 support. The fix adds `RC4-40` as a canonical algorithm name and updates the encryption code to use revision 2 (5-byte key) for this algorithm. The existing 128-bit RC4 is available as `"RC4"`, `"RC4128"`, or `"ARC4"`.

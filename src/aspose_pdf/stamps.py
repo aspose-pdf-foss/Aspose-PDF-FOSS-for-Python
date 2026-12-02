@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from aspose_pdf.exceptions import PdfValidationException
+from aspose_pdf.rotation import Rotation
 
 __all__ = [
     "HorizontalAlignment",
@@ -62,8 +63,11 @@ class Stamp:
     opacity: float = 1.0
     """How opaque the stamp is, ``0.0`` to ``1.0`` (``/ca`` and ``/CA``)."""
 
-    rotate: float = 0.0
-    """Degrees to turn the stamp counter-clockwise, about its own centre."""
+    rotate: float | Rotation = 0.0
+    """Degrees to turn the stamp counter-clockwise, about its own centre.
+
+    Can be a number of degrees or a :class:`Rotation` enum value.
+    """
 
     background: bool = False
     """Draw under the page's own content rather than over it."""
@@ -171,9 +175,14 @@ class Stamp:
         }
 
     def _placement(self) -> dict[str, Any]:
+        rotate_deg: float
+        if isinstance(self.rotate, Rotation):
+            rotate_deg = float(int(self.rotate))
+        else:
+            rotate_deg = float(self.rotate)
         return {
             "zoom": (float(self.zoom), float(self.zoom)),
-            "rotate": float(self.rotate),
+            "rotate": rotate_deg,
             "alignment": (
                 HorizontalAlignment(self.horizontal_alignment).value,
                 VerticalAlignment(self.vertical_alignment).value,
