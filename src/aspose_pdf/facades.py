@@ -2972,6 +2972,15 @@ class PdfFileStamp(_BoundFacade):
 
     _what = "PdfFileStamp"
 
+    # Position constants for add_page_number
+    POS_BOTTOM_LEFT = "POS_BOTTOM_LEFT"
+    POS_BOTTOM_RIGHT = "POS_BOTTOM_RIGHT"
+    POS_TOP_LEFT = "POS_TOP_LEFT"
+    POS_TOP_RIGHT = "POS_TOP_RIGHT"
+    POS_TOP_CENTER = "POS_TOP_CENTER"
+    POS_BOTTOM_CENTER = "POS_BOTTOM_CENTER"
+    POS_CENTER = "POS_CENTER"
+
     def add_stamp(self, stamp: Any, page_numbers: Any = None) -> bool:
         """Put *stamp* on the pages named, or on every page."""
         self._ensure_not_disposed()
@@ -3012,8 +3021,8 @@ class PdfFileStamp(_BoundFacade):
 
     def add_page_number(
         self,
-        template: str = "{page}",
-        *,
+        template: Any = "{page}",
+        *args: Any,
         starting_number: int = 1,
         font_size: float = 10.0,
         margin: float = 18.0,
@@ -3022,21 +3031,168 @@ class PdfFileStamp(_BoundFacade):
     ) -> bool:
         """Number pages with ``{page}``, ``{total}`` and the PDF's ``{label}``.
 
-        Labels fall back to one-based page positions when the PDF has none;
-        ``starting_number`` only changes ``{page}``.
+        The ``template`` may contain ``#`` which will be replaced with the page
+        number, or ``{page}`` and ``{total}`` placeholders. The page number is
+        placed at the bottom of the page, centered horizontally, unless ``x``
+        and ``y`` coordinates are provided.
+
+        Overloads:
+            add_page_number(template)
+            add_page_number(template, x, y)
+            add_page_number(template, position, left_margin, right_margin, top_margin, bottom_margin)
+            add_page_number(template, position)
+
+        Args:
+            template: Page number format string with ``#`` or ``{page}`` placeholder.
+            x: X coordinate for page number placement (optional).
+            y: Y coordinate for page number placement (optional).
+            position: Position constant (``POS_BOTTOM_LEFT``, ``POS_BOTTOM_RIGHT``,
+                ``POS_TOP_LEFT``, ``POS_TOP_RIGHT``, ``POS_TOP_CENTER``, ``POS_BOTTOM_CENTER``
+                or ``POS_CENTER``) when using position-based placement.
+            left_margin, right_margin, top_margin, bottom_margin: Margins for
+                position-based placement.
+            starting_number: First page number to use. Defaults to 1.
+            font_size: Font size in points. Defaults to 10.0.
+            margin: Margin from page edge in points. Defaults to 18.0.
+            page_numbers: Pages to stamp, or ``None`` for all pages.
+            **options: Additional stamp options (``vertical_alignment``,
+                ``horizontal_alignment``, etc.).
+
+        Returns:
+            ``True`` on success, ``False`` on failure.
+
+        Raises:
+            TypeError: If arguments do not match any supported overload.
         """
         from aspose_pdf.stamps import PageNumberStamp
 
-        indent = -float(margin) if str(options.get("vertical_alignment", "Bottom")) == "Top" else float(margin)
-        stamp = PageNumberStamp(
-            value=template,
-            starting_number=starting_number,
-            font_size=font_size,
-            vertical_alignment=options.pop("vertical_alignment", "Bottom"),
-            y_indent=options.pop("y_indent", indent),
-            **options,
-        )
-        return self.add_stamp(stamp, page_numbers)
+        # Detect calling pattern based on positional arguments
+        # The method signature allows: (template), (template, x, y), or (template, position, ...)
+
+        # Extract known parameters from options (may override defaults)
+        starting_number = options.pop("starting_number", starting_number)
+        font_size = options.pop("font_size", font_size)
+        margin = options.pop("margin", margin)
+        page_numbers = options.pop("page_numbers", page_numbers)
+
+        # Replace # with {page} for .NET API compatibility
+        # # is the .NET placeholder, {page} is the FOSS placeholder
+        # Use value from options if provided, otherwise use template
+        text_value = options.pop("value", template)
+        value = text_value.replace("#", "{page}")
+
+        # args contains: (x, y) for coordinates, or (position, *margins) for position-based
+        # Determine which pattern we have based on types
+        num_args = len(args)
+
+        # Determine if we're using coordinates or position-based placement
+        # Position constants start with "POS_" and x, y are numeric
+        if num_args >= 2 and not isinstance(args[0], str):
+            # Coordinate-based placement: add_page_number(template, x, y)
+            # Only accept exactly 2 coordinate arguments
+            if num_args != 2:
+                raise TypeError(
+                    "add_page_number() with coordinates expects (template, x, y)"
+                )
+            # args[0] and args[1] are numeric coordinates
+            x_indent = float(args[0])
+            y_indent = float(args[1])
+            vertical_alignment = options.pop("vertical_alignment", "Bottom")
+            stamp = PageNumberStamp(
+                value=value,
+                starting_number=int(starting_number),
+                font_size=float(font_size),
+                vertical_alignment=vertical_alignment,
+                x_indent=x_indent,
+                y_indent=y_indent,
+                **options,
+            )
+            return self.add_stamp(stamp, page_numbers)
+        elif num_args >= 1 and isinstance(args[0], str):
+            # Position-based placement: args[0] is a position string
+            position = args[0]
+            # Only accept exactly 1 (position only) or 5 (position + 4 margins) extra args
+            if num_args == 1:
+                # position only - use defaults for all margins
+                left_margin = 0.0
+                right_margin = 0.0
+                top_margin = 0.0
+                bottom_margin = 0.0
+            elif num_args == 5:
+                # template + position + left + right + top + bottom
+                left_margin = float(args[1])
+                right_margin = float(args[2])
+                top_margin = float(args[3])
+                bottom_margin = float(args[4])
+            else:
+                raise TypeError(
+                    "add_page_number() with position expects (template, position) or "
+                    "(template, position, left, right, top, bottom)"
+                )
+
+            # Determine alignment based on position
+            h_align, v_align = self._position_to_alignment(position)
+
+            # Calculate indents based on margins
+            # left_margin moves content right from left edge, right_margin moves left from right edge
+            # top_margin moves down from top edge, bottom_margin moves up from bottom edge
+            x_indent = float(left_margin)
+            # For right alignment, x_indent should be negative (move left from right edge)
+            if h_align == "Right":
+                x_indent = -float(right_margin)
+            elif h_align == "Center":
+                # Center: use average of left and right margins
+                x_indent = (float(left_margin) - float(right_margin)) / 2
+
+            y_indent = -float(top_margin) if v_align == "Top" else float(bottom_margin)
+            # For bottom alignment, y_indent is already positive (move up from bottom)
+            # For top alignment, y_indent is negative (move down from top)
+
+            stamp = PageNumberStamp(
+                value=value,
+                starting_number=int(starting_number),
+                font_size=float(font_size),
+                horizontal_alignment=h_align,
+                vertical_alignment=v_align,
+                x_indent=x_indent,
+                y_indent=y_indent,
+                **options,
+            )
+            return self.add_stamp(stamp, page_numbers)
+        elif num_args == 0:
+            # Simple placement: add_page_number(template)
+            # Default: centered at bottom with margin
+            indent = -float(margin) if options.get("vertical_alignment", "Bottom") == "Top" else float(margin)
+            stamp = PageNumberStamp(
+                value=value,
+                starting_number=int(starting_number),
+                font_size=float(font_size),
+                vertical_alignment=options.pop("vertical_alignment", "Bottom"),
+                y_indent=indent,
+                **options,
+            )
+            return self.add_stamp(stamp, page_numbers)
+        else:
+            # Unsupported combination
+            raise TypeError(
+                "add_page_number() expects (template), (template, x, y), "
+                "(template, position), or (template, position, left, right, top, bottom)"
+            )
+
+    def _position_to_alignment(self, position: str) -> tuple[str, str]:
+        """Convert position constant to horizontal/vertical alignment."""
+        alignments = {
+            "POS_BOTTOM_LEFT": ("Left", "Bottom"),
+            "POS_BOTTOM_RIGHT": ("Right", "Bottom"),
+            "POS_TOP_LEFT": ("Left", "Top"),
+            "POS_TOP_RIGHT": ("Right", "Top"),
+            "POS_TOP_CENTER": ("Center", "Top"),
+            "POS_BOTTOM_CENTER": ("Center", "Bottom"),
+            "POS_CENTER": ("Center", "Center"),
+        }
+        if position not in alignments:
+            raise ValueError(f"Unknown position '{position}'. Valid positions: {', '.join(alignments.keys())}")
+        return alignments[position]
 
     def _running_text(
         self,

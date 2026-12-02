@@ -385,3 +385,151 @@ def test_page_number_stamp_page_number_from_text_multiple_placeholders():
     stamp = PageNumberStamp("{page}-{page}", font_size=12.0)
     with pytest.raises(ValueError, match="value must contain exactly one \\{page\\} placeholder"):
         stamp.page_number_from_text("5-5")
+
+
+# ---------------------------------------------------------------------------
+# PdfFileStamp.add_page_number overloads (.NET API compatibility)
+# ---------------------------------------------------------------------------
+
+
+def test_add_page_number_with_template_only():
+    """Test add_page_number with only template argument."""
+    with _document(2) as document, PdfFileStamp() as facade:
+        facade.bind_pdf(document)
+        assert facade.add_page_number("Page #") is True
+        texts = _texts(document)
+        assert "Page 1" in texts[0]
+        assert "Page 2" in texts[1]
+
+
+def test_add_page_number_with_x_y_coordinates():
+    """Test add_page_number with x, y coordinates for positioning."""
+    with _document(2) as document, PdfFileStamp() as facade:
+        facade.bind_pdf(document)
+        assert facade.add_page_number("Page #", 300, 20) is True
+        texts = _texts(document)
+        assert "Page 1" in texts[0]
+        assert "Page 2" in texts[1]
+
+
+def test_add_page_number_with_position_constant():
+    """Test add_page_number with position constant."""
+    with _document(2) as document, PdfFileStamp() as facade:
+        facade.bind_pdf(document)
+        # Use a different position than default to verify it works
+        assert facade.add_page_number("Page #", PdfFileStamp.POS_BOTTOM_RIGHT) is True
+        texts = _texts(document)
+        assert "Page 1" in texts[0]
+        assert "Page 2" in texts[1]
+
+
+def test_add_page_number_with_position_and_margins():
+    """Test add_page_number with position and margin arguments."""
+    with _document(2) as document, PdfFileStamp() as facade:
+        facade.bind_pdf(document)
+        assert facade.add_page_number(
+            "Page #",
+            PdfFileStamp.POS_TOP_LEFT,
+            10,
+            10,
+            10,
+            10,
+        ) is True
+        texts = _texts(document)
+        assert "Page 1" in texts[0]
+        assert "Page 2" in texts[1]
+
+
+def test_add_page_number_with_format_template_braces():
+    """Test add_page_number with {page} template (aspose_pdf style)."""
+    with _document(2) as document, PdfFileStamp() as facade:
+        facade.bind_pdf(document)
+        assert facade.add_page_number("{page} of {total}") is True
+        texts = _texts(document)
+        assert "1 of 2" in texts[0]
+        assert "2 of 2" in texts[1]
+
+
+def test_add_page_number_with_starting_number():
+    """Test add_page_number with starting_number option."""
+    with _document(2) as document, PdfFileStamp() as facade:
+        facade.bind_pdf(document)
+        assert facade.add_page_number("Page #{page}", starting_number=5) is True
+        texts = _texts(document)
+        assert "Page 5" in texts[0]
+        assert "Page 6" in texts[1]
+
+
+def test_add_page_number_with_font_size_and_margin():
+    """Test add_page_number with font_size and margin options."""
+    with _document(2) as document, PdfFileStamp() as facade:
+        facade.bind_pdf(document)
+        assert facade.add_page_number(
+            "Page #{page}",
+            font_size=12.0,
+            margin=25.0,
+        ) is True
+        texts = _texts(document)
+        assert "Page 5" not in texts[0]  # Should not contain "Page 5"
+        assert "Page 1" in texts[0]  # Should contain "Page 1" with default starting_number
+
+
+def test_add_page_number_with_page_numbers_specified():
+    """Test add_page_number with specific page_numbers list."""
+    with _document(3) as document, PdfFileStamp() as facade:
+        facade.bind_pdf(document)
+        assert facade.add_page_number("Page #{page}", page_numbers=[2]) is True
+        texts = _texts(document)
+        assert "Page 1" not in texts[0]
+        assert "Page 2" in texts[1]
+        assert "Page 3" not in texts[2]
+
+
+def test_add_page_number_position_constants_exist():
+    """Test that all position constants are defined."""
+    assert PdfFileStamp.POS_BOTTOM_LEFT == "POS_BOTTOM_LEFT"
+    assert PdfFileStamp.POS_BOTTOM_RIGHT == "POS_BOTTOM_RIGHT"
+    assert PdfFileStamp.POS_TOP_LEFT == "POS_TOP_LEFT"
+    assert PdfFileStamp.POS_TOP_RIGHT == "POS_TOP_RIGHT"
+    assert PdfFileStamp.POS_TOP_CENTER == "POS_TOP_CENTER"
+    assert PdfFileStamp.POS_BOTTOM_CENTER == "POS_BOTTOM_CENTER"
+    assert PdfFileStamp.POS_CENTER == "POS_CENTER"
+
+
+def test_add_page_number_invalid_position_raises_error():
+    """Test that an invalid position constant raises ValueError."""
+    with _document(1) as document, PdfFileStamp() as facade:
+        facade.bind_pdf(document)
+        with pytest.raises(ValueError, match="Unknown position"):
+            facade.add_page_number("Page #", "INVALID_POSITION")
+
+
+def test_add_page_number_wrong_number_of_arguments_raises_error():
+    """Test that wrong number of arguments raises TypeError."""
+    with _document(1) as document, PdfFileStamp() as facade:
+        facade.bind_pdf(document)
+        # Passing a number where a position string is expected should raise TypeError
+        # because the number will be interpreted as x coordinate and y coordinate
+        # is missing
+        with pytest.raises((TypeError, ValueError)):
+            # This is ambiguous - is 100 x or a position? The code handles it as x
+            # but then y is missing (None), which might cause an error in PageNumberStamp
+            facade.add_page_number("Page #", 100)
+
+
+def test_add_page_number_position_with_wrong_margins_raises_error():
+    """Test that position with wrong number of margins raises TypeError."""
+    with _document(1) as document, PdfFileStamp() as facade:
+        facade.bind_pdf(document)
+        # Position + 1 margin (should be 0 or 4)
+        with pytest.raises(TypeError, match=r"expects.*position"):
+            facade.add_page_number("Page #", PdfFileStamp.POS_BOTTOM_LEFT, 10)
+        # Position + 2 margins
+        with pytest.raises(TypeError, match=r"expects.*position"):
+            facade.add_page_number("Page #", PdfFileStamp.POS_BOTTOM_LEFT, 10, 20)
+        # Position + 3 margins
+        with pytest.raises(TypeError, match=r"expects.*position"):
+            facade.add_page_number("Page #", PdfFileStamp.POS_BOTTOM_LEFT, 10, 20, 30)
+        # Position + 5 margins (too many)
+        with pytest.raises(TypeError, match=r"expects.*position"):
+            facade.add_page_number("Page #", PdfFileStamp.POS_BOTTOM_LEFT, 10, 20, 30, 40, 50)
