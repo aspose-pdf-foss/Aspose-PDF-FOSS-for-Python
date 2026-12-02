@@ -938,3 +938,116 @@ def test_add_option_raises_not_implemented(document):
 
     assert "add_option is not yet implemented" in str(exc_info.value)
     assert "form.add_radio_group" in str(exc_info.value)
+
+
+def test_combo_box_add_option(document):
+    """ComboBoxField.add_option adds a new option to the combo box."""
+    field = document.form.add_combo_box(
+        "combo1", 1, (10, 10, 150, 30),
+        ["Option 1", "Option 2"]
+    )
+
+    # Verify initial options
+    assert field.options == [("Option 1", "Option 1"), ("Option 2", "Option 2")]
+
+    # Add a new option
+    field.add_option("Red")
+
+    # Verify the new option was added
+    assert field.options == [
+        ("Option 1", "Option 1"),
+        ("Option 2", "Option 2"),
+        ("Red", "Red")
+    ]
+
+    # Add another option
+    field.add_option("Blue")
+
+    # Verify both new options were added
+    assert field.options == [
+        ("Option 1", "Option 1"),
+        ("Option 2", "Option 2"),
+        ("Red", "Red"),
+        ("Blue", "Blue")
+    ]
+
+
+def test_list_box_add_option(document):
+    """ListBoxField.add_option adds a new option to the list box."""
+    field = document.form.add_list_box(
+        "list1", 1, (10, 10, 150, 100),
+        ["Item 1", "Item 2"]
+    )
+
+    # Verify initial options
+    assert field.options == [("Item 1", "Item 1"), ("Item 2", "Item 2")]
+
+    # Add a new option
+    field.add_option("Item 3")
+
+    # Verify the new option was added
+    assert field.options == [
+        ("Item 1", "Item 1"),
+        ("Item 2", "Item 2"),
+        ("Item 3", "Item 3")
+    ]
+
+
+def test_combo_box_add_option_with_export_display_pairs(document):
+    """ComboBoxField.add_option works with export/display pairs via options property."""
+    field = document.form.add_combo_box(
+        "combo1", 1, (10, 10, 150, 30),
+        [("v1", "Display 1")]
+    )
+
+    # Add option using string (gets both export and display)
+    field.add_option("New Option")
+
+    assert field.options == [
+        ("v1", "Display 1"),
+        ("New Option", "New Option")
+    ]
+
+
+def test_combo_box_add_option_persists(document, tmp_path):
+    """ComboBoxField.add_option changes persist to saved file."""
+    import io
+
+    field = document.form.add_combo_box(
+        "combo1", 1, (10, 10, 150, 30),
+        ["Initial"]
+    )
+
+    # Add a new option
+    field.add_option("Added")
+
+    # Save and reload
+    bytes1 = io.BytesIO()
+    document.save(bytes1)
+    bytes1.seek(0)
+
+    with Document(bytes1) as reloaded:
+        reloaded_field = reloaded.form["combo1"]
+        assert reloaded_field.options == [("Initial", "Initial"), ("Added", "Added")]
+
+
+def test_list_box_add_option_persists(document, tmp_path):
+    """ListBoxField.add_option changes persist to saved file."""
+    import io
+
+    field = document.form.add_list_box(
+        "list1", 1, (10, 10, 150, 100),
+        ["Initial"]
+    )
+
+    # Add a new option
+    field.add_option("Added")
+
+    # Save and reload
+    bytes1 = io.BytesIO()
+    document.save(bytes1)
+    bytes1.seek(0)
+
+    with Document(bytes1) as reloaded:
+        reloaded_field = reloaded.form["list1"]
+        assert reloaded_field.options == [("Initial", "Initial"), ("Added", "Added")]

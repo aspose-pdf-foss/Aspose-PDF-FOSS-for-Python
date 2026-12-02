@@ -925,6 +925,36 @@ class Field:
     def __repr__(self) -> str:
         return f"Field(name='{self._name}', value='{self._value}', type='{self._field_type}')"
 
+    def _get_rect_for_add_option(self) -> tuple[float, float, float, float]:
+        """Get rectangle for add_option when field doesn't exist in engine.
+
+        Handles both tuple and Rectangle object (for .NET compatibility).
+        Returns a 4-tuple of coordinates.
+        """
+        from aspose_pdf.forms import Rectangle
+
+        if self._pending_rect is not None:
+            if isinstance(self._pending_rect, Rectangle):
+                return self._pending_rect.to_tuple()
+            return tuple(self._pending_rect)
+        # Default rect for reference-style constructor without rect
+        return (10, 600, 110, 620)
+
+    def _add_option_create_field(self, field_type: str, option_name: str) -> None:
+        """Create a new field in engine for add_option when field doesn't exist.
+
+        This helper method is shared between ListBoxField and ComboBoxField
+        to avoid code duplication.
+        """
+        rect = self._get_rect_for_add_option()
+        self._form._document._engine_pdf.create_form_field(
+            self._name, field_type,
+            [{"page_index": 0, "rect": rect}],
+            value=None,
+            options=[(option_name, option_name)],
+        )
+        self._form._load_fields()
+
 
 # --- Field type subclasses for API compatibility with Aspose.PDF for Python via .NET ---
 
@@ -1026,6 +1056,52 @@ class ListBoxField(Field):
     def _default_field_type(self) -> str:
         return "listbox"
 
+    @property
+    def selected(self) -> Any:
+        """The currently selected option's export value, or ``None``.
+
+        For compatibility with Aspose.PDF for Python via .NET.
+        """
+        return self.value
+
+    @selected.setter
+    def selected(self, val: Any) -> None:
+        """Set the currently selected option by export value or index.
+
+        For compatibility with Aspose.PDF for Python via .NET. Accepts either
+        a string (export value) or an integer (zero-based index).
+        """
+        if isinstance(val, int):
+            options = self.options
+            if 0 <= val < len(options):
+                val = options[val][0]  # Get export value at that index
+            else:
+                val = None
+        self.value = val
+
+    def add_option(self, option_name: str) -> None:
+        """Add a new option to the list box.
+
+        Parameters
+        ----------
+        option_name : str
+            The name of the option to add. The option's export value and display
+            text will both be set to this value.
+
+        Examples
+        --------
+        >>> field = ListBoxField(document.pages[1])
+        >>> field.add_option("Option 1")
+        >>> field.add_option("Option 2")
+        """
+        try:
+            current_options = list(self.options)
+        except KeyError:
+            self._add_option_create_field("listbox", option_name)
+            return
+        current_options.append(option_name)
+        self.options = current_options
+
 
 class ComboBoxField(Field):
     """A combo box field.
@@ -1042,6 +1118,53 @@ class ComboBoxField(Field):
 
     def _default_field_type(self) -> str:
         return "combobox"
+
+    @property
+    def selected(self) -> Any:
+        """The currently selected option's export value, or ``None``.
+
+        For compatibility with Aspose.PDF for Python via .NET.
+        """
+        return self.value
+
+    @selected.setter
+    def selected(self, val: Any) -> None:
+        """Set the currently selected option by export value or index.
+
+        For compatibility with Aspose.PDF for Python via .NET. Accepts either
+        a string (export value) or an integer (zero-based index).
+        """
+        if isinstance(val, int):
+            options = self.options
+            if 0 <= val < len(options):
+                val = options[val][0]  # Get export value at that index
+            else:
+                val = None
+        self.value = val
+
+    def add_option(self, option_name: str) -> None:
+        """Add a new option to the combo box.
+
+        Parameters
+        ----------
+        option_name : str
+            The name of the option to add. The option's export value and display
+            text will both be set to this value.
+
+        Examples
+        --------
+        >>> field = ComboBoxField(document.pages[1])
+        >>> field.add_option("Red")
+        >>> field.add_option("Green")
+        >>> field.add_option("Blue")
+        """
+        try:
+            current_options = list(self.options)
+        except KeyError:
+            self._add_option_create_field("combobox", option_name)
+            return
+        current_options.append(option_name)
+        self.options = current_options
 
 
 class PushButtonField(Field):
