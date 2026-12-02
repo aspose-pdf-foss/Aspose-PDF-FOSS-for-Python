@@ -708,3 +708,233 @@ def test_clear_value_on_removed_field(document):
     # The value should be updated to the default (None since the field was removed)
     assert result is field
     assert field.value is None
+
+
+def test_reference_style_constructor_radiobutton_field(document):
+    """RadioButtonField can be created with reference-style API (page only).
+
+    Reference-style does NOT create widgets at construction; widgets are added
+    later via add_option (when implemented). The field exists in memory but is
+    not added to the form's field list until then.
+    """
+    from aspose_pdf.forms import RadioButtonField
+
+    # Test with page only (uses default rect)
+    field = RadioButtonField(document.pages[1])
+    assert field.field_type == "radio"
+    assert field.name is not None
+    assert field.value is None  # Value should be None, not the field name
+
+    # Test with page and rect
+    field2 = RadioButtonField(document.pages[1], (10, 600, 30, 620))
+    assert field2.field_type == "radio"
+    assert field2.name is not None
+    assert field2.value is None  # Value should be None, not the field name
+
+
+def test_reference_style_constructor_page_with_name_raises(document):
+    """RadioButtonField(page, name_string) raises TypeError."""
+    from aspose_pdf.forms import RadioButtonField
+
+    with pytest.raises(TypeError, match="Page constructor requires"):
+        RadioButtonField(document.pages[1], "myname")
+
+
+def test_field_document_constructor(document):
+    """Field(document) creates a field on the document's form.
+
+    Reference-style does NOT create widgets at construction.
+    """
+    from aspose_pdf.forms import RadioButtonField, TextBoxField
+
+    # Add a page first since document starts empty
+    document.pages.add()
+
+    # Test with document only (uses first page, default rect)
+    field = RadioButtonField(document)
+    assert field.field_type == "radio"
+    assert field.name is not None
+    assert field.value is None  # Value should be None
+
+    # Test with document and rect
+    field2 = TextBoxField(document, (10, 600, 110, 620))
+    assert field2.field_type == "text"
+    assert field2.name is not None
+    assert field2.value is None  # Value should be None
+
+
+def test_field_unknown_kwargs_raise(document):
+    """Field constructor raises TypeError for unknown keyword arguments."""
+    from aspose_pdf.forms import TextBoxField
+
+    with pytest.raises(TypeError, match="Unknown keyword argument"):
+        TextBoxField(document.form, "test", unknown=123)
+
+    with pytest.raises(TypeError, match="Unknown keyword argument"):
+        TextBoxField(document.pages[1], unknown_arg="value")
+
+
+def test_reference_style_constructor_textbox_field(document):
+    """TextBoxField can be created with reference-style API (page, rect).
+
+    Reference-style does NOT create widgets at construction.
+    """
+    from aspose_pdf.forms import TextBoxField
+
+    # Test with page and rect (reference style)
+    field = TextBoxField(document.pages[1], (10, 600, 110, 620))
+    assert field.field_type == "text"
+    assert field.name is not None
+    assert field.value is None  # Value should be None
+
+    # Test with page only (uses default rect)
+    field2 = TextBoxField(document.pages[1])
+    assert field2.field_type == "text"
+    assert field2.name is not None
+    assert field2.value is None  # Value should be None
+
+
+def test_reference_style_constructor_checkbox_field(document):
+    """CheckBoxField can be created with reference-style API (page, rect).
+
+    Reference-style does NOT create widgets at construction.
+    """
+    from aspose_pdf.forms import CheckBoxField
+
+    # Test with page and rect (reference style)
+    field = CheckBoxField(document.pages[1], (10, 600, 30, 620))
+    assert field.field_type == "checkbox"
+    assert field.name is not None
+    assert field.value is None  # Value should be None
+
+    # Test with page only (uses default rect)
+    field2 = CheckBoxField(document.pages[1])
+    assert field2.field_type == "checkbox"
+    assert field2.name is not None
+    assert field2.value is None  # Value should be None
+
+
+def test_reference_style_constructor_listbox_field(document):
+    """ListBoxField can be created with reference-style API (page, rect).
+
+    Reference-style does NOT create widgets at construction.
+    """
+    from aspose_pdf.forms import ListBoxField
+
+    # Test with page and rect
+    field = ListBoxField(document.pages[1], (10, 400, 110, 450))
+    assert field.field_type == "listbox"
+    assert field.name is not None
+    assert field.value is None  # Value should be None
+
+
+def test_reference_style_constructor_combobox_field(document):
+    """ComboBoxField can be created with reference-style API (page, rect).
+
+    Reference-style does NOT create widgets at construction.
+    """
+    from aspose_pdf.forms import ComboBoxField
+
+    # Test with page and rect
+    field = ComboBoxField(document.pages[1], (10, 350, 110, 370))
+    assert field.field_type == "combobox"
+    assert field.name is not None
+    assert field.value is None  # Value should be None
+
+
+def test_reference_style_constructor_pushbutton_field(document):
+    """PushButtonField can be created with reference-style API (page, rect).
+
+    Reference-style does NOT create widgets at construction.
+    """
+    from aspose_pdf.forms import PushButtonField
+
+    field = PushButtonField(document.pages[1], (10, 300, 110, 330))
+    assert field.field_type == "pushbutton"
+    assert field.name is not None
+    assert field.value is None  # Value should be None
+
+
+def test_reference_style_constructor_signature_field(document):
+    """SignatureField can be created with reference-style API (page, rect).
+
+    Reference-style does NOT create widgets at construction.
+    """
+    from aspose_pdf.forms import SignatureField
+
+    field = SignatureField(document.pages[1], (10, 200, 150, 250))
+    assert field.field_type == "signature"
+    assert field.name is not None
+    assert field.value is None  # Value should be None
+
+
+def test_library_style_constructor_still_works(document):
+    """Library-style constructor (form, name) still works after reference-style changes."""
+    from aspose_pdf.forms import (
+        CheckBoxField,
+        ComboBoxField,
+        ListBoxField,
+        PushButtonField,
+        RadioButtonField,
+        SignatureField,
+        TextBoxField,
+    )
+
+    # Test all field types with library-style constructor
+    # Value should default to None, not the field name
+    text = TextBoxField(document.form, "textbox1")
+    assert text.field_type == "text"
+    assert text.value is None
+
+    check = CheckBoxField(document.form, "check1")
+    assert check.field_type == "checkbox"
+    assert check.value is None
+
+    radio = RadioButtonField(document.form, "radio1")
+    assert radio.field_type == "radio"
+    assert radio.value is None
+
+    listbox = ListBoxField(document.form, "listbox1")
+    assert listbox.field_type == "listbox"
+    assert listbox.value is None
+
+    combobox = ComboBoxField(document.form, "combobox1")
+    assert combobox.field_type == "combobox"
+    assert combobox.value is None
+
+    button = PushButtonField(document.form, "button1")
+    assert button.field_type == "pushbutton"
+    assert button.value is None
+
+    signature = SignatureField(document.form, "signature1")
+    assert signature.field_type == "signature"
+    assert signature.value is None
+
+
+def test_rectangle_class(document):
+    """Rectangle class works correctly for compatibility with Aspose.PDF for Python via .NET."""
+    from aspose_pdf.forms import Rectangle
+
+    rect = Rectangle(10, 600, 30, 620)
+    assert rect.x == 10
+    assert rect.y == 600
+    assert rect.width == 30
+    assert rect.height == 620
+    assert rect.to_tuple() == (10, 600, 30, 620)
+    assert repr(rect) == "Rectangle(10, 600, 30, 620)"
+
+    # Test with normalize_coordinates parameter (accepted but not used)
+    rect2 = Rectangle(10, 600, 30, 620, normalize_coordinates=True)
+    assert rect2.to_tuple() == (10, 600, 30, 620)
+
+
+def test_add_option_raises_not_implemented(document):
+    """add_option on RadioButtonField raises NotImplementedError with helpful message."""
+    from aspose_pdf.forms import RadioButtonField
+
+    field = RadioButtonField(document.pages[1])
+    with pytest.raises(NotImplementedError) as exc_info:
+        field.add_option("Option 1", (100, 640, 120, 680))
+
+    assert "add_option is not yet implemented" in str(exc_info.value)
+    assert "form.add_radio_group" in str(exc_info.value)

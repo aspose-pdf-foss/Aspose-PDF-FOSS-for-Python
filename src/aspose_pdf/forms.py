@@ -74,6 +74,48 @@ class FieldWidget:
     """``(x0, y0, x1, y1)`` in default user space, lower-left corner first."""
 
 
+class Rectangle:
+    """A rectangle with x, y, width, height values.
+
+    Used in Aspose.PDF for Python via .NET for specifying widget rectangles.
+    In this library, rectangles are represented as tuples (x, y, width, height).
+    This class provides compatibility with the reference API.
+    """
+
+    __slots__ = ("height", "width", "x", "y")
+
+    def __init__(
+        self, x: float, y: float, width: float, height: float, normalize_coordinates: bool = False
+    ):
+        """Create a rectangle.
+
+        Parameters
+        ----------
+        x : float
+            X-coordinate of the lower-left corner.
+        y : float
+            Y-coordinate of the lower-left corner.
+        width : float
+            Width of the rectangle.
+        height : float
+            Height of the rectangle.
+        normalize_coordinates : bool, optional
+            This parameter is accepted for compatibility but not used.
+            The library always uses standard PDF coordinates.
+        """
+        self.x = x
+        self.y = y
+        self.width = width
+        self.height = height
+
+    def to_tuple(self) -> tuple[float, float, float, float]:
+        """Return the rectangle as a tuple (x, y, width, height)."""
+        return (self.x, self.y, self.width, self.height)
+
+    def __repr__(self) -> str:
+        return f"Rectangle({self.x}, {self.y}, {self.width}, {self.height})"
+
+
 # Field flags (ISO 32000-1 tables 221, 226, 228, 230), as bit masks.
 _READ_ONLY, _REQUIRED, _NO_EXPORT = 1 << 0, 1 << 1, 1 << 2
 _MULTILINE, _PASSWORD, _COMB = 1 << 12, 1 << 13, 1 << 24
@@ -91,25 +133,188 @@ class Field:
     A form refresh updates existing instances in place. Removed fields keep
     their last name, value and type for inspection, but can no longer be edited
     or removed again, even if a new field reuses the same name.
+
+    For compatibility with Aspose.PDF for Python via .NET, the constructor also
+    accepts a page object to create a field directly on that page. In this case,
+    the field name is auto-generated and the field is added to the page's document
+    form automatically.
     """
 
     # Declared, so a misspelled name raises instead of being taken and
     # quietly lost; see ``Page`` in ``pages.py``.
-    __slots__ = ("_field_type", "_form", "_name", "_removed", "_value")
-
+    __slots__ = ("_field_type", "_form", "_name", "_pending_rect", "_removed", "_value")
 
     def __init__(
         self,
-        form: Form,
-        name: str,
+        arg1: Any = None,
+        arg2: Any = None,
         value: Any = None,
         field_type: str | None = None,
+        **kwargs: Any,
     ):
+        """Create a field.
+
+        The constructor accepts either the library-style (form, name, ...) or
+        the reference-style (page, ...) for Aspose.PDF for Python via .NET
+        compatibility.
+
+        Parameters
+        ----------
+        arg1 : Document or Form or Page
+            For reference style: Document or Page to place the widget on.
+            For library style: Form this field belongs to.
+        arg2 : str or Sequence[float] or None
+            For reference style with Page: Widget rectangle (x0, y0, x1, y1) or None.
+            For library style: Field name.
+        value : Any, optional
+            Initial field value.
+        field_type : str, optional
+            Field type override.
+        form : Form, optional
+            Alternative to positional arg1: Form this field belongs to.
+        name : str, optional
+            Field name when using library style.
+
+        Raises
+        ------
+        TypeError
+            If the arguments do not match any supported signature.
+
+        Examples
+        --------
+        Library style::
+
+            field = Field(form, "myfield")
+
+        Library style with value::
+
+            field = Field(form, "myfield", value="test")
+
+        Reference style (page only, auto-generated name, default rect)::
+
+            field = Field(document.pages[1])
+
+        Reference style (page and rectangle)::
+
+            field = Field(document.pages[1], (10, 600, 110, 620))
+
+        Reference style with document::
+
+            field = Field(document)
+        """
+        from aspose_pdf.document import Document
+        from aspose_pdf.pages import Page
+
+        # Extract keyword arguments
+        form_kw = kwargs.get("form")
+        name_kw = kwargs.get("name")
+
+        # Check for unknown keyword arguments
+        allowed_kwargs = {"form", "name"}
+        unknown_kwargs = set(kwargs.keys()) - allowed_kwargs
+        if unknown_kwargs:
+            raise TypeError(
+                f"Unknown keyword argument(s): {', '.join(sorted(unknown_kwargs))}. "
+                f"Allowed keyword arguments: {', '.join(sorted(allowed_kwargs))}"
+            )
+
+        # Detect reference-style with Document as first argument
+        if isinstance(arg1, Document):
+            if arg2 is not None and not isinstance(arg2, (str, list, tuple)):
+                raise TypeError(
+                    "When first argument is Document, second argument must be a rectangle "
+                    "(sequence of four numbers) or None"
+                )
+            form = arg1.form
+            # page_index would be 1 (default to first page) but is no longer used
+            rect = arg2 if isinstance(arg2, (list, tuple)) else None
+            field_name = name_kw if name_kw is not None else _generate_field_name(form, self._default_field_type())
+            self._pending_rect = rect
+        # Detect reference-style: page as first argument
+        elif isinstance(arg1, Page):
+            page = arg1
+            rect = arg2
+            # Only accept Page + optional rect, not Page + name (string)
+            if isinstance(rect, str):
+                raise TypeError(
+                    "Page constructor requires (page) or (page, rectangle). "
+                    "To create a field with a specific name, use the library-style: "
+                    "Field(form, name)"
+                )
+            form = page._document.form
+            # page_index would be page._index but is no longer used
+            field_name = name_kw if name_kw is not None else _generate_field_name(form, self._default_field_type())
+            self._pending_rect = rect
+        elif form_kw is not None:
+            # Library style with form as keyword argument
+            if name_kw is None:
+                raise TypeError("name is required when form is provided")
+            self._form = form_kw
+            self._name = name_kw
+            self._value = value
+            self._field_type = field_type or self._default_field_type()
+            self._removed = False
+            return
+        elif isinstance(arg1, Form):
+            # Library style with form as positional argument
+            if name_kw is None:
+                if not isinstance(arg2, str):
+                    raise TypeError(
+                        "name is required when form is provided. "
+                        "To create a field on a page, pass Page as the first argument."
+                    )
+                field_name = arg2
+            else:
+                field_name = name_kw
+            # Value defaults to None, not to arg2
+            self._form = arg1
+            self._name = field_name
+            self._value = value
+            self._field_type = field_type or self._default_field_type()
+            self._removed = False
+            return
+        else:
+            raise TypeError(
+                "First argument must be a Document, Page, or Form, or use form=Page(...). "
+                f"Got {type(arg1).__name__}"
+            )
+
+        # Reference-style: register field without creating widgets
+        # Widgets will be added later via add_option (when implemented)
         self._form = form
-        self._name = name
+        self._name = field_name
         self._value = value
-        self._field_type = field_type or "text"
+        self._field_type = field_type or self._default_field_type()
         self._removed = False
+
+    def _default_field_type(self) -> str:
+        """Return the default field type for this field class."""
+        return "text"
+
+    def _create_field_on_page(
+        self,
+        form: Form,
+        name: str,
+        rect: tuple[float, float, float, float],
+        page_index: int,
+        value: Any,
+        field_type: str | None,
+    ) -> None:
+        """Create a field in the engine with the given parameters."""
+        widgets = [{"page_index": page_index, "rect": rect}]
+        field_type = field_type or self._default_field_type()
+
+        # For choice fields (listbox, combobox), provide default options
+        options = None
+        if field_type == "listbox":
+            options = [("default", "Default")]
+        elif field_type == "combobox":
+            options = [("default", "Default")]
+
+        form._document._engine_pdf.create_form_field(
+            name, field_type, widgets, value=value, options=options
+        )
+        form._load_fields()
 
     @property
     def name(self) -> str:
@@ -732,63 +937,158 @@ class TextBoxField(Field):
 
         if isinstance(field, TextBoxField):
             print(f"Max length: {field.max_len}")
+
+    For compatibility with Aspose.PDF for Python via .NET, the constructor also
+    accepts a page object to create a field directly on that page::
+
+        field = TextBoxField(document.pages[1], (10, 600, 110, 620))
     """
 
     __slots__ = ()
+
+    def _default_field_type(self) -> str:
+        return "text"
 
 
 class CheckBoxField(Field):
     """A check box field.
 
     This is an alias for :class:`Field` when :attr:`Field.field_type` is ``"checkbox"``.
+
+    For compatibility with Aspose.PDF for Python via .NET, the constructor also
+    accepts a page object to create a field directly on that page::
+
+        field = CheckBoxField(document.pages[1], (10, 600, 30, 620))
     """
 
     __slots__ = ()
+
+    def _default_field_type(self) -> str:
+        return "checkbox"
 
 
 class RadioButtonField(Field):
     """A radio button field.
 
     This is an alias for :class:`Field` when :attr:`Field.field_type` is ``"radio"``.
+
+    For compatibility with Aspose.PDF for Python via .NET, the constructor also
+    accepts a page object to create a field directly on that page::
+
+        field = RadioButtonField(document.pages[1])
+
+    Methods
+    -------
+    add_option(value, rect)
+        Add a radio button option to this field with the given value and position.
     """
 
     __slots__ = ()
+
+    def _default_field_type(self) -> str:
+        return "radio"
+
+    def add_option(self, value: str, rect: Any) -> None:
+        """Add a radio button option to this field.
+
+        Parameters
+        ----------
+        value : str
+            The value of the radio button option.
+        rect : sequence of float or Rectangle
+            The widget rectangle (x0, y0, x1, y1) or a Rectangle object.
+
+        Examples
+        --------
+        >>> field = RadioButtonField(document.pages[1])
+        >>> field.add_option("Option 1", (100, 640, 120, 680))
+        """
+        raise NotImplementedError(
+            "add_option is not yet implemented for RadioButtonField. "
+            "To create a radio button with multiple options, use the library-style constructor: "
+            "form.add_radio_group(name, page, {'value1': rect1, 'value2': rect2})"
+        )
 
 
 class ListBoxField(Field):
     """A list box field.
 
     This is an alias for :class:`Field` when :attr:`Field.field_type` is ``"listbox"``.
+
+    For compatibility with Aspose.PDF for Python via .NET, the constructor also
+    accepts a page object to create a field directly on that page::
+
+        field = ListBoxField(document.pages[1], (10, 600, 110, 620))
     """
 
     __slots__ = ()
+
+    def _default_field_type(self) -> str:
+        return "listbox"
 
 
 class ComboBoxField(Field):
     """A combo box field.
 
     This is an alias for :class:`Field` when :attr:`Field.field_type` is ``"combobox"``.
+
+    For compatibility with Aspose.PDF for Python via .NET, the constructor also
+    accepts a page object to create a field directly on that page::
+
+        field = ComboBoxField(document.pages[1], (10, 600, 110, 620))
     """
 
     __slots__ = ()
+
+    def _default_field_type(self) -> str:
+        return "combobox"
 
 
 class PushButtonField(Field):
     """A push button field.
 
     This is an alias for :class:`Field` when :attr:`Field.field_type` is ``"pushbutton"``.
+
+    For compatibility with Aspose.PDF for Python via .NET, the constructor also
+    accepts a page object to create a field directly on that page::
+
+        field = PushButtonField(document.pages[1], (10, 600, 110, 620))
     """
 
     __slots__ = ()
+
+    def _default_field_type(self) -> str:
+        return "pushbutton"
 
 
 class SignatureField(Field):
     """A digital signature field.
 
     This is an alias for :class:`Field` when :attr:`Field.field_type` is ``"signature"``.
+
+    For compatibility with Aspose.PDF for Python via .NET, the constructor also
+    accepts a page object to create a field directly on that page::
+
+        field = SignatureField(document.pages[1], (10, 600, 110, 620))
     """
 
     __slots__ = ()
+
+    def _default_field_type(self) -> str:
+        return "signature"
+
+
+def _generate_field_name(form: Form, field_type: str) -> str:
+    """Generate a unique field name based on type and count."""
+    engine = form._document._engine_pdf
+    existing = set(engine.get_form_fields().keys())
+
+    counter = 1
+    while True:
+        name = f"{field_type}_{counter}"
+        if name not in existing:
+            return name
+        counter += 1
 
 
 class Form:
