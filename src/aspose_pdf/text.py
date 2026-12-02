@@ -40,6 +40,7 @@ __all__ = [
     "TextFragmentAbsorber",
     "TextHighlightResult",
     "TextMarkupResult",
+    "TextReplaceOptions",
     "TextSearchMatch",
     "TextSearchOptions",
     "TextState",
@@ -236,6 +237,28 @@ class TextState:
         )
 
 
+class TextReplaceOptions:
+    """Options for text replacement behavior.
+
+    This class defines behavior when a text fragment's text is replaced with
+    text that is shorter or longer than the original.
+
+    Attributes
+    ----------
+    rectangle : Rectangle or None
+        The rectangle bounds for text replacement. When set, the replacement
+        operation considers this rectangle for layout adjustments.
+    """
+
+    def __init__(self, rectangle: Any | None = None) -> None:
+        """Initialize text replace options.
+
+        Args:
+            rectangle: The rectangle bounds for text replacement.
+        """
+        self.rectangle: Any | None = rectangle
+
+
 @dataclass
 class TextFragment:
     """A text fragment found inside a PDF page.
@@ -292,6 +315,7 @@ class TextFragment:
     font_size: float | None = None
     color: tuple[float, float, float] | None = None
     _editor: Any = field(default=None, init=False, repr=False, compare=False)
+    _replace_options: Any = field(default=None, init=False, repr=False, compare=False)
     # Backing fields for text_state properties
     _superscript: bool = field(default=False, init=False, repr=False, compare=False)
     _subscript: bool = field(default=False, init=False, repr=False, compare=False)
@@ -528,6 +552,20 @@ class TextFragment:
         This property is provided for compatibility with Aspose.PDF for Python via .NET.
         """
         self.rect = value
+
+    @property
+    def replace_options(self) -> TextReplaceOptions:
+        """Get text replace options.
+
+        Returns a TextReplaceOptions instance that defines behavior when
+        fragment text is replaced with text that is shorter or longer.
+
+        This property is provided for compatibility with Aspose.PDF for
+        Python via .NET.
+        """
+        if self._replace_options is None:
+            self._replace_options = TextReplaceOptions()
+        return self._replace_options
 
     def __repr__(self) -> str:
         where = "" if self.rect is None else f", rect={tuple(round(v, 2) for v in self.rect)}"

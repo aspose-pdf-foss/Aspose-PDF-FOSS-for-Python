@@ -92,14 +92,21 @@ class Matrix3D:
 
 
 class Rectangle:
-    """Represents a rectangle with position and size."""
+    """Represents a rectangle with position and size.
+
+    The Rectangle class is compatible with Aspose.PDF for Python via .NET.
+    When normalize_coordinates is True, the rectangle coordinates are
+    normalized so that x and y represent the lower-left corner and
+    width and height are positive.
+    """
     
     def __init__(
         self, 
         x: float = 0.0, 
         y: float = 0.0, 
         width: float = 0.0, 
-        height: float = 0.0
+        height: float = 0.0,
+        normalize_coordinates: bool = False
     ) -> None:
         """Initialize a rectangle.
         
@@ -108,7 +115,17 @@ class Rectangle:
             y: Y-coordinate of the lower-left corner.
             width: Width of the rectangle.
             height: Height of the rectangle.
+            normalize_coordinates: If True, normalize coordinates so that
+                x and y represent the lower-left corner and width and height
+                are positive.
         """
+        if normalize_coordinates:
+            if width < 0:
+                x = x + width
+                width = -width
+            if height < 0:
+                y = y + height
+                height = -height
         self._x = float(x)
         self._y = float(y)
         self._width = float(width)
@@ -147,3 +164,22 @@ class Rectangle:
     @property
     def right(self) -> float:
         """Get the right edge."""
+        return self._x + self._width
+
+    @property
+    def top(self) -> float:
+        """Get the top edge."""
+        return self._y + self._height
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Rectangle):
+            return False
+        return (
+            self._x == other._x
+            and self._y == other._y
+            and self._width == other._width
+            and self._height == other._height
+        )
+
+    def __repr__(self) -> str:
+        return f"Rectangle(x={self._x}, y={self._y}, width={self._width}, height={self._height})"

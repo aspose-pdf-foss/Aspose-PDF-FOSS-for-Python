@@ -26,6 +26,7 @@ from aspose_pdf.text import (
     TextFragment,
     TextFragmentAbsorber,
     TextFragmentCollection,
+    TextReplaceOptions,
     TextSearchOptions,
     TextState,
 )
@@ -266,6 +267,96 @@ class TestTextFragmentTextState:
         frag.text_state = state
         # Check that rise is stored and returned via text_state
         assert frag.text_state.rise == 3.0
+
+
+# ---------------------------------------------------------------------------
+# TextReplaceOptions
+# ---------------------------------------------------------------------------
+
+
+class TestTextReplaceOptions:
+    """Test TextReplaceOptions class for Aspose.PDF for Python via .NET compatibility."""
+
+    def test_default_rectangle_is_none(self):
+        """TextReplaceOptions defaults rectangle to None."""
+        opts = TextReplaceOptions()
+        assert opts.rectangle is None
+
+    def test_rectangle_set_in_constructor(self):
+        """TextReplaceOptions accepts rectangle in constructor."""
+        from aspose_pdf.geometry import Rectangle
+        rect = Rectangle(10, 20, 100, 200)
+        opts = TextReplaceOptions(rectangle=rect)
+        assert opts.rectangle is rect
+
+    def test_rectangle_set_property(self):
+        """TextReplaceOptions.rectangle can be set via property."""
+        from aspose_pdf.geometry import Rectangle
+        opts = TextReplaceOptions()
+        rect = Rectangle(10, 20, 100, 200)
+        opts.rectangle = rect
+        assert opts.rectangle is rect
+
+    def test_rectangle_with_normalize_coordinates(self):
+        """TextReplaceOptions works with normalize_coordinates=True."""
+        from aspose_pdf.geometry import Rectangle
+        # Test that Rectangle with normalize_coordinates=True works
+        rect = Rectangle(100, 300, 512, 692, True)
+        assert rect.x == 100.0
+        assert rect.y == 300.0
+        assert rect.width == 512.0
+        assert rect.height == 692.0
+
+
+# ---------------------------------------------------------------------------
+# TextFragment.replace_options property
+# ---------------------------------------------------------------------------
+
+
+class TestTextFragmentReplaceOptions:
+    """Test TextFragment.replace_options property for Aspose.PDF for Python via .NET compatibility."""
+
+    def test_replace_options_exists(self):
+        """TextFragment has replace_options attribute."""
+        frag = TextFragment(page_index=1, text="hello", start=0)
+        assert hasattr(frag, "replace_options")
+
+    def test_replace_options_returns_text_replace_options(self):
+        """replace_options returns a TextReplaceOptions instance."""
+        from aspose_pdf.text import TextReplaceOptions
+        frag = TextFragment(page_index=1, text="hello", start=0)
+        opts = frag.replace_options
+        assert isinstance(opts, TextReplaceOptions)
+
+    def test_replace_options_is_lazily_created(self):
+        """replace_options creates TextReplaceOptions on first access."""
+        frag = TextFragment(page_index=1, text="hello", start=0)
+        # Access the internal field to verify it starts as None
+        assert frag._replace_options is None
+        # First access creates the options
+        opts1 = frag.replace_options
+        assert opts1 is not None
+        # Subsequent access returns the same instance
+        opts2 = frag.replace_options
+        assert opts1 is opts2
+
+    def test_replace_options_rectangle_can_be_set(self):
+        """replace_options.rectangle can be set."""
+        from aspose_pdf.geometry import Rectangle
+        frag = TextFragment(page_index=1, text="hello", start=0)
+        rect = Rectangle(100, 300, 512, 692)
+        frag.replace_options.rectangle = rect
+        assert frag.replace_options.rectangle is rect
+
+    def test_replace_options_example_from_issue(self):
+        """The example code from issue 5d50e7e361e8c1e7 works correctly."""
+        from aspose_pdf.geometry import Rectangle
+        # This is the line that was failing in the issue
+        fragment = TextFragment(page_index=1, text="test", start=0)
+        fragment.replace_options.rectangle = Rectangle(100, 300, 512, 692, True)
+        assert fragment.replace_options.rectangle is not None
+        assert fragment.replace_options.rectangle.x == 100.0
+        assert fragment.replace_options.rectangle.y == 300.0
 
 
 # ---------------------------------------------------------------------------
