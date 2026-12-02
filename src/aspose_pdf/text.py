@@ -595,6 +595,24 @@ class TextSearchOptions:
         When ``True`` the phrase is treated as a regular expression.
     case_sensitive : bool
         When ``False`` the search ignores letter case.  Defaults to ``True``.
+    limit_to_page_bounds : bool
+        When ``True`` limits text search to the page boundaries.
+    rectangle : Rectangle or None
+        The rectangular region to search within.  If ``None``, the entire
+        page is searched.
+
+    Attributes
+    ----------
+    is_regular_expression : bool
+    case_sensitive : bool
+    limit_to_page_bounds : bool
+    rectangle : Rectangle or None
+
+    Notes
+    -----
+    The ``__repr__`` format includes all attributes and may change when new
+    attributes are added. For programmatic inspection, access the attributes
+    directly rather than parsing the repr string.
     """
 
     def __init__(
@@ -602,15 +620,40 @@ class TextSearchOptions:
         is_regular_expression: bool = False,
         *,
         case_sensitive: bool = True,
+        limit_to_page_bounds: bool = False,
+        rectangle: Any | None = None,
     ) -> None:
         self.is_regular_expression: bool = is_regular_expression
         self.case_sensitive: bool = case_sensitive
+        self.limit_to_page_bounds: bool = limit_to_page_bounds
+        self.rectangle: Any | None = rectangle
 
     def __repr__(self) -> str:
         return (
             f"TextSearchOptions(is_regular_expression={self.is_regular_expression}, "
-            f"case_sensitive={self.case_sensitive})"
+            f"case_sensitive={self.case_sensitive}, "
+            f"limit_to_page_bounds={self.limit_to_page_bounds}, "
+            f"rectangle={self.rectangle!r})"
         )
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a dictionary representation of the text search options.
+
+        This method provides a stable programmatic interface for inspecting
+        the current options, avoiding the need to parse the repr string.
+
+        Returns
+        -------
+        dict[str, Any]
+            A dictionary with keys ``is_regular_expression``, ``case_sensitive``,
+            ``limit_to_page_bounds``, and ``rectangle``.
+        """
+        return {
+            "is_regular_expression": self.is_regular_expression,
+            "case_sensitive": self.case_sensitive,
+            "limit_to_page_bounds": self.limit_to_page_bounds,
+            "rectangle": self.rectangle,
+        }
 
 
 # ---------------------------------------------------------------------------
@@ -1082,6 +1125,16 @@ class TextAbsorber:
     def text_fragments(self) -> list[TextFragment]:
         """List of text fragments found."""
         return self._absorber.text_fragments
+
+    @property
+    def text_search_options(self) -> TextSearchOptions:
+        """Get or set text search options.
+
+        Returns the mutable :class:`TextSearchOptions` instance used by
+        this absorber. Changes made to the returned object affect the
+        absorber's behavior.
+        """
+        return self._absorber.text_search_options
 
     def visit(self, page_or_doc: Any) -> None:
         """Process page or document and collect text.

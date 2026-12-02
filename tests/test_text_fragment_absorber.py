@@ -287,6 +287,122 @@ class TestTextSearchOptions:
         opts = TextSearchOptions(case_sensitive=False)
         assert opts.case_sensitive is False
 
+    def test_limit_to_page_bounds_default(self):
+        opts = TextSearchOptions()
+        assert opts.limit_to_page_bounds is False
+
+    def test_limit_to_page_bounds_set(self):
+        opts = TextSearchOptions(limit_to_page_bounds=True)
+        assert opts.limit_to_page_bounds is True
+
+    def test_rectangle_default(self):
+        opts = TextSearchOptions()
+        assert opts.rectangle is None
+
+    def test_rectangle_set(self):
+        from aspose_pdf.geometry import Rectangle
+        rect = Rectangle(10, 20, 100, 200)
+        opts = TextSearchOptions(rectangle=rect)
+        assert opts.rectangle is rect
+
+    def test_all_attributes(self):
+        from aspose_pdf.geometry import Rectangle
+        rect = Rectangle(0, 0, 500, 800)
+        opts = TextSearchOptions(
+            is_regular_expression=True,
+            case_sensitive=False,
+            limit_to_page_bounds=True,
+            rectangle=rect
+        )
+        assert opts.is_regular_expression is True
+        assert opts.case_sensitive is False
+        assert opts.limit_to_page_bounds is True
+        assert opts.rectangle is rect
+
+    def test_to_dict(self):
+        """to_dict returns a dictionary with all attributes."""
+        opts = TextSearchOptions()
+        result = opts.to_dict()
+        assert result == {
+            "is_regular_expression": False,
+            "case_sensitive": True,
+            "limit_to_page_bounds": False,
+            "rectangle": None,
+        }
+
+    def test_to_dict_with_values(self):
+        """to_dict includes all configured values."""
+        from aspose_pdf.geometry import Rectangle
+        rect = Rectangle(10, 20, 100, 200)
+        opts = TextSearchOptions(
+            is_regular_expression=True,
+            case_sensitive=False,
+            limit_to_page_bounds=True,
+            rectangle=rect
+        )
+        result = opts.to_dict()
+        assert result["is_regular_expression"] is True
+        assert result["case_sensitive"] is False
+        assert result["limit_to_page_bounds"] is True
+        assert result["rectangle"] is rect
+
+    def test_to_dict_is_independent(self):
+        """Modifying the dict does not affect the options object."""
+        opts = TextSearchOptions(limit_to_page_bounds=True)
+        result = opts.to_dict()
+        result["limit_to_page_bounds"] = False
+        assert opts.limit_to_page_bounds is True
+
+
+# ---------------------------------------------------------------------------
+# TextAbsorber text_search_options property
+# ---------------------------------------------------------------------------
+
+
+class TestTextAbsorberTextSearchOptions:
+    """Test TextAbsorber.text_search_options property."""
+
+    def test_property_exists(self):
+        """TextAbsorber has text_search_options attribute."""
+        absorber = TextAbsorber()
+        assert hasattr(absorber, "text_search_options")
+
+    def test_returns_text_search_options(self):
+        """text_search_options returns a TextSearchOptions instance."""
+        absorber = TextAbsorber()
+        opts = absorber.text_search_options
+        assert isinstance(opts, TextSearchOptions)
+
+    def test_modifications_persist(self):
+        """Changes to the returned options object affect the absorber."""
+        absorber = TextAbsorber()
+        opts = absorber.text_search_options
+        opts.limit_to_page_bounds = True
+        opts.rectangle = "test_rect"
+        assert absorber.text_search_options.limit_to_page_bounds is True
+        assert absorber.text_search_options.rectangle == "test_rect"
+
+    def test_same_instance(self):
+        """text_search_options returns the same internal object."""
+        absorber = TextAbsorber()
+        opts1 = absorber.text_search_options
+        opts2 = absorber.text_search_options
+        assert opts1 is opts2
+
+    def test_init_with_options(self):
+        """TextAbsorber can be initialized with custom text_search_options."""
+        opts = TextSearchOptions(limit_to_page_bounds=True)
+        absorber = TextAbsorber(text_search_options=opts)
+        assert absorber.text_search_options.limit_to_page_bounds is True
+
+    def test_init_and_modify(self):
+        """Modify options after initialization."""
+        opts = TextSearchOptions(case_sensitive=False)
+        absorber = TextAbsorber(text_search_options=opts)
+        absorber.text_search_options.limit_to_page_bounds = True
+        assert absorber.text_search_options.limit_to_page_bounds is True
+        assert absorber.text_search_options.case_sensitive is False
+
 
 # ---------------------------------------------------------------------------
 # No-filter mode
