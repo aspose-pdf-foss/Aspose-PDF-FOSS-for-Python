@@ -111,6 +111,11 @@ def encode_with_base_encoding(text: str, name: str) -> bytes | None:
     character the encoding has no code for has to stop the caller rather than
     be written as something else.
 
+    Whitespace characters that are valid in PDF content streams but not in the
+    encoding (e.g., tab 0x09) are encoded as their ordinal byte values.
+    Newline and carriage return are skipped like the rasterizer does, since
+    they don't produce visible glyphs in simple fonts.
+
     ``None`` means some character has no code here, and names nothing about
     which: the caller reports the character itself, which is what the writer of
     the text needs to know.
@@ -122,6 +127,16 @@ def encode_with_base_encoding(text: str, name: str) -> bytes | None:
     for character in text:
         code = encoder.get(ord(character))
         if code is None:
+            # Allow tab character that is valid in PDF content streams
+            # but not in the encoding table. Encode as its ordinal value.
+            if character == "\t":
+                out.append(ord(character))
+                continue
+            # Skip newline and carriage return like the rasterizer does,
+            # since they don't produce visible glyphs in simple fonts.
+            if character in ("\n", "\r"):
+                continue
+            # Any other unencodable character means we cannot encode the text.
             return None
         out.append(code)
     return bytes(out)

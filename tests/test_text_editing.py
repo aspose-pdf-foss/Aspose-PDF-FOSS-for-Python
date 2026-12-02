@@ -107,6 +107,71 @@ def test_replace_text_rejects_unencodable_replacement() -> None:
         doc.replace_text("hello", "snowman \u2603")
 
 
+def test_add_text_with_tab_character() -> None:
+    """Tab characters should be handled without raising an exception."""
+    doc = Document()
+    page = doc.pages.add()
+    page.add_text("A\tB", x=72, y=720, font_size=12)
+
+    # Verify roundtrip preserves the tab character
+    buf = doc.to_bytes()
+    with Document.from_bytes(buf) as doc2:
+        txt = doc2.pages[1].extract_text()
+        # Tab should be preserved in extracted text
+        assert "\t" in txt
+        assert txt == "A\tB"
+
+
+def test_add_text_with_newline_character() -> None:
+    """Newline characters should be skipped like the rasterizer does."""
+    doc = Document()
+    page = doc.pages.add()
+    page.add_text("Line1\nLine2", x=72, y=720, font_size=12)
+
+    # Newlines are skipped like \r\n in the rasterizer fallback
+    buf = doc.to_bytes()
+    with Document.from_bytes(buf) as doc2:
+        txt = doc2.pages[1].extract_text()
+        # Newlines don't produce visible glyphs, so they're skipped
+        assert "Line1" in txt and "Line2" in txt
+        # The newlines are not preserved in extraction
+        assert "\n" not in txt
+
+
+def test_add_text_with_control_character_raises_exception() -> None:
+    """Control characters other than whitespace should raise PdfValidationException."""
+    doc = Document()
+    page = doc.pages.add()
+
+    with pytest.raises(PdfValidationException):
+        page.add_text("A\x01B", x=72, y=720, font_size=12)
+
+
+def test_add_text_with_carriage_return_character() -> None:
+    """Carriage return characters should be skipped like the rasterizer does."""
+    doc = Document()
+    page = doc.pages.add()
+    page.add_text("Line1\rLine2", x=72, y=720, font_size=12)
+
+    # CR is skipped like \r\n in the rasterizer fallback
+    buf = doc.to_bytes()
+    with Document.from_bytes(buf) as doc2:
+        txt = doc2.pages[1].extract_text()
+        assert "Line1" in txt and "Line2" in txt
+        # Carriage returns are skipped
+        assert "\r" not in txt
+
+
+def test_add_text_with_form_feed_character() -> None:
+    """Form feed characters should raise PdfValidationException (not a standard whitespace)."""
+    doc = Document()
+    page = doc.pages.add()
+
+    # Form feed is not in the accepted set of whitespace characters
+    with pytest.raises(PdfValidationException):
+        page.add_text("A\x0cB", x=72, y=720, font_size=12)
+
+
 def test_replace_text_joins_split_tj_fragments() -> None:
     # A phrase split across TJ elements (common with kerning) is matched as one
     # string: the replacement lands in the first element, the rest is removed.
