@@ -924,6 +924,17 @@ class TextFragmentAbsorber:
         """Errors collected during the last visit, if any."""
         return self._errors
 
+    @property
+    def text(self) -> str:
+        """Extracted text that the absorber collected on the PDF document or page.
+
+        Returns all text fragments' text joined by newlines. If no fragments
+        were collected, returns an empty string.
+        """
+        if not self._text_fragments:
+            return ""
+        return "\n".join(frag.text for frag in self._text_fragments)
+
     # ------------------------------------------------------------------
     # Public methods
     # ------------------------------------------------------------------

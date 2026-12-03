@@ -592,6 +592,63 @@ class TestTextAbsorberTextSearchOptions:
 
 
 # ---------------------------------------------------------------------------
+# TextFragmentAbsorber.text property
+# ---------------------------------------------------------------------------
+
+
+class TestTextFragmentAbsorberTextProperty:
+    """Test TextFragmentAbsorber.text property for Aspose.PDF for Python via .NET compatibility."""
+
+    def test_text_property_exists(self):
+        """TextFragmentAbsorber has text attribute."""
+        absorber = TextFragmentAbsorber()
+        assert hasattr(absorber, "text")
+
+    def test_text_empty_when_no_fragments(self):
+        """text returns empty string when no fragments collected."""
+        absorber = TextFragmentAbsorber()
+        assert absorber.text == ""
+
+    def test_text_returns_joined_fragments(self):
+        """text returns all fragment texts joined by newlines."""
+        page = FakePage("Hello\nWorld")
+        absorber = TextFragmentAbsorber()
+        absorber.visit(page)
+        assert absorber.text == "Hello\nWorld"
+
+    def test_text_with_phrase_search(self):
+        """text returns matching fragments only."""
+        page = FakePage("Hello\nWorld\nHello")
+        absorber = TextFragmentAbsorber("Hello")
+        absorber.visit(page)
+        assert absorber.text == "Hello\nHello"
+
+    def test_text_with_regex_search(self):
+        """text returns regex-matched fragments."""
+        page = FakePage("ID: 123\nName: John\nID: 456")
+        opts = TextSearchOptions(is_regular_expression=True)
+        absorber = TextFragmentAbsorber(r"\d+", text_search_options=opts)
+        absorber.visit(page)
+        assert absorber.text == "123\n456"
+
+    def test_text_matches_text_fragments(self):
+        """text content matches joining of text_fragments."""
+        page = FakePage("First\nSecond\nThird")
+        absorber = TextFragmentAbsorber()
+        absorber.visit(page)
+        expected = "\n".join(f.text for f in absorber.text_fragments)
+        assert absorber.text == expected
+
+    def test_text_after_reset_is_empty(self):
+        """text returns empty string after reset."""
+        page = FakePage("Hello")
+        absorber = TextFragmentAbsorber()
+        absorber.visit(page)
+        absorber.reset()
+        assert absorber.text == ""
+
+
+# ---------------------------------------------------------------------------
 # No-filter mode
 # ---------------------------------------------------------------------------
 
