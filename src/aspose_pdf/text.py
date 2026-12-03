@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     )
 
 __all__ = [
+    "FontStyles",
     "RegexResult",
     "TextAbsorber",
     "TextExtractionOptions",
@@ -180,6 +181,47 @@ class TextSearchMatch:
             )
 
 
+class FontStyles:
+    """Font style constants for text formatting.
+
+    This class defines constants that represent common font styles.
+    These values are used with the :attr:`~TextState.font_style` attribute.
+
+    Attributes
+    ----------
+    REGULAR : int
+        Normal, unstyled text.
+    BOLD : int
+        Bold font weight.
+    ITALIC : int
+        Italic font style.
+    BOLD_ITALIC : int
+        Bold and italic combined.
+    UNDERLINE : int
+        Underlined text.
+    STRIKEOUT : int
+        Strikethrough text.
+    """
+
+    REGULAR: int = 0
+    """Normal, unstyled text."""
+
+    BOLD: int = 1
+    """Bold font weight."""
+
+    ITALIC: int = 2
+    """Italic font style."""
+
+    BOLD_ITALIC: int = 3
+    """Bold and italic combined."""
+
+    UNDERLINE: int = 4
+    """Underlined text."""
+
+    STRIKEOUT: int = 5
+    """Strikethrough text."""
+
+
 class TextState:
     """Text state for a text fragment.
 
@@ -200,6 +242,8 @@ class TextState:
         The color of the text as ``(r, g, b)`` with values 0..1.
     rise : float
         The vertical offset of the text from the baseline.
+    font_style : int
+        The font style as a constant from :class:`FontStyles`.
     """
 
     def __init__(
@@ -210,6 +254,7 @@ class TextState:
         font_size: float | None = None,
         color: tuple[float, float, float] | None = None,
         rise: float = 0.0,
+        font_style: int = FontStyles.REGULAR,
     ) -> None:
         self.superscript: bool = superscript
         self.subscript: bool = subscript
@@ -217,12 +262,13 @@ class TextState:
         self.font_size: float | None = font_size
         self.color: tuple[float, float, float] | None = color
         self.rise: float = rise
+        self.font_style: int = font_style
 
     def __repr__(self) -> str:
         return (
             f"TextState(superscript={self.superscript}, subscript={self.subscript}, "
             f"font_name={self.font_name!r}, font_size={self.font_size}, "
-            f"color={self.color}, rise={self.rise})"
+            f"color={self.color}, rise={self.rise}, font_style={self.font_style})"
         )
 
     def __eq__(self, other: object) -> bool:
@@ -235,6 +281,7 @@ class TextState:
             and self.font_size == other.font_size
             and self.color == other.color
             and self.rise == other.rise
+            and self.font_style == other.font_style
         )
 
 
@@ -335,7 +382,7 @@ class TextFragment:
         resolved through the colour space in force.
     text_state : TextState or None
         The text state for the fragment, including superscript, subscript,
-        font name, font size, color, and rise.
+        font name, font size, color, rise, and font_style.
     position : TextPosition or None
         The position of the text on the page. ``None`` when the fragment could
         not be placed. This property is provided for compatibility with
@@ -357,6 +404,7 @@ class TextFragment:
     _superscript: bool = field(default=False, init=False, repr=False, compare=False)
     _subscript: bool = field(default=False, init=False, repr=False, compare=False)
     _rise: float = field(default=0.0, init=False, repr=False, compare=False)
+    _font_style: int = field(default=FontStyles.REGULAR, init=False, repr=False, compare=False)
 
     def __init__(self, *args, **kwargs) -> None:
         """Initialize a text fragment.
@@ -539,7 +587,7 @@ class TextFragment:
 
         Returns a TextState instance reflecting the current fragment attributes.
         The text state provides access to superscript, subscript, font name,
-        font size, color, and rise attributes.
+        font size, color, rise, and font_style attributes.
 
         Note: Modifying the returned TextState does not update the fragment.
         Assign a new TextState to update the fragment's attributes.
@@ -551,6 +599,7 @@ class TextFragment:
             font_size=self.font_size,
             color=self.color,
             rise=self._rise,
+            font_style=self._font_style,
         )
 
     @text_state.setter
@@ -565,7 +614,7 @@ class TextFragment:
         self._superscript = value.superscript
         self._subscript = value.subscript
         self._rise = value.rise
-        self._subscript = value.subscript
+        self._font_style = value.font_style
 
     @property
     def rectangle(self) -> tuple[float, float, float, float] | None:

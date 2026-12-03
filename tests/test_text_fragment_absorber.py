@@ -22,8 +22,11 @@ import re
 
 import pytest
 
+import aspose_pdf
+import aspose_pdf.text
 from aspose_pdf.geometry import Rectangle
 from aspose_pdf.text import (
+    FontStyles,
     TextAbsorber,
     TextFragment,
     TextFragmentAbsorber,
@@ -153,6 +156,27 @@ class TestTextFragmentAsposeNetApi:
 # ---------------------------------------------------------------------------
 
 
+class TestFontStyles:
+    """Test FontStyles class constants."""
+
+    def test_font_styles_constants_exist(self):
+        """All expected font style constants are defined."""
+        assert hasattr(aspose_pdf.text, "FontStyles")
+        assert aspose_pdf.text.FontStyles.REGULAR == 0
+        assert aspose_pdf.text.FontStyles.BOLD == 1
+        assert aspose_pdf.text.FontStyles.ITALIC == 2
+        assert aspose_pdf.text.FontStyles.BOLD_ITALIC == 3
+        assert aspose_pdf.text.FontStyles.UNDERLINE == 4
+        assert aspose_pdf.text.FontStyles.STRIKEOUT == 5
+
+    def test_font_styles_import_from_main_module(self):
+        """FontStyles can be imported from aspose_pdf."""
+        import aspose_pdf
+
+        assert hasattr(aspose_pdf, "FontStyles")
+        assert aspose_pdf.FontStyles is aspose_pdf.text.FontStyles
+
+
 class TestTextState:
     def test_default_values(self):
         state = TextState()
@@ -179,6 +203,24 @@ class TestTextState:
         assert state.color == (1.0, 0.0, 0.0)
         assert state.rise == 2.0
 
+    def test_font_style_default_is_regular(self):
+        """font_style defaults to REGULAR when not specified."""
+        state = TextState()
+        assert state.font_style == FontStyles.REGULAR
+
+    def test_font_style_with_all_styles(self):
+        """Test all font style constants can be used."""
+        for expected_style in [
+            FontStyles.REGULAR,
+            FontStyles.BOLD,
+            FontStyles.ITALIC,
+            FontStyles.BOLD_ITALIC,
+            FontStyles.UNDERLINE,
+            FontStyles.STRIKEOUT,
+        ]:
+            state = TextState(font_style=expected_style)
+            assert state.font_style == expected_style
+
     def test_equality(self):
         state1 = TextState(font_name="Arial", font_size=12.0)
         state2 = TextState(font_name="Arial", font_size=12.0)
@@ -191,6 +233,11 @@ class TestTextState:
         assert "TextState" in repr(state)
         assert "Arial" in repr(state)
         assert "12.0" in repr(state)
+
+    def test_repr_includes_font_style(self):
+        """Test that repr includes font_style attribute."""
+        state = TextState(font_style=FontStyles.BOLD)
+        assert "font_style" in repr(state)
 
 
 # ---------------------------------------------------------------------------
@@ -270,6 +317,27 @@ class TestTextFragmentTextState:
         frag.text_state = state
         # Check that rise is stored and returned via text_state
         assert frag.text_state.rise == 3.0
+
+    def test_text_state_font_style_default(self):
+        """TextFragment.text_state.font_style defaults to FontStyles.REGULAR."""
+        frag = TextFragment(page_index=1, text="hello", start=0)
+        assert frag.text_state.font_style == FontStyles.REGULAR
+
+    def test_text_state_font_style_syncs(self):
+        """Test that font_style attribute is properly synced with text_state setter."""
+        state = TextState(font_style=FontStyles.BOLD, font_name="Arial", font_size=12.0)
+        frag = TextFragment(page_index=1, text="hello", start=0)
+        frag.text_state = state
+        # Check that font_style is stored and returned via text_state
+        assert frag.text_state.font_style == FontStyles.BOLD
+
+    def test_text_state_font_style_comparison(self):
+        """Test that font_style comparison works (the issue's use case)."""
+        frag = TextFragment(page_index=1, text="hello", start=0)
+        frag.text_state = TextState(font_style=FontStyles.BOLD)
+        # This is the pattern from the issue that was failing
+        assert frag.text_state.font_style == FontStyles.BOLD
+        assert frag.text_state.font_style != FontStyles.ITALIC
 
 
 # ---------------------------------------------------------------------------

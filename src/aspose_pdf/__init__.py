@@ -167,6 +167,7 @@ from .table_extraction import ExtractedTable
 from .tables import Cell, Row, Table, TableBroken
 from .tagged import StructureElement, TaggedContent
 from .text import (
+    FontStyles,
     TextHighlightResult,
     TextMarkupResult,
     TextSearchMatch,
@@ -266,6 +267,7 @@ __all__ = [
     "FontEmbeddingException",
     "FontRepository",
     "FontSource",
+    "FontStyles",
     "FontSubstitutionOptions",
     "Form",
     "FormFiller",
