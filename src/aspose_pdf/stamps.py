@@ -774,3 +774,49 @@ class ImageStamp(Stamp):
         )
         resources = _opacity_resources(pdf, opacity, xobjects={"Im0": reference})
         return bytes(content), (width, height), resources
+
+    def fit_to_box(
+        self,
+        box_width: float,
+        box_height: float,
+        *,
+        preserve_aspect_ratio: bool = True,
+        align_horizontal: HorizontalAlignment = HorizontalAlignment.CENTER,
+        align_vertical: VerticalAlignment = VerticalAlignment.CENTER,
+    ) -> tuple[float, float]:
+        """Compute the scaled dimensions if the image were rendered within a box.
+
+        Returns the dimensions (scaled_width, scaled_height) that would result if
+        the image were rendered within a box of the given size, respecting the
+        preserve_aspect_ratio and alignment preferences. The stamp itself is not
+        modified.
+
+        Args:
+            box_width: Width of the bounding box in points. Must be positive.
+            box_height: Height of the bounding box in points. Must be positive.
+            preserve_aspect_ratio: If True (default), scale uniformly so the image
+                fits entirely within the box. If False, stretch to fill the box exactly.
+            align_horizontal: Horizontal alignment within the box (does not affect
+                returned dimensions). Defaults to CENTER.
+            align_vertical: Vertical alignment within the box (does not affect
+                returned dimensions). Defaults to CENTER.
+
+        Returns:
+            A tuple (scaled_width, scaled_height) of the rendered dimensions.
+
+        Raises:
+            ValueError: If box_width or box_height is non-positive.
+        """
+        if box_width <= 0 or box_height <= 0:
+            raise ValueError("box_width and box_height must be positive")
+
+        stamp_width = float(self.width) if self.width is not None else 0.0
+        stamp_height = float(self.height) if self.height is not None else 0.0
+
+        if preserve_aspect_ratio:
+            if stamp_width <= 0 or stamp_height <= 0:
+                return (stamp_width, stamp_height)
+            scale = min(1.0, box_width / stamp_width, box_height / stamp_height)
+            return (stamp_width * scale, stamp_height * scale)
+        else:
+            return (box_width, box_height)

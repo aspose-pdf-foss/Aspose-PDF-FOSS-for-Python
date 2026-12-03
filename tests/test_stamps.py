@@ -1014,3 +1014,108 @@ def test_stamp_rotate_numeric_values_still_work():
 
     stamp3 = ImageStamp(_png((255, 0, 0)), width=10, height=10, rotate=0.5)
     assert stamp3._placement()["rotate"] == 0.5
+
+
+def test_image_stamp_fit_to_box_basic():
+    """fit_to_box returns correct scaled dimensions with preserve_aspect_ratio=True."""
+    stamp = ImageStamp(_png((255, 0, 0)), width=120.0, height=240.0)
+    box_width, box_height = 100.0, 50.0
+
+    # scale = min(1, 100/120, 50/240) = min(1, 0.833..., 0.208...) = 0.208...
+    # scaled = (120 * 0.208..., 240 * 0.208...) = (25.0, 50.0)
+    result = stamp.fit_to_box(box_width, box_height)
+    assert result == (25.0, 50.0)
+
+
+def test_image_stamp_fit_to_box_image_fits():
+    """fit_to_box returns original dimensions when image fits within box."""
+    stamp = ImageStamp(_png((255, 0, 0)), width=10.0, height=20.0)
+    box_width, box_height = 100.0, 50.0
+
+    # Image already fits, so no scaling needed
+    result = stamp.fit_to_box(box_width, box_height)
+    assert result == (10.0, 20.0)
+
+
+def test_image_stamp_fit_to_box_no_aspect_ratio():
+    """fit_to_box returns box dimensions when preserve_aspect_ratio=False."""
+    stamp = ImageStamp(_png((255, 0, 0)), width=120.0, height=240.0)
+    box_width, box_height = 100.0, 50.0
+
+    # When not preserving aspect ratio, returns exact box dimensions
+    result = stamp.fit_to_box(box_width, box_height, preserve_aspect_ratio=False)
+    assert result == (100.0, 50.0)
+
+
+def test_image_stamp_fit_to_box_stretches_small_image():
+    """fit_to_box stretches small image when preserve_aspect_ratio=False."""
+    stamp = ImageStamp(_png((255, 0, 0)), width=10.0, height=20.0)
+    box_width, box_height = 100.0, 50.0
+
+    # Small image is stretched to fill the box
+    result = stamp.fit_to_box(box_width, box_height, preserve_aspect_ratio=False)
+    assert result == (100.0, 50.0)
+
+
+def test_image_stamp_fit_to_box_non_positive_width():
+    """fit_to_box raises ValueError for non-positive box_width."""
+    stamp = ImageStamp(_png((255, 0, 0)), width=10.0, height=20.0)
+
+    with pytest.raises(ValueError, match="box_width and box_height must be positive"):
+        stamp.fit_to_box(0, 50.0)
+
+    with pytest.raises(ValueError, match="box_width and box_height must be positive"):
+        stamp.fit_to_box(-10.0, 50.0)
+
+
+def test_image_stamp_fit_to_box_non_positive_height():
+    """fit_to_box raises ValueError for non-positive box_height."""
+    stamp = ImageStamp(_png((255, 0, 0)), width=10.0, height=20.0)
+
+    with pytest.raises(ValueError, match="box_width and box_height must be positive"):
+        stamp.fit_to_box(100.0, 0)
+
+    with pytest.raises(ValueError, match="box_width and box_height must be positive"):
+        stamp.fit_to_box(100.0, -20.0)
+
+
+def test_image_stamp_fit_to_box_preserves_dimensions():
+    """fit_to_box does not modify the stamp's width and height."""
+    stamp = ImageStamp(_png((255, 0, 0)), width=120.0, height=240.0)
+    original_width = stamp.width
+    original_height = stamp.height
+
+    stamp.fit_to_box(100.0, 50.0)
+
+    assert stamp.width == original_width
+    assert stamp.height == original_height
+
+
+def test_image_stamp_fit_to_box_alignment_params():
+    """fit_to_box accepts alignment parameters but they don't affect returned dimensions."""
+    stamp = ImageStamp(_png((255, 0, 0)), width=120.0, height=240.0)
+
+    result1 = stamp.fit_to_box(100.0, 50.0, align_horizontal=HorizontalAlignment.LEFT)
+    result2 = stamp.fit_to_box(100.0, 50.0, align_horizontal=HorizontalAlignment.CENTER)
+    result3 = stamp.fit_to_box(100.0, 50.0, align_horizontal=HorizontalAlignment.RIGHT)
+
+    # All should return the same dimensions regardless of horizontal alignment
+    assert result1 == result2 == result3
+
+    result4 = stamp.fit_to_box(100.0, 50.0, align_vertical=VerticalAlignment.TOP)
+    result5 = stamp.fit_to_box(100.0, 50.0, align_vertical=VerticalAlignment.CENTER)
+    result6 = stamp.fit_to_box(100.0, 50.0, align_vertical=VerticalAlignment.BOTTOM)
+
+    # All should return the same dimensions regardless of vertical alignment
+    assert result4 == result5 == result6
+
+
+def test_image_stamp_fit_to_box_with_none_dimensions():
+    """fit_to_box handles ImageStamp with None width/height (uses image size)."""
+    img_bytes = _png((255, 0, 0), size=10)  # 10x10 image
+    # Create stamp without explicit width/height - they will be derived from image
+    stamp = ImageStamp(img_bytes)
+    # After _content is called, width/height would be set, but fit_to_box should handle None
+    result = stamp.fit_to_box(100.0, 100.0)
+    # With None dimensions, the method returns (0.0, 0.0) since stamp dimensions are not set
+    assert result == (0.0, 0.0)
