@@ -127,6 +127,120 @@ class RasterizedPage:
         i = (y * self.width + x) * 3
         return (self.pixels[i], self.pixels[i + 1], self.pixels[i + 2])
 
+
+    def _rotate_pixels_90(
+        self, src: bytes, src_w: int, src_h: int
+    ) -> bytes:
+        """Rotate pixels 90° clockwise using nearest-neighbor interpolation."""
+        new_width = src_h
+        new_height = src_w
+        new_pixels = bytearray(len(src))
+        for y in range(new_height):
+            for x in range(new_width):
+                src_x = src_w - 1 - y
+                src_y = x
+                dst_i = (y * new_width + x) * 3
+                src_i = (src_y * src_w + src_x) * 3
+                new_pixels[dst_i] = src[src_i]
+                new_pixels[dst_i + 1] = src[src_i + 1]
+                new_pixels[dst_i + 2] = src[src_i + 2]
+        return bytes(new_pixels)
+
+    def _rotate_pixels_180(
+        self, src: bytes, src_w: int, src_h: int
+    ) -> bytes:
+        """Rotate pixels 180° using nearest-neighbor interpolation."""
+        new_width = src_w
+        new_height = src_h
+        new_pixels = bytearray(len(src))
+        for y in range(new_height):
+            for x in range(new_width):
+                src_x = src_w - 1 - x
+                src_y = src_h - 1 - y
+                dst_i = (y * new_width + x) * 3
+                src_i = (src_y * src_w + src_x) * 3
+                new_pixels[dst_i] = src[src_i]
+                new_pixels[dst_i + 1] = src[src_i + 1]
+                new_pixels[dst_i + 2] = src[src_i + 2]
+        return bytes(new_pixels)
+
+    def _rotate_pixels_270(
+        self, src: bytes, src_w: int, src_h: int
+    ) -> bytes:
+        """Rotate pixels 270° clockwise using nearest-neighbor interpolation."""
+        new_width = src_h
+        new_height = src_w
+        new_pixels = bytearray(len(src))
+        for y in range(new_height):
+            for x in range(new_width):
+                src_x = y
+                src_y = src_h - 1 - x
+                dst_i = (y * new_width + x) * 3
+                src_i = (src_y * src_w + src_x) * 3
+                new_pixels[dst_i] = src[src_i]
+                new_pixels[dst_i + 1] = src[src_i + 1]
+                new_pixels[dst_i + 2] = src[src_i + 2]
+        return bytes(new_pixels)
+
+    def rotate(self, degrees: int) -> RasterizedPage:
+        """Return a new RasterizedPage rotated clockwise by *degrees*.
+
+        The rotation is by a multiple of 90 degrees (0, 90, 180, or 270).
+        The width and height are swapped for 90 and 270-degree rotations.
+        The dpi is preserved. Pixel data is newly allocated; the original
+        page is unchanged (this is a frozen dataclass).
+
+        Parameters
+        ----------
+        degrees : int
+            Rotation angle in degrees. Must be one of 0, 90, 180, or 270.
+
+        Returns
+        -------
+        RasterizedPage
+            A new RasterizedPage with rotated pixel data.
+
+        Raises
+        ------
+        ValueError
+            If *degrees* is not one of 0, 90, 180, or 270.
+        """
+        if degrees not in (0, 90, 180, 270):
+            raise ValueError(
+                f"degrees must be one of 0, 90, 180, or 270 (got {degrees})"
+            )
+
+        if degrees == 0:
+            return RasterizedPage(
+                width=self.width,
+                height=self.height,
+                pixels=self.pixels,
+                dpi=self.dpi,
+                _limits=self._limits,
+            )
+
+        # Delegate to specialized rotation functions
+        if degrees == 90:
+            new_width = self.height
+            new_height = self.width
+            new_pixels = self._rotate_pixels_90(self.pixels, self.width, self.height)
+        elif degrees == 180:
+            new_width = self.width
+            new_height = self.height
+            new_pixels = self._rotate_pixels_180(self.pixels, self.width, self.height)
+        else:  # degrees == 270
+            new_width = self.height
+            new_height = self.width
+            new_pixels = self._rotate_pixels_270(self.pixels, self.width, self.height)
+
+        return RasterizedPage(
+            width=new_width,
+            height=new_height,
+            pixels=new_pixels,
+            dpi=self.dpi,
+            _limits=self._limits,
+        )
+
     def to_gray(self) -> bytes:
         """Return this raster as one 8-bit luminance byte per pixel (Rec. 601)."""
         return rgb_to_gray(self.pixels)
