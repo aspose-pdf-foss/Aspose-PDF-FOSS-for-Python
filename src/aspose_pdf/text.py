@@ -40,6 +40,7 @@ __all__ = [
     "TextFragmentAbsorber",
     "TextHighlightResult",
     "TextMarkupResult",
+    "TextPosition",
     "TextReplaceOptions",
     "TextSearchMatch",
     "TextSearchOptions",
@@ -259,6 +260,38 @@ class TextReplaceOptions:
         self.rectangle: Any | None = rectangle
 
 
+class TextPosition:
+    """Text position for a text fragment.
+
+    Represents the position of text on a PDF page.
+
+    Attributes
+    ----------
+    x : float
+        The X coordinate of the text position.
+    y : float
+        The Y coordinate of the text position.
+    """
+
+    def __init__(self, x: float, y: float) -> None:
+        """Initialize a text position.
+
+        Args:
+            x: The X coordinate of the text position.
+            y: The Y coordinate of the text position.
+        """
+        self.x: float = x
+        self.y: float = y
+
+    def __repr__(self) -> str:
+        return f"TextPosition(x={self.x}, y={self.y})"
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, TextPosition):
+            return NotImplemented
+        return self.x == other.x and self.y == other.y
+
+
 @dataclass
 class TextFragment:
     """A text fragment found inside a PDF page.
@@ -303,6 +336,10 @@ class TextFragment:
     text_state : TextState or None
         The text state for the fragment, including superscript, subscript,
         font name, font size, color, and rise.
+    position : TextPosition or None
+        The position of the text on the page. ``None`` when the fragment could
+        not be placed. This property is provided for compatibility with
+        Aspose.PDF for Python via .NET.
     """
 
     page_index: int
@@ -552,6 +589,42 @@ class TextFragment:
         This property is provided for compatibility with Aspose.PDF for Python via .NET.
         """
         self.rect = value
+
+    @property
+    def position(self) -> TextPosition | None:
+        """Get text position for the text represented by this TextFragment.
+
+        Returns the bottom-left corner of the fragment's bounding box as a
+        :class:`TextPosition` object with ``x`` and ``y`` coordinates.
+        Returns ``None`` when the fragment could not be placed on the page
+        (i.e., when :attr:`rect` is ``None``).
+
+        This property is provided for compatibility with Aspose.PDF for Python
+        via .NET.
+        """
+        if self.rect is None:
+            return None
+        return TextPosition(self.rect[0], self.rect[1])
+
+    @position.setter
+    def position(self, value: TextPosition | None) -> None:
+        """Set text position for the text represented by this TextFragment.
+
+        Updates the fragment's rectangle to place the text at the specified
+        position while maintaining the current width and height.
+
+        Args:
+            value: A :class:`TextPosition` object with the new coordinates, or
+                ``None`` to clear the position.
+
+        This property is provided for compatibility with Aspose.PDF for Python
+        via .NET.
+        """
+        if value is None:
+            self.rect = None
+        elif self.rect is not None:
+            # Update position while maintaining current dimensions
+            self.rect = (value.x, value.y, value.x + (self.rect[2] - self.rect[0]), value.y + (self.rect[3] - self.rect[1]))
 
     @property
     def replace_options(self) -> TextReplaceOptions:

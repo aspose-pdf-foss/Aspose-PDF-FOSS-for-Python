@@ -15,6 +15,7 @@ Covers:
 - TextSearchOptions defaults.
 - RegexResult attributes.
 - TextFragment position correctness.
+- TextFragment.position property for Aspose.PDF for Python via .NET compatibility.
 """
 
 import re
@@ -26,6 +27,7 @@ from aspose_pdf.text import (
     TextFragment,
     TextFragmentAbsorber,
     TextFragmentCollection,
+    TextPosition,
     TextReplaceOptions,
     TextSearchOptions,
     TextState,
@@ -267,6 +269,99 @@ class TestTextFragmentTextState:
         frag.text_state = state
         # Check that rise is stored and returned via text_state
         assert frag.text_state.rise == 3.0
+
+
+# ---------------------------------------------------------------------------
+# TextPosition
+# ---------------------------------------------------------------------------
+
+
+class TestTextPosition:
+    """Test TextPosition class for Aspose.PDF for Python via .NET compatibility."""
+
+    def test_creation_with_xy(self):
+        """TextPosition can be created with x and y coordinates."""
+        pos = TextPosition(100.0, 200.0)
+        assert pos.x == 100.0
+        assert pos.y == 200.0
+
+    def test_creation_with_integers(self):
+        """TextPosition accepts integer coordinates."""
+        pos = TextPosition(100, 200)
+        assert pos.x == 100.0
+        assert pos.y == 200.0
+
+    def test_repr(self):
+        """TextPosition has a useful repr."""
+        pos = TextPosition(100.0, 200.0)
+        assert "TextPosition" in repr(pos)
+        assert "100.0" in repr(pos)
+        assert "200.0" in repr(pos)
+
+    def test_equality(self):
+        """TextPosition supports equality comparison."""
+        pos1 = TextPosition(100.0, 200.0)
+        pos2 = TextPosition(100.0, 200.0)
+        pos3 = TextPosition(150.0, 250.0)
+        assert pos1 == pos2
+        assert pos1 != pos3
+        assert pos1 != "not a position"
+
+
+# ---------------------------------------------------------------------------
+# TextFragment.position property
+# ---------------------------------------------------------------------------
+
+
+class TestTextFragmentPosition:
+    """Test TextFragment.position property for Aspose.PDF for Python via .NET compatibility."""
+
+    def test_position_returns_none_when_rect_none(self):
+        """TextFragment.position is None when rect is None (unplaced fragment)."""
+        frag = TextFragment(page_index=1, text="hello", start=0)
+        assert frag.position is None
+
+    def test_position_returns_text_position(self):
+        """TextFragment.position returns a TextPosition object when rect is set."""
+        frag = TextFragment(page_index=1, text="hello", start=0, rect=(10.0, 20.0, 30.0, 40.0))
+        position = frag.position
+        assert isinstance(position, TextPosition)
+        assert position.x == 10.0  # x0 of rect
+        assert position.y == 20.0  # y0 of rect
+
+    def test_position_bottom_left_coordinates(self):
+        """TextFragment.position returns bottom-left coordinates of rect."""
+        frag = TextFragment(page_index=1, text="hello", start=0, rect=(50.0, 60.0, 100.0, 80.0))
+        position = frag.position
+        assert position.x == 50.0
+        assert position.y == 60.0
+        # Width and height should be preserved
+        assert position.x + 50.0 == 100.0  # x0 + width = x1
+        assert position.y + 20.0 == 80.0   # y0 + height = y1
+
+    def test_position_setter_updates_rect(self):
+        """Assigning to TextFragment.position updates rect."""
+        frag = TextFragment(page_index=1, text="hello", start=0, rect=(10.0, 20.0, 30.0, 40.0))
+        frag.position = TextPosition(100.0, 200.0)
+        assert frag.rect is not None
+        assert frag.rect[0] == 100.0  # new x
+        assert frag.rect[1] == 200.0  # new y
+        # Width and height should be preserved (original width=20, height=20)
+        assert abs(frag.rect[2] - 120.0) < 0.001  # x0 + width = 100 + 20 = 120
+        assert abs(frag.rect[3] - 220.0) < 0.001  # y0 + height = 200 + 20 = 220
+
+    def test_position_setter_none_clears_rect(self):
+        """Assigning None to TextFragment.position clears rect."""
+        frag = TextFragment(page_index=1, text="hello", start=0, rect=(10.0, 20.0, 30.0, 40.0))
+        frag.position = None
+        assert frag.rect is None
+        assert frag.position is None
+
+    def test_position_is_none_for_unplaced_fragments(self):
+        """TextFragment.position is None for fragments without geometry."""
+        frag = TextFragment(page_index=1, text="hello", start=0)
+        assert frag.rect is None
+        assert frag.position is None
 
 
 # ---------------------------------------------------------------------------
