@@ -642,33 +642,33 @@ def test_insert_last_adds_page_at_end(document):
 
 
 def test_page_collection_count_method(page_collection):
-    """PageCollection.count() returns the number of pages."""
-    assert page_collection.count() == 3
+    """PageCollection.count returns the number of pages."""
+    assert page_collection.count == 3
 
 
 def test_page_collection_count_matches_len(page_collection):
-    """PageCollection.count() should match len()."""
-    assert page_collection.count() == len(page_collection)
+    """PageCollection.count should match len()."""
+    assert page_collection.count == len(page_collection)
 
 
 def test_page_collection_count_empty(document):
-    """PageCollection.count() returns 0 for empty collection."""
-    assert document.pages.count() == 0
+    """PageCollection.count returns 0 for empty collection."""
+    assert document.pages.count == 0
 
 
 def test_page_collection_count_after_operations(document):
-    """PageCollection.count() updates after add/insert operations."""
+    """PageCollection.count updates after add/insert operations."""
     pages = document.pages
-    assert pages.count() == 0
+    assert pages.count == 0
 
     pages.add()
-    assert pages.count() == 1
+    assert pages.count == 1
 
     pages.add()
-    assert pages.count() == 2
+    assert pages.count == 2
 
     pages.insert(2)
-    assert pages.count() == 3
+    assert pages.count == 3
 
 
 def test_page_rotate_increases_rotation(document):

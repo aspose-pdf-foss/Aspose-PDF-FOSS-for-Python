@@ -3598,6 +3598,12 @@ class Page:
         eng.set_page_duration(self._index, value)
 
 
+class _CountInt(int):
+    """An int subclass that is also callable, allowing both doc.pages.count (property) and doc.pages.count() (method call) to work."""
+    def __call__(self) -> int:
+        return self
+
+
 class PageCollection:
     """A collection to manage PDF pages within a Document."""
 
@@ -3625,6 +3631,7 @@ class PageCollection:
         self._ensure_not_disposed()
         return len(self._document._engine_pdf.pages)
 
+    @property
     def count(self) -> int:
         """Return the number of pages in the collection.
 
@@ -3641,10 +3648,15 @@ class PageCollection:
         ::
 
             pages = document.pages
-            count = pages.count()
+            count = pages.count
             # Same as: count = len(pages)
+
+        Both property access and method calls work:
+
+            count = pages.count      # property access
+            count = pages.count()    # method call (deprecated, kept for backward compatibility)
         """
-        return len(self)
+        return _CountInt(len(self))
 
     def __iter__(self) -> Iterator[Page]:
         self._ensure_not_disposed()

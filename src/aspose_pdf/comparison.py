@@ -206,7 +206,7 @@ class DocumentComparison:
                 - 'unchanged': number of pages with no changes
 
             The 'unchanged' count is computed as:
-            min(left_document.pages.count, right_document.pages.count) - len(get_changed_pages())
+            min(len(left_document.pages), len(right_document.pages)) - len(get_changed_pages())
             Extra pages in the longer document are not counted as unchanged.
         """
         added = len(self.get_additions())
