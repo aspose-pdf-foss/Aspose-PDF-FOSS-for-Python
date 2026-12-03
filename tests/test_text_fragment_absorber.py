@@ -228,6 +228,16 @@ class TestTextState:
         assert state1 == state2
         assert state1 != state3
 
+    def test_equality_with_word_spacing(self):
+        """States with same attributes except word_spacing are not equal."""
+        state1 = TextState(font_name="Arial", font_size=12.0)
+        state2 = TextState(font_name="Arial", font_size=12.0, word_spacing=2.5)
+        state3 = TextState(font_name="Arial", font_size=12.0, word_spacing=2.5)
+        # States with different word_spacing are not equal
+        assert state1 != state2
+        # States with same word_spacing are equal
+        assert state2 == state3
+
     def test_repr(self):
         state = TextState(font_name="Arial", font_size=12.0)
         assert "TextState" in repr(state)
@@ -238,6 +248,70 @@ class TestTextState:
         """Test that repr includes font_style attribute."""
         state = TextState(font_style=FontStyles.BOLD)
         assert "font_style" in repr(state)
+
+    def test_word_spacing_default_is_zero(self):
+        """word_spacing defaults to 0.0 when not specified."""
+        state = TextState()
+        assert state.word_spacing == 0.0
+
+    def test_word_spacing_with_custom_value(self):
+        """word_spacing can be set via constructor."""
+        state = TextState(word_spacing=2.5)
+        assert state.word_spacing == 2.5
+
+    def test_word_spacing_int_value(self):
+        """word_spacing accepts integer values."""
+        state = TextState(word_spacing=3)
+        assert state.word_spacing == 3.0
+
+    def test_word_spacing_setter_updates_value(self):
+        """Assigning to word_spacing updates the value."""
+        state = TextState()
+        state.word_spacing = 5.5
+        assert state.word_spacing == 5.5
+
+    def test_word_spacing_rejects_nan(self):
+        """Assigning NaN raises ValueError."""
+        state = TextState()
+        import math
+        with pytest.raises(ValueError, match="word_spacing must be a finite number"):
+            state.word_spacing = math.nan
+
+    def test_word_spacing_rejects_inf(self):
+        """Assigning infinity raises ValueError."""
+        state = TextState()
+        import math
+        with pytest.raises(ValueError, match="word_spacing must be a finite number"):
+            state.word_spacing = math.inf
+
+    def test_word_spacing_rejects_negative_inf(self):
+        """Assigning negative infinity raises ValueError."""
+        state = TextState()
+        import math
+        with pytest.raises(ValueError, match="word_spacing must be a finite number"):
+            state.word_spacing = -math.inf
+
+    def test_word_spacing_instance_independence(self):
+        """Modifying word_spacing on one instance does not affect others."""
+        state_a = TextState()
+        state_b = TextState()
+        state_a.word_spacing = 2.5
+        assert state_a.word_spacing == 2.5
+        assert state_b.word_spacing == 0.0
+
+    def test_word_spacing_in_equality(self):
+        """word_spacing is included in equality comparison."""
+        state1 = TextState(word_spacing=1.0)
+        state2 = TextState(word_spacing=1.0)
+        state3 = TextState(word_spacing=2.0)
+        assert state1 == state2
+        assert state1 != state3
+
+    def test_word_spacing_in_repr(self):
+        """word_spacing is included in repr."""
+        state = TextState(word_spacing=3.5)
+        assert "word_spacing" in repr(state)
+        assert "3.5" in repr(state)
 
 
 # ---------------------------------------------------------------------------

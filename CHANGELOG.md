@@ -9,6 +9,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add `TextState.word_spacing` property.** Added `word_spacing` property to `TextState` class. The property returns the current word spacing value in points applied to text (default 0.0). Setting a numeric value modifies spacing between words during rendering. Only int or float are accepted; invalid values (NaN, inf) raise ValueError. This enables code written for Aspose.PDF for Python via .NET (e.g., `state.word_spacing = 2.5`) to run unchanged. Existing code using `TextState` continues to work unchanged.
+
 - **Add `ValidationOptions.from_dict()` classmethod.** Added `from_dict(data: dict[str, object])` classmethod to `ValidationOptions` class. This enables users to reconstruct a `ValidationOptions` instance from a dictionary, supporting JSON/YAML configuration loading and porting .NET code. The method converts string values for `validation_mode` and `validation_method` to the corresponding enums, uses defaults for missing keys, and ignores unknown keys.
 
 - **Add `TextLayoutOptions.with_features()` method.** Added `with_features(features)` to `TextLayoutOptions` class. The method returns a new instance with the features mapping updated according to the provided mapping, while preserving all other attributes. This enables users to adjust or extend OpenType feature flags without rebuilding the entire features dict.

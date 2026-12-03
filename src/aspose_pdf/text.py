@@ -244,6 +244,8 @@ class TextState:
         The vertical offset of the text from the baseline.
     font_style : int
         The font style as a constant from :class:`FontStyles`.
+    word_spacing : float
+        The word spacing in points applied to text. Default is 0.0.
     """
 
     def __init__(
@@ -255,6 +257,7 @@ class TextState:
         color: tuple[float, float, float] | None = None,
         rise: float = 0.0,
         font_style: int = FontStyles.REGULAR,
+        word_spacing: float = 0.0,
     ) -> None:
         self.superscript: bool = superscript
         self.subscript: bool = subscript
@@ -263,12 +266,39 @@ class TextState:
         self.color: tuple[float, float, float] | None = color
         self.rise: float = rise
         self.font_style: int = font_style
+        self._word_spacing: float = 0.0
+        self.word_spacing = word_spacing
+
+    @property
+    def word_spacing(self) -> float:
+        """Get or set word spacing of the text.
+
+        Returns the current word spacing value in points applied to text.
+        Setting a numeric value modifies spacing between words during rendering.
+        Only int or float are accepted; invalid values (NaN, inf) raise ValueError.
+
+        The setter does not alter any previously created TextFragment instances—only
+        future use of this TextState in rendering.
+        """
+        return self._word_spacing
+
+    @word_spacing.setter
+    def word_spacing(self, value: float) -> None:
+        """Set word spacing with validation for NaN and infinity."""
+        if not isinstance(value, (int, float)):
+            raise ValueError("word_spacing must be a number")
+        if isinstance(value, bool):
+            raise ValueError("word_spacing must be a number")
+        if math.isnan(value) or math.isinf(value):
+            raise ValueError("word_spacing must be a finite number")
+        self._word_spacing = float(value)
 
     def __repr__(self) -> str:
         return (
             f"TextState(superscript={self.superscript}, subscript={self.subscript}, "
             f"font_name={self.font_name!r}, font_size={self.font_size}, "
-            f"color={self.color}, rise={self.rise}, font_style={self.font_style})"
+            f"color={self.color}, rise={self.rise}, font_style={self.font_style}, "
+            f"word_spacing={self.word_spacing})"
         )
 
     def __eq__(self, other: object) -> bool:
@@ -282,6 +312,7 @@ class TextState:
             and self.color == other.color
             and self.rise == other.rise
             and self.font_style == other.font_style
+            and self.word_spacing == other.word_spacing
         )
 
 
