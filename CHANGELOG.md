@@ -9,6 +9,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add `TextLayoutOptions.with_alignment()` method.** Added `with_alignment(alignment)` to `TextLayoutOptions` class. The method returns a new instance with the alignment set to the given value while preserving all other attributes. This enables users to create a copy of existing layout options that differs only in alignment without reconstructing the entire object.
+
 - **Add `FontRepository.font_bytes` class property.** Added `font_bytes` class property to `FontRepository` class. The property is a read-only alias for calling `open_font("Arial")`, returning the same `bytes` or `None` value. This enables code written for Aspose.PDF for Python via .NET (e.g., `font_bytes = FontRepository.font_bytes`) to run unchanged. Existing code using `FontRepository.open_font()` continues to work unchanged.
 
 - **Add `ImageStamp.fit_to_box()` method.** Added `fit_to_box(box_width, box_height, *, preserve_aspect_ratio=True, align_horizontal=HorizontalAlignment.CENTER, align_vertical=VerticalAlignment.CENTER)` to `ImageStamp` class. The method computes and returns the scaled dimensions that would result if the image were rendered within a box of the given size, respecting the preserve_aspect_ratio and alignment preferences. The stamp itself is not modified. This enables users to calculate the size an image stamp will occupy when placed in a limited area, to calculate offsets or decide whether to upscale/downscale.

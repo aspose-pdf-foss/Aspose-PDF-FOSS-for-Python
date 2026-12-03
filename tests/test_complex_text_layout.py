@@ -441,3 +441,57 @@ def test_layout_accepts_fallback_font_paths(
         layout=TextLayoutOptions(fallback_fonts=[fallback_path]),
     )
     assert Document().load_from(_save(document))._engine_pdf.extract_text() == "AΩ"
+
+
+def test_with_alignment_returns_new_instance() -> None:
+    original = TextLayoutOptions(
+        direction="rtl",
+        language="ar",
+        script="arab",
+        features={"liga": True},
+        fallback_fonts=[b"font"],
+        max_width=120,
+        line_height=28,
+        alignment="start",
+    )
+    new_opts = original.with_alignment("center")
+
+    assert new_opts.alignment == "center"
+    assert new_opts.direction == original.direction
+    assert new_opts.language == original.language
+    assert new_opts.script == original.script
+    assert new_opts.features == original.features
+    assert new_opts.fallback_fonts == original.fallback_fonts
+    assert new_opts.max_width == original.max_width
+    assert new_opts.line_height == original.line_height
+
+    # Original should be unchanged
+    assert original.alignment == "start"
+
+
+def test_with_alignment_normalizes_value() -> None:
+    original = TextLayoutOptions(alignment="LEFT", max_width=100)
+    new_opts = original.with_alignment("CENTER")
+
+    assert new_opts.alignment == "center"
+    assert new_opts.max_width == 100
+
+
+def test_with_alignment_preserves_other_attributes() -> None:
+    opts1 = TextLayoutOptions(max_width=100.0)
+    opts_c = opts1.with_alignment("right")
+
+    assert opts_c.alignment == "right"
+    assert opts_c.max_width == 100.0
+    assert opts_c.direction == "auto"
+    assert opts_c.language is None
+    assert opts_c.script is None
+    assert opts_c.features == {}
+    assert opts_c.fallback_fonts == ()
+    assert opts_c.line_height is None
+
+    opts2 = TextLayoutOptions(alignment="center", max_width=100.0)
+    opts_d = opts2.with_alignment("center")
+
+    assert opts_d.alignment == "center"
+    assert opts_d.max_width == 100.0

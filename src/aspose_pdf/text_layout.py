@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
+
+from .stamps import HorizontalAlignment
 
 __all__ = ["TextLayoutOptions"]
 
@@ -98,3 +100,16 @@ class TextLayoutOptions:
         if not math.isfinite(normalized) or normalized <= 0:
             raise ValueError(f"{name} must be finite and positive")
         return normalized
+
+    def with_alignment(self, alignment: str | HorizontalAlignment) -> TextLayoutOptions:
+        """Return a new instance with the alignment set to the given value.
+
+        All other attributes are copied from this instance.
+
+        :param alignment: Horizontal alignment. Accepts 'start', 'end', 'left',
+            'center', or 'right' (case-insensitive), or a ``HorizontalAlignment`` enum value.
+            String values are normalized to lowercase.
+        """
+        # Convert HorizontalAlignment enum to string value for the dataclass
+        alignment_value = alignment.value if isinstance(alignment, HorizontalAlignment) else alignment
+        return replace(self, alignment=alignment_value)
