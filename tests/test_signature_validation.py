@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from typing import ClassVar
 
+import pytest
+
 from aspose_pdf.signature import PdfSignature
 from aspose_pdf.validation import (
     ValidationMethod,
@@ -182,6 +184,99 @@ class TestValidationOptions:
         assert "ValidationOptions" in r
         assert "OFFLINE" in r
         assert "PKCS7" in r
+
+    def test_from_dict_basic(self):
+        data = {
+            "validation_mode": "online",
+            "validation_method": "pkcs7",
+            "allow_self_signed": True,
+            "check_revocation": False,
+            "check_timestamp": False,
+            "use_system_trust": False,
+            "network_timeout": 10,
+        }
+        opts = ValidationOptions.from_dict(data)
+        assert opts.validation_mode == ValidationMode.ONLINE
+        assert opts.validation_method == ValidationMethod.PKCS7
+        assert opts.allow_self_signed is True
+        assert opts.check_revocation is False
+        assert opts.check_timestamp is False
+        assert opts.use_system_trust is False
+        assert opts.network_timeout == 10
+
+    def test_from_dict_with_string_enums(self):
+        data = {
+            "validation_mode": "offline",
+            "validation_method": "ltip",
+        }
+        opts = ValidationOptions.from_dict(data)
+        assert opts.validation_mode == ValidationMode.OFFLINE
+        assert opts.validation_method == ValidationMethod.LTIP
+
+    def test_from_dict_with_enum_values(self):
+        data = {
+            "validation_mode": ValidationMode.ONLINE,
+            "validation_method": ValidationMethod.LTIP,
+        }
+        opts = ValidationOptions.from_dict(data)
+        assert opts.validation_mode == ValidationMode.ONLINE
+        assert opts.validation_method == ValidationMethod.LTIP
+
+    def test_from_dict_uses_defaults_for_missing_keys(self):
+        data = {"validation_mode": "online"}
+        opts = ValidationOptions.from_dict(data)
+        assert opts.validation_mode == ValidationMode.ONLINE
+        # Check defaults for omitted keys
+        assert opts.validation_method == ValidationMethod.PKCS7
+        assert opts.allow_self_signed is True
+        assert opts.check_revocation is False
+        assert opts.check_timestamp is True
+        assert opts.use_system_trust is False
+        assert opts.network_timeout == 10.0
+
+    def test_from_dict_ignores_unknown_keys(self):
+        data = {
+            "validation_mode": "online",
+            "unknown_key": "should_be_ignored",
+            "another_unknown": 123,
+        }
+        opts = ValidationOptions.from_dict(data)
+        assert opts.validation_mode == ValidationMode.ONLINE
+        # Unknown keys should not affect the result
+
+    def test_from_dict_raises_type_error_for_non_dict(self):
+        with pytest.raises(TypeError):
+            ValidationOptions.from_dict("not-a-dict")
+
+        with pytest.raises(TypeError):
+            ValidationOptions.from_dict(None)
+
+        with pytest.raises(TypeError):
+            ValidationOptions.from_dict([1, 2, 3])
+
+    def test_from_dict_raises_value_error_on_invalid_enum(self):
+        data = {"validation_mode": "invalid_mode"}
+        with pytest.raises(ValueError):
+            ValidationOptions.from_dict(data)
+
+        data = {"validation_method": "invalid_method"}
+        with pytest.raises(ValueError):
+            ValidationOptions.from_dict(data)
+
+    def test_from_dict_to_dict_round_trip(self):
+        original = ValidationOptions(
+            validation_mode=ValidationMode.ONLINE,
+            validation_method=ValidationMethod.LTIP,
+            allow_self_signed=False,
+            check_revocation=True,
+            check_timestamp=False,
+            use_system_trust=True,
+            network_timeout=25,
+        )
+        d = original.to_dict()
+        restored = ValidationOptions.from_dict(d)
+        d2 = restored.to_dict()
+        assert d == d2
 
     def test_equality(self):
         a = ValidationOptions()

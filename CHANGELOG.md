@@ -9,6 +9,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add `ValidationOptions.from_dict()` classmethod.** Added `from_dict(data: dict[str, object])` classmethod to `ValidationOptions` class. This enables users to reconstruct a `ValidationOptions` instance from a dictionary, supporting JSON/YAML configuration loading and porting .NET code. The method converts string values for `validation_mode` and `validation_method` to the corresponding enums, uses defaults for missing keys, and ignores unknown keys.
+
 - **Add `TextLayoutOptions.with_features()` method.** Added `with_features(features)` to `TextLayoutOptions` class. The method returns a new instance with the features mapping updated according to the provided mapping, while preserving all other attributes. This enables users to adjust or extend OpenType feature flags without rebuilding the entire features dict.
 
 - **Add `TextLayoutOptions.with_alignment()` method.** Added `with_alignment(alignment)` to `TextLayoutOptions` class. The method returns a new instance with the alignment set to the given value while preserving all other attributes. This enables users to create a copy of existing layout options that differs only in alignment without reconstructing the entire object.

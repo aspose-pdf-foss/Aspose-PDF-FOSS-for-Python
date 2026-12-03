@@ -214,6 +214,60 @@ class ValidationOptions:
             "network_timeout": self.network_timeout,
         }
 
+    @classmethod
+    def from_dict(cls, data: dict[str, object]) -> ValidationOptions:
+        """Construct a ValidationOptions instance from a dictionary.
+
+        Unrecognized keys are ignored. Missing keys use constructor defaults.
+        Raises TypeError if data is not a dictionary. Raises ValueError if
+        validation_mode or validation_method cannot be converted to a valid
+        enum member.
+        """
+        if not isinstance(data, dict):
+            raise TypeError("data must be a dictionary")
+
+        # Map known keys to constructor arguments, ignoring unknown keys
+        kwargs: dict[str, object] = {}
+
+        if "validation_mode" in data:
+            value = data["validation_mode"]
+            if isinstance(value, str):
+                kwargs["validation_mode"] = ValidationMode(value)
+            elif isinstance(value, ValidationMode):
+                kwargs["validation_mode"] = value
+            else:
+                raise ValueError(
+                    "validation_mode must be a string or ValidationMode enum value"
+                )
+
+        if "validation_method" in data:
+            value = data["validation_method"]
+            if isinstance(value, str):
+                kwargs["validation_method"] = ValidationMethod(value)
+            elif isinstance(value, ValidationMethod):
+                kwargs["validation_method"] = value
+            else:
+                raise ValueError(
+                    "validation_method must be a string or ValidationMethod enum value"
+                )
+
+        if "allow_self_signed" in data:
+            kwargs["allow_self_signed"] = data["allow_self_signed"]
+
+        if "check_revocation" in data:
+            kwargs["check_revocation"] = data["check_revocation"]
+
+        if "check_timestamp" in data:
+            kwargs["check_timestamp"] = data["check_timestamp"]
+
+        if "use_system_trust" in data:
+            kwargs["use_system_trust"] = data["use_system_trust"]
+
+        if "network_timeout" in data:
+            kwargs["network_timeout"] = data["network_timeout"]
+
+        return cls(**kwargs)
+
     def __repr__(self) -> str:
         return (
             f"ValidationOptions("
