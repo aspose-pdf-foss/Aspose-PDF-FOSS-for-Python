@@ -113,3 +113,17 @@ class TextLayoutOptions:
         # Convert HorizontalAlignment enum to string value for the dataclass
         alignment_value = alignment.value if isinstance(alignment, HorizontalAlignment) else alignment
         return replace(self, alignment=alignment_value)
+
+    def with_features(self, features: Mapping[str, int | bool]) -> TextLayoutOptions:
+        """Return a new instance with the features mapping updated.
+
+        The provided mapping updates or overrides keys in the original features.
+        All other attributes are copied from this instance.
+
+        :param features: A mapping of OpenType feature tags to values (bool or int).
+            Keys in this mapping override keys in the original features dict.
+        """
+        # Build a new features dict by updating original with provided values
+        original_features = dict(self.features)
+        original_features.update(features)
+        return replace(self, features=original_features)

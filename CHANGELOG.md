@@ -9,6 +9,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add `TextLayoutOptions.with_features()` method.** Added `with_features(features)` to `TextLayoutOptions` class. The method returns a new instance with the features mapping updated according to the provided mapping, while preserving all other attributes. This enables users to adjust or extend OpenType feature flags without rebuilding the entire features dict.
+
 - **Add `TextLayoutOptions.with_alignment()` method.** Added `with_alignment(alignment)` to `TextLayoutOptions` class. The method returns a new instance with the alignment set to the given value while preserving all other attributes. This enables users to create a copy of existing layout options that differs only in alignment without reconstructing the entire object.
 
 - **Add `FontRepository.font_bytes` class property.** Added `font_bytes` class property to `FontRepository` class. The property is a read-only alias for calling `open_font("Arial")`, returning the same `bytes` or `None` value. This enables code written for Aspose.PDF for Python via .NET (e.g., `font_bytes = FontRepository.font_bytes`) to run unchanged. Existing code using `FontRepository.open_font()` continues to work unchanged.

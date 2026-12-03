@@ -495,3 +495,50 @@ def test_with_alignment_preserves_other_attributes() -> None:
 
     assert opts_d.alignment == "center"
     assert opts_d.max_width == 100.0
+
+
+def test_with_features_returns_new_instance() -> None:
+    original = TextLayoutOptions(
+        direction="rtl",
+        language="ar",
+        script="arab",
+        features={"liga": True, "kern": False},
+        fallback_fonts=[b"font"],
+        max_width=120,
+        line_height=28,
+        alignment="start",
+    )
+    new_opts = original.with_features({"liga": False, "calt": True})
+
+    assert new_opts.features == {"liga": False, "kern": False, "calt": True}
+    assert new_opts.direction == original.direction
+    assert new_opts.language == original.language
+    assert new_opts.script == original.script
+    assert new_opts.fallback_fonts == original.fallback_fonts
+    assert new_opts.max_width == original.max_width
+    assert new_opts.line_height == original.line_height
+    assert new_opts.alignment == original.alignment
+
+    # Original should be unchanged
+    assert original.features == {"liga": True, "kern": False}
+    assert original.direction == "rtl"
+
+
+def test_with_features_updates_empty_base() -> None:
+    empty = TextLayoutOptions(features={})
+    new_opts = empty.with_features({"dlig": True, "smcp": False})
+
+    assert new_opts.features == {"dlig": True, "smcp": False}
+
+
+def test_with_features_empty_arg_returns_copy() -> None:
+    original = TextLayoutOptions(
+        features={"liga": True, "kern": True},
+        max_width=100.0,
+    )
+    new_opts = original.with_features({})
+
+    assert new_opts.features == original.features
+    assert new_opts.max_width == original.max_width
+    # But it should be a different instance
+    assert new_opts is not original
