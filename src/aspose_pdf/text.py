@@ -849,6 +849,14 @@ class TextFragmentAbsorber:
         for result in absorber.regex_results:
             print(result.text, result.start)
 
+    *Phrase search with rectangle constraint:*
+
+    .. code-block:: python
+
+        opts = TextSearchOptions(limit_to_page_bounds=True, rectangle=ap.Rectangle(0, 0, 842, 250, True))
+        absorber = TextFragmentAbsorber("phrase", opts)
+        absorber.visit(page)
+
     Parameters
     ----------
     phrase : str, optional
@@ -856,13 +864,15 @@ class TextFragmentAbsorber:
     text_search_options : TextSearchOptions, optional
         Search options.  If *is_regular_expression* is True the phrase is
         compiled as a regex pattern.
+    text_replace_options : Any, optional
+        Text replace options (not used in this implementation).
     """
 
     def __init__(
         self,
         phrase: str | None = None,
-        *,
         text_search_options: TextSearchOptions | None = None,
+        *,
         text_replace_options: Any | None = None,
     ) -> None:
         self.phrase: str | None = phrase
@@ -1135,10 +1145,101 @@ class TextFragmentAbsorber:
 
         fragments = self._text_fragments[first:]
         self._place(page, fragments)
+        self._filter_fragments_by_rectangle(page, fragments)
         if fragments and page is not None and hasattr(page, "_document"):
             from aspose_pdf._text_fragments import FragmentEditSession
 
             FragmentEditSession(page, text, self._text_fragments[first:])
+
+    def _filter_fragments_by_rectangle(
+        self, page: Any, fragments: list[TextFragment]
+    ) -> None:
+        """Filter fragments based on rectangle constraint in text_search_options.
+
+        When limit_to_page_bounds is True and a rectangle is specified, only
+        fragments that intersect with the rectangle are retained. The rectangle
+        coordinates are interpreted relative to the page's coordinate space.
+        """
+        rect_opt = self.text_search_options.rectangle
+        if rect_opt is None:
+            return
+
+        from aspose_pdf.geometry import Rectangle
+
+        # Extract rectangle coordinates
+        if isinstance(rect_opt, Rectangle):
+            left = rect_opt.left
+            bottom = rect_opt.bottom
+            right = rect_opt.right
+            top = rect_opt.top
+        elif isinstance(rect_opt, (tuple, list)) and len(rect_opt) == 4:
+            left, bottom, right, top = rect_opt
+        else:
+            return
+
+        # If limit_to_page_bounds is True, intersect with page bounds
+        if self.text_search_options.limit_to_page_bounds and page is not None:
+            page_rect = getattr(page, "crop_box", None)
+            if page_rect is None:
+                page_rect = getattr(page, "media_box", None)
+            if page_rect is not None:
+                # Extract page bounds (handles both Rectangle and tuple/list)
+                if isinstance(page_rect, Rectangle):
+                    page_left, page_bottom, page_right, page_top = (
+                        page_rect.left,
+                        page_rect.bottom,
+                        page_rect.right,
+                        page_rect.top,
+                    )
+                elif isinstance(page_rect, (tuple, list)) and len(page_rect) == 4:
+                    page_left, page_bottom, page_right, page_top = page_rect
+                else:
+                    page_rect = None
+
+                if page_rect is not None:
+                    # Intersect the search rectangle with page bounds
+                    left = max(left, page_left)
+                    bottom = max(bottom, page_bottom)
+                    right = min(right, page_right)
+                    top = min(top, page_top)
+                    # If the intersection is empty, no fragments can match
+                    if left >= right or bottom >= top:
+                        # Remove all fragments with geometry (use identity comparison)
+                        i = 0
+                        while i < len(self._text_fragments):
+                            frag = self._text_fragments[i]
+                            if frag.rect is not None:
+                                # Check if this fragment is in the fragments list
+                                for check_frag in fragments:
+                                    if check_frag is frag:
+                                        del self._text_fragments[i]
+                                        break
+                                else:
+                                    i += 1
+                            else:
+                                i += 1
+                        return
+
+        # Filter fragments that don't have geometry or don't intersect
+        for frag in list(fragments):
+            if frag.rect is None:
+                # Fragment has no geometry, cannot be filtered
+                continue
+            frag_left, frag_bottom, frag_right, frag_top = frag.rect
+            # Check for intersection: fragments intersect if they overlap
+            if not (
+                frag_left < right
+                and frag_right > left
+                and frag_bottom < top
+                and frag_top > bottom
+            ):
+                # Remove fragment from _text_fragments list
+                # Use identity comparison (is) to avoid issues with TextFragment.__eq__
+                # which compares text content rather than object identity
+                for i, existing in enumerate(self._text_fragments):
+                    if existing is frag:
+                        del self._text_fragments[i]
+                        break
 
     def _place(self, page: Any, fragments: list[TextFragment]) -> None:
         """Give each fragment its place on the page, where that can be told.

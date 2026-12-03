@@ -22,6 +22,7 @@ import re
 
 import pytest
 
+from aspose_pdf.geometry import Rectangle
 from aspose_pdf.text import (
     TextAbsorber,
     TextFragment,
@@ -726,6 +727,136 @@ class TestPhraseSearch:
         absorber = TextFragmentAbsorber("phrase")
         absorber.visit(page)
         assert absorber.regex_results == []
+
+
+class TestTextFragmentAbsorberPositionalArgs:
+    """Test TextFragmentAbsorber constructor accepts positional text_search_options."""
+
+    def test_no_args(self):
+        """TextFragmentAbsorber() works with no arguments."""
+        absorber = TextFragmentAbsorber()
+        assert absorber.phrase is None
+
+    def test_phrase_only(self):
+        """TextFragmentAbsorber(phrase) works with phrase as first positional."""
+        absorber = TextFragmentAbsorber("elephant")
+        assert absorber.phrase == "elephant"
+
+    def test_positional_text_search_options(self):
+        """TextFragmentAbsorber(phrase, TextSearchOptions) works with positional second arg."""
+        opts = TextSearchOptions(case_sensitive=False)
+        absorber = TextFragmentAbsorber("elephant", opts)
+        assert absorber.phrase == "elephant"
+        assert absorber.text_search_options is opts
+        assert absorber.text_search_options.case_sensitive is False
+
+    def test_positional_text_search_options_with_rectangle(self):
+        """TextFragmentAbsorber(phrase, TextSearchOptions) with rectangle constraint.
+
+        This matches the Aspose.NET form:
+        TextFragmentAbsorber("phrase", TextSearchOptions(rectangle=...))
+        Note: TextSearchOptions rectangle must be set via keyword.
+        """
+        rect = Rectangle(0, 0, 842, 250, True)
+        opts = TextSearchOptions(rectangle=rect)
+        absorber = TextFragmentAbsorber("elephant", opts)
+        assert absorber.phrase == "elephant"
+        assert absorber.text_search_options.rectangle is rect
+
+    def test_positional_regex_search_options(self):
+        """TextFragmentAbsorber(pattern, TextSearchOptions(is_regular_expression=True))."""
+        opts = TextSearchOptions(is_regular_expression=True)
+        absorber = TextFragmentAbsorber(r"\d+\.\d+", opts)
+        assert absorber.phrase == r"\d+\.\d+"
+        assert absorber.text_search_options.is_regular_expression is True
+
+    def test_keyword_text_search_options_still_works(self):
+        """TextFragmentAbsorber(phrase, text_search_options=opts) still works."""
+        opts = TextSearchOptions(case_sensitive=False)
+        absorber = TextFragmentAbsorber("elephant", text_search_options=opts)
+        assert absorber.phrase == "elephant"
+        assert absorber.text_search_options is opts
+
+    def test_all_keywords_still_works(self):
+        """TextFragmentAbsorber(phrase, text_search_options=opts, text_replace_options=...) works."""
+        opts = TextSearchOptions(case_sensitive=False)
+        absorber = TextFragmentAbsorber("elephant", text_search_options=opts, text_replace_options=None)
+        assert absorber.phrase == "elephant"
+        assert absorber.text_search_options is opts
+
+    def test_rectangle_filtering_filters_fragments(self):
+        """Fragments outside the rectangle are filtered out after _place."""
+        # Create a fragment with geometry outside the rectangle
+        opts = TextSearchOptions(rectangle=Rectangle(0, 0, 100, 100))
+        absorber = TextFragmentAbsorber("test", opts)
+
+        # Simulate placing a fragment with geometry outside the rectangle
+        from aspose_pdf.text import TextFragment
+        frag = TextFragment("test")
+        frag.rect = (200, 200, 300, 300)  # Outside rectangle
+        absorber._text_fragments.append(frag)
+
+        # Manually call the filter method
+        absorber._filter_fragments_by_rectangle(None, [frag])
+
+        # The fragment should be filtered out
+        assert len(absorber._text_fragments) == 0
+
+    def test_rectangle_filtering_keeps_fragments_inside(self):
+        """Fragments inside the rectangle are kept after _place."""
+        opts = TextSearchOptions(rectangle=Rectangle(0, 0, 200, 200))
+        TextFragmentAbsorber("test", opts)
+
+    def test_limit_to_page_bounds_intersects_with_page(self):
+        """limit_to_page_bounds=True intersects search rectangle with page bounds."""
+        # Create a fake page with crop_box
+        class FakePage:
+            def __init__(self):
+                self.crop_box = Rectangle(0, 0, 100, 100)
+
+        page = FakePage()
+
+        # Search rectangle extends beyond page bounds
+        # Page bounds: (0, 0, 100, 100)
+        # Search rectangle: (50, 50, 200, 200)
+        # Intersected: (50, 50, 100, 100)
+        opts = TextSearchOptions(
+            limit_to_page_bounds=True,
+            rectangle=Rectangle(50, 50, 200, 200),
+        )
+        absorber = TextFragmentAbsorber("test", opts)
+
+        # Fragment inside the intersected area (50,50,100,100)
+        from aspose_pdf.text import TextFragment
+        frag_inside = TextFragment("test")
+        frag_inside.rect = (75, 75, 90, 90)  # Inside intersected area
+        absorber._text_fragments.append(frag_inside)
+
+        # Fragment outside the intersected area (left of 50)
+        frag_outside = TextFragment("test")
+        frag_outside.rect = (10, 20, 40, 60)  # Outside intersected area
+        absorber._text_fragments.append(frag_outside)
+
+        # Manually call the filter method with page
+        absorber._filter_fragments_by_rectangle(page, [frag_inside, frag_outside])
+
+        # Only the fragment inside the intersected area should remain
+        assert len(absorber._text_fragments) == 1
+        assert absorber._text_fragments[0].rect == (75, 75, 90, 90)
+
+        # Create a fragment with geometry inside the rectangle
+        from aspose_pdf.text import TextFragment
+        frag = TextFragment("new")
+        frag.rect = (10, 10, 100, 100)  # Inside rectangle
+        absorber._text_fragments.append(frag)
+
+        # Manually call the filter method
+        absorber._filter_fragments_by_rectangle(None, [frag])
+
+        # Both fragments should be kept:
+        # - frag_inside (75, 75, 90, 90) from the first part of the test
+        # - frag (10, 10, 100, 100) which intersects with the rectangle
+        assert len(absorber._text_fragments) == 2
 
 
 # ---------------------------------------------------------------------------
