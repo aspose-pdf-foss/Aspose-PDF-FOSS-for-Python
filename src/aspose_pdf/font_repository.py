@@ -46,6 +46,39 @@ _FONT_EXTENSIONS = {
     ".woff": "WOFF",
     ".woff2": "WOFF2",
 }
+class classproperty:
+    """Descriptor that provides a property-like interface for class methods.
+
+    This allows defining class-level properties similar to instance properties
+    but accessible directly on the class (e.g., ClassName.property).
+    The property is read-only: assignment raises ``AttributeError``.
+    """
+
+    def __init__(self, fget):
+        self.fget = fget
+        self.__doc__ = fget.__doc__
+
+    def __get__(self, obj, objtype=None):
+        if objtype is None:
+            objtype = type(obj)
+        return self.fget(objtype)
+
+    def __set__(self, obj, value):
+        # This is called when setting on an instance, not on the class
+        # For class-level assignment, we use the metaclass's __setattr__
+        raise AttributeError(f"cannot set attribute on '{type(obj).__name__}' instance")
+
+
+class _FontRepositoryMeta(type):
+    """Metaclass for FontRepository that makes font_bytes read-only."""
+
+    def __setattr__(cls, name, value):
+        if name == "font_bytes":
+            raise AttributeError("cannot set attribute 'font_bytes' on 'FontRepository'")
+        super().__setattr__(name, value)
+
+
+
 
 
 class FontSource:
@@ -246,7 +279,7 @@ class SystemFontSource(FontSource):
         return definitions
 
 
-class FontRepository:
+class FontRepository(metaclass=_FontRepositoryMeta):
     """Aggregate font sources and resolve fonts by name."""
 
     _sources: ClassVar[list[FontSource]] = [SystemFontSource()]
@@ -306,6 +339,21 @@ class FontRepository:
     @classmethod
     def search(cls, font_name: str) -> FontDescriptor | None:
         return cls.find_font(font_name)
+
+    @classproperty
+    def font_bytes(cls) -> bytes | None:
+        """Return embeddable font bytes for the default fallback font.
+
+        This is a class property alias for calling :meth:`open_font` with
+        the standard fallback font name (``'Arial'``).
+
+        Returns the same value as ``open_font('Arial')``, which may be
+        ``None`` if no backing program is available for the font.
+
+        Read-only: assignment raises ``AttributeError``.
+        """
+        return cls.open_font('Arial')
+
 
     @classmethod
     def open_font(cls, font_name: str) -> bytes | None:

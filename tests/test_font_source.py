@@ -420,3 +420,14 @@ def test_repository_open_font_none_for_standard_without_program():
     # Standard alias has no backing program -> no embeddable bytes.
     assert FontRepository.open_font("Arial") is None
     assert FontRepository.open_font("Definitely Missing") is None
+
+
+def test_repository_font_bytes_is_alias_for_open_font():
+    # font_bytes is a class property alias for open_font('Arial')
+    assert FontRepository.font_bytes == FontRepository.open_font("Arial")
+
+
+def test_repository_font_bytes_is_readonly():
+    # Assignment to font_bytes raises AttributeError
+    with pytest.raises(AttributeError):
+        FontRepository.font_bytes = b"test"
