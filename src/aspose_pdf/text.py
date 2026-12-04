@@ -268,9 +268,40 @@ class TextState:
         self.font_size: float | None = font_size
         self.color: tuple[float, float, float] | None = color
         self.rise: float = rise
-        self.font_style: int = font_style
+        self.font_style = font_style  # Validation happens in setter
         self._word_spacing: float = 0.0
         self.word_spacing = word_spacing
+
+    @property
+    def font_style(self) -> int:
+        """Get or set font style of the text.
+
+        Returns the current font style value as a constant from :class:`FontStyles`.
+        Setting a value modifies the font style for text rendering.
+        Only FontStyles constants (REGULAR, BOLD, ITALIC, BOLD_ITALIC, UNDERLINE, STRIKEOUT)
+        are accepted; invalid values raise ValueError.
+
+        The setter does not alter any previously created TextFragment instances—only
+        future use of this TextState in rendering.
+        """
+        return self._font_style
+
+    @font_style.setter
+    def font_style(self, value: int) -> None:
+        """Set font style with validation for FontStyles constants."""
+        if not isinstance(value, int):
+            raise ValueError("font_style must be an integer")
+        if isinstance(value, bool):
+            raise ValueError("font_style must be an integer")
+        valid_values = (FontStyles.REGULAR, FontStyles.BOLD, FontStyles.ITALIC,
+                        FontStyles.BOLD_ITALIC, FontStyles.UNDERLINE, FontStyles.STRIKEOUT)
+        if value not in valid_values:
+            raise ValueError(
+                f"font_style must be a valid FontStyles constant (0-5), got {value}"
+            )
+        self._font_style = value
+        # Store in __dict__ for backward compatibility with code that inspects __dict__
+        self.__dict__['font_style'] = value
 
     @property
     def word_spacing(self) -> float:

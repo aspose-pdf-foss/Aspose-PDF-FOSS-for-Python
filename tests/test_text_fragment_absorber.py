@@ -249,6 +249,36 @@ class TestTextState:
         state = TextState(font_style=FontStyles.BOLD)
         assert "font_style" in repr(state)
 
+    def test_font_style_rejects_invalid_value(self):
+        """Assigning an invalid font_style value raises ValueError."""
+        with pytest.raises(ValueError, match="font_style must be a valid FontStyles constant"):
+            TextState(font_style=10)
+
+    def test_font_style_rejects_non_int(self):
+        """Assigning a non-integer font_style raises ValueError."""
+        with pytest.raises(ValueError, match="font_style must be an integer"):
+            TextState(font_style="bold")
+        with pytest.raises(ValueError, match="font_style must be an integer"):
+            TextState(font_style=None)
+        with pytest.raises(ValueError, match="font_style must be an integer"):
+            TextState(font_style=1.5)
+
+    def test_font_style_rejects_bool(self):
+        """Assigning a boolean font_style raises ValueError."""
+        with pytest.raises(ValueError, match="font_style must be an integer"):
+            TextState(font_style=True)
+        with pytest.raises(ValueError, match="font_style must be an integer"):
+            TextState(font_style=False)
+
+    def test_font_style_setter_validates(self):
+        """Setting font_style via property validates the value."""
+        state = TextState()
+        with pytest.raises(ValueError, match="font_style must be a valid FontStyles constant"):
+            state.font_style = 10
+        # Valid value should still work
+        state.font_style = FontStyles.BOLD
+        assert state.font_style == FontStyles.BOLD
+
     def test_word_spacing_default_is_zero(self):
         """word_spacing defaults to 0.0 when not specified."""
         state = TextState()

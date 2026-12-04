@@ -234,6 +234,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `TextState.__init__` and `font_style` setter now validate that `font_style` is one of the defined `FontStyles` constants (0-5). Previously, arbitrary integers were silently accepted, leading to unexpected rendering. Now passing an invalid value raises `ValueError` with a descriptive message. This aligns the implementation with the documented behavior that `font_style` should be "a constant from :class:`FontStyles`."
+
 - `NamedDestinationCollection.add()` and `__setitem__` now accept 0 as a page index, converting it to 1 (the first page). This provides a more Pythonic API for users expecting zero-based indexing. Previously, passing 0 raised `PdfValidationException` with "Page index 0 is outside this document's N pages."
 
 - `PageCollection.count` is now a property instead of a method, allowing `doc.pages.count` to return an integer directly. Previously it was a method requiring `doc.pages.count()` which contradicted the documented property usage.
