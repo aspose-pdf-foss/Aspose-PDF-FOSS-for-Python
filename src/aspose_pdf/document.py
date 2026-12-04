@@ -238,10 +238,6 @@ class Document:
             :exc:`~aspose_pdf.exceptions.UnsupportedFeatureException`. When
             passed as the second positional argument, the type is detected and
             treated as options.
-        certificate, private_key : optional
-            Recipient credentials for a *source* encrypted with the public-key
-            handler (``/Adobe.PubSec``). Both are ``cryptography`` objects and
-            both are required together. See :class:`~aspose_pdf.Recipient`.
         key_encryption_key : bytes, optional
             Pre-shared AES key for a CMS KEK recipient in an
             ``/Adobe.PubSec`` source. It cannot be combined with certificate
@@ -258,7 +254,9 @@ class Document:
             format this package does not implement.
         TypeError
             If *is_managed_stream* is not ``False`` (only ``False`` or omitted
-            is supported for compatibility).
+            is supported for compatibility), or if *certificate* or *private_key*
+            are provided (these arguments are not accepted by the constructor;
+            use :meth:`from_bytes` or :meth:`from_stream` for sealed PDFs).
         """
         self._load_limits = _coerce_limits(limits)
         self._engine_pdf: SimplePdf = SimplePdf()  # Start with empty PDF
@@ -301,17 +299,25 @@ class Document:
             )
         if actual_options is not None:
             _reject_load_options(actual_options)
+        # certificate and private_key are not accepted by Document.__init__.
+        # Use Document.from_bytes() or Document.from_stream() for sealed PDFs.
+        if certificate is not None:
+            raise TypeError(
+                "certificate is not accepted by Document.__init__; "
+                "use Document.from_bytes() or Document.from_stream() for "
+                "opening sealed PDFs"
+            )
+        if private_key is not None:
+            raise TypeError(
+                "private_key is not accepted by Document.__init__; "
+                "use Document.from_bytes() or Document.from_stream() for "
+                "opening sealed PDFs"
+            )
         if source is None:
             if actual_password is not None:
                 raise TypeError(
                     "password requires a load source; open an existing PDF with "
                     "Document(path, password=...) or Document().load_from(...)"
-                )
-            if certificate is not None or private_key is not None:
-                raise TypeError(
-                    "certificate/private_key require a load source; open an "
-                    "existing PDF with Document(path, certificate=..., "
-                    "private_key=...)"
                 )
             if key_encryption_key is not None:
                 raise TypeError(
@@ -322,8 +328,6 @@ class Document:
         self.load_from(
             source,
             password=actual_password,
-            certificate=certificate,
-            private_key=private_key,
             key_encryption_key=key_encryption_key,
         )
 

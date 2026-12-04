@@ -143,6 +143,13 @@ def _sealed(recipients, *, algorithm: str = "AES-256", text: str = _TEXT) -> byt
     return document._engine_pdf.to_bytes()
 
 
+def _open_sealed(path, certificate, private_key):
+    """Open a sealed PDF using from_bytes instead of the constructor."""
+    with open(path, "rb") as f:
+        data = f.read()
+    return Document.from_bytes(data, certificate=certificate, private_key=private_key)
+
+
 # ---------------------------------------------------------------------------
 # Round trip
 # ---------------------------------------------------------------------------
@@ -153,7 +160,7 @@ def test_recipient_opens_the_document_a_password_cannot(alice, tmp_path):
     path = tmp_path / "sealed.pdf"
     path.write_bytes(data)
 
-    with Document(path, certificate=alice[0], private_key=alice[1]) as document:
+    with _open_sealed(path, alice[0], alice[1]) as document:
         assert document.page_count == 1
         assert _TEXT.encode() in document.pages[1].content
         # The envelope's flags become the document's, and -- as with a
@@ -185,7 +192,7 @@ def test_a_stranger_certificate_is_rejected(alice, bob, tmp_path):
     path.write_bytes(_sealed([Recipient(alice[0])]))
 
     with pytest.raises(PdfSecurityException, match="not a recipient"):
-        Document(path, certificate=bob[0], private_key=bob[1])
+        _open_sealed(path, bob[0], bob[1])
 
 
 def test_a_mismatched_private_key_is_rejected(alice, bob, tmp_path):
@@ -194,7 +201,7 @@ def test_a_mismatched_private_key_is_rejected(alice, bob, tmp_path):
 
     # Alice's certificate names her envelope, but Bob's key cannot open it.
     with pytest.raises(PdfSecurityException, match="could not be opened"):
-        Document(path, certificate=alice[0], private_key=bob[1])
+        _open_sealed(path, alice[0], bob[1])
 
 
 @pytest.mark.parametrize("algorithm", ["AES-256", "AES-128", "RC4"])
@@ -202,7 +209,7 @@ def test_every_cipher_round_trips(alice, algorithm, tmp_path):
     path = tmp_path / f"sealed-{algorithm}.pdf"
     path.write_bytes(_sealed([Recipient(alice[0])], algorithm=algorithm))
 
-    with Document(path, certificate=alice[0], private_key=alice[1]) as document:
+    with _open_sealed(path, alice[0], alice[1]) as document:
         assert _TEXT.encode() in document.pages[1].content
         assert document._engine_pdf.encryption_algorithm == algorithm
 
@@ -218,7 +225,7 @@ def test_ec_recipient_opens_the_document(carol, tmp_path):
     path = tmp_path / "ec-sealed.pdf"
     path.write_bytes(data)
 
-    with Document(path, certificate=carol[0], private_key=carol[1]) as document:
+    with _open_sealed(path, carol[0], carol[1]) as document:
         assert _TEXT.encode() in document.pages[1].content
         assert document.permissions == normalize_permissions(-1)
 
@@ -229,7 +236,7 @@ def test_a_mismatched_ec_private_key_is_rejected(carol, tmp_path):
     wrong_key = ec.generate_private_key(ec.SECP256R1())
 
     with pytest.raises(PdfSecurityException, match="could not be opened"):
-        Document(path, certificate=carol[0], private_key=wrong_key)
+        _open_sealed(path, carol[0], wrong_key)
 
 
 # ---------------------------------------------------------------------------
@@ -248,9 +255,9 @@ def test_each_recipient_sees_its_own_permissions(alice, bob, tmp_path):
         )
     )
 
-    with Document(path, certificate=alice[0], private_key=alice[1]) as document:
+    with _open_sealed(path, alice[0], alice[1]) as document:
         alice_permissions = document.permissions
-    with Document(path, certificate=bob[0], private_key=bob[1]) as document:
+    with _open_sealed(path, bob[0], bob[1]) as document:
         bob_permissions = document.permissions
 
     assert alice_permissions == normalize_permissions(-1)
@@ -265,7 +272,7 @@ def test_a_bare_certificate_takes_the_shared_permissions(alice, tmp_path):
     path = tmp_path / "sealed.pdf"
     path.write_bytes(document._engine_pdf.to_bytes())
 
-    with Document(path, certificate=alice[0], private_key=alice[1]) as reopened:
+    with _open_sealed(path, alice[0], alice[1]) as reopened:
         assert reopened.permissions == normalize_permissions(-3844)
 
 
@@ -707,8 +714,10 @@ def test_kek_recipient_document_round_trips(tmp_path):
 
 
 def test_kek_credential_rejects_invalid_combinations(alice):
+    # Test that certificate/private_key cannot be combined with key_encryption_key
+    # using from_bytes (constructor doesn't accept certificate/private_key anymore)
     with pytest.raises(PdfValidationException, match="cannot be combined"):
-        Document(
+        Document.from_bytes(
             b"%PDF-1.4\n",
             certificate=alice[0],
             private_key=alice[1],
@@ -766,14 +775,17 @@ def test_certificate_and_key_must_arrive_together(alice, tmp_path):
     path = tmp_path / "sealed.pdf"
     path.write_bytes(_sealed([Recipient(alice[0])]))
 
-    with pytest.raises(PdfValidationException, match="supplied together"):
+    # certificate and private_key are not accepted by Document.__init__ anymore
+    # Use from_bytes instead
+    with pytest.raises(TypeError, match=r"certificate is not accepted by Document.__init__"):
         Document(path, certificate=alice[0])
-    with pytest.raises(PdfValidationException, match="supplied together"):
+    with pytest.raises(TypeError, match=r"private_key is not accepted by Document.__init__"):
         Document(path, private_key=alice[1])
 
 
 def test_credentials_need_a_source(alice):
-    with pytest.raises(TypeError, match="require a load source"):
+    # certificate and private_key are never accepted by Document.__init__
+    with pytest.raises(TypeError, match=r"certificate is not accepted by Document.__init__"):
         Document(certificate=alice[0], private_key=alice[1])
 
 
@@ -791,7 +803,7 @@ def test_resaving_keeps_the_document_readable_by_its_recipients(alice, bob, tmp_
     )
     target = tmp_path / "resaved.pdf"
 
-    with Document(source, certificate=alice[0], private_key=alice[1]) as document:
+    with _open_sealed(source, alice[0], alice[1]) as document:
         document.save(target)
 
     data = target.read_bytes()
@@ -803,7 +815,7 @@ def test_resaving_keeps_the_document_readable_by_its_recipients(alice, bob, tmp_
         (alice[0], alice[1], normalize_permissions(-1)),
         (bob[0], bob[1], normalize_permissions(-3844)),
     ):
-        with Document(target, certificate=certificate, private_key=key) as reopened:
+        with _open_sealed(target, certificate, key) as reopened:
             assert _TEXT.encode() in reopened.pages[1].content
             assert reopened.permissions == expected
 
@@ -822,7 +834,7 @@ def test_a_public_key_dictionary_without_recipients_is_rejected(alice, tmp_path)
     path.write_bytes(broken)
 
     with pytest.raises(PdfSecurityException, match="no /Recipients"):
-        Document(path, certificate=alice[0], private_key=alice[1])
+        _open_sealed(path, alice[0], alice[1])
 
 
 def test_a_truncated_envelope_is_rejected(alice, tmp_path):

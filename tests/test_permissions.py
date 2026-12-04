@@ -491,7 +491,7 @@ class TestPublicKeyPermissions:
             out = io.BytesIO()
             reopened.save(out)
 
-        with Document(
+        with Document.from_bytes(
             out.getvalue(), certificate=certificate, private_key=key
         ) as opened:
             assert opened.permissions.can_print

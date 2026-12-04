@@ -8125,8 +8125,7 @@ Supported:
   this library writes.
 - **Encrypt for certificate recipients** with the public-key handler
   (`/Adobe.PubSec`) through `Document.encrypt_for_recipients([...])`, and open
-  certificate envelopes with
-  `Document(source, certificate=..., private_key=...)`.
+  certificate envelopes with `Document.from_bytes()` or `Document.from_stream()`.
   There is no password: a random seed is wrapped in a CMS `EnvelopedData` for
   every recipient's RSA or EC public key, and the file key is a SHA-256
   (AES-256) or SHA-1 (older ciphers) hash over that seed and **every** recipient

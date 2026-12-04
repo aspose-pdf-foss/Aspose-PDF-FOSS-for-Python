@@ -124,12 +124,12 @@ class TestDocumentPasswordPositional:
 
     def test_document_certificate_requires_source(self):
         """certificate without source raises TypeError."""
-        with pytest.raises(TypeError, match="certificate/private_key require a load source"):
+        with pytest.raises(TypeError, match=r"certificate is not accepted by Document.__init__"):
             Document(certificate="some_cert")
 
     def test_document_private_key_requires_source(self):
         """private_key without source raises TypeError."""
-        with pytest.raises(TypeError, match="certificate/private_key require a load source"):
+        with pytest.raises(TypeError, match=r"private_key is not accepted by Document.__init__"):
             Document(private_key="some_key")
 
     def test_document_key_encryption_key_requires_source(self):

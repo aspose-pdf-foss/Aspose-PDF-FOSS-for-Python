@@ -234,6 +234,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `Document.__init__` now raises `TypeError` when called with `certificate` or `private_key` keyword arguments. These arguments are not accepted by the constructor; use `Document.from_bytes()` or `Document.from_stream()` for opening sealed PDFs encrypted with the public-key handler (`/Adobe.PubSec`). This change makes the API more explicit and prevents misuse of undocumented parameters.
+
 - `ImageStamp.fit_to_box()` now returns the image's natural dimensions when both `width` and `height` are `None`, instead of returning `(0.0, 0.0)`. This aligns with the documented behavior that images without explicit dimensions should be rendered at 1 point per pixel (natural size). The method also correctly derives missing dimensions using the image's aspect ratio when only one dimension is specified.
 
 - `AnnotationCollection.delete()` now accepts an annotation object as the argument, matching Aspose.PDF for Python via .NET's API. The method can now be called with either an integer index (`delete(0)`) or an annotation object (`delete(annotation)`). This allows code written for the reference that uses `document.pages[1].annotations.delete(link_annotation)` to run unchanged on the library. The change extends the existing integer-only API: deleting an already-deleted annotation raises `ValueError` with "Annotation not found on this page".

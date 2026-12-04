@@ -211,7 +211,7 @@ flowchart TD
   optionally keeping the separators. It works on image-only scans without OCR and
   returns independent PDFs with the original page content and resources.
 - `Document.encrypt_for_recipients()` seals a document for certificate holders instead of a
-  shared password (the `/Adobe.PubSec` handler), and `Document(path, certificate=..., private_key=...)`
+  shared password (the `/Adobe.PubSec` handler), and `Document.from_bytes()` or `Document.from_stream()`
   opens one. Each recipient gets its own permissions — one may print, another only read the same
   file — which a password cannot express.
 - `page.to_svg(text="both")` exports a page as SVG whose words can be selected, searched and
@@ -877,7 +877,7 @@ with Document("report.pdf") as document:
     document.save("report-sealed.pdf")
 
 # Opening needs the certificate and its private key, not a password.
-with Document("report-sealed.pdf", certificate=auditor, private_key=key) as doc:
+with Document.from_bytes(Path("report-sealed.pdf").read_bytes(), certificate=auditor, private_key=key) as doc:
     print(doc.page_count, doc.permissions)
 ```
 

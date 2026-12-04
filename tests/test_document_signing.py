@@ -240,8 +240,8 @@ def test_certification_has_to_be_the_first_signature(chain):
     signed = sign_field(unsigned, "Approval", leaf, key)
 
     with pytest.raises(PdfSecurityException, match="first"):
-        Document(io.BytesIO(signed)).sign("Second", certificate=leaf, private_key=key, certify=1)
-    queued = Document(io.BytesIO(unsigned)).sign("Approval", certificate=leaf, private_key=key)
+        Document.from_bytes(signed).sign("Second", certificate=leaf, private_key=key, certify=1)
+    queued = Document.from_bytes(unsigned).sign("Approval", certificate=leaf, private_key=key)
     with pytest.raises(PdfSecurityException, match="first"):
         queued.sign("Second", certificate=leaf, private_key=key, certify=1)
     # The engine refuses it too, whoever calls it.
@@ -505,13 +505,13 @@ def test_a_document_opened_with_a_recipient_credential_is_signed_and_reopened(ch
     document.encrypt_for_recipients([Recipient(recipient)], ignore_key_usage=True)
     encrypted = _saved(document)
 
-    opened = Document(io.BytesIO(encrypted), certificate=recipient, private_key=recipient_key)
+    opened = Document.from_bytes(encrypted, certificate=recipient, private_key=recipient_key)
     opened.sign("Approval", certificate=leaf, private_key=key, extra_certificates=[root], pades=True, timestamp_authority=tsa)
     opened.add_ltv(certificates=[tsa[0]])
     opened.add_document_timestamp(timestamp_authority=tsa)
     signed = _saved(opened)
     assert [s.valid for s in opened.signatures] == [True, True]
-    reopened = Document(io.BytesIO(signed), certificate=recipient, private_key=recipient_key)
+    reopened = Document.from_bytes(signed, certificate=recipient, private_key=recipient_key)
     assert [s.valid for s in reopened.signatures] == [True, True]
     result = reopened.signatures[0].validate(
         ValidationOptions(trusted_certificates=[root, tsa[0]], check_timestamp=True)
