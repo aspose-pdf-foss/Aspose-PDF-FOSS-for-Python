@@ -234,6 +234,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `NamedDestinationCollection.add()` and `__setitem__` now accept 0 as a page index, converting it to 1 (the first page). This provides a more Pythonic API for users expecting zero-based indexing. Previously, passing 0 raised `PdfValidationException` with "Page index 0 is outside this document's N pages."
+
 - `PageCollection.count` is now a property instead of a method, allowing `doc.pages.count` to return an integer directly. Previously it was a method requiring `doc.pages.count()` which contradicted the documented property usage.
 
 - `Stamp.rotate` now accepts the `Rotation` enum (e.g., `Rotation.ON270`) in addition to numeric values. The `_placement` method converts the enum to degrees via `int()` before casting to `float`, matching Aspose.PDF for Python via .NET's API where code written for the reference that sets `image_stamp.rotate = ap.Rotation.ON270` now runs on the library. This is a minor API extension: existing numeric rotate values continue to work unchanged, and the change only affects code that explicitly uses the `Rotation` enum.

@@ -166,11 +166,43 @@ def test_a_destination_needs_a_page_the_document_has():
         empty.destinations["nope"] = 1
 
 
+def test_zero_page_index_is_accepted_and_converted_to_one():
+    """Zero as a page index is accepted and converted to 1 (first page)."""
+    document = _document()
+    # Using 0 (zero-based) should work and create a destination for the first page
+    document.destinations["zero"] = 0
+    assert document.destinations["zero"] == FitDestination(1)
+
+    # Also test with __setitem__
+    document.destinations["another"] = 0
+    assert document.destinations["another"] == FitDestination(1)
+
+    # Round-trip should preserve page 1
+    reloaded = _roundtrip(document)
+    assert reloaded.destinations["zero"] == FitDestination(1)
+    assert reloaded.destinations["another"] == FitDestination(1)
+
+
+def test_destination_with_page_zero_is_invalid():
+    """A Destination object with page=0 should still be rejected."""
+    document = _document()
+    # Using a Destination with page=0 should be rejected (page numbers are 1-based)
+    with pytest.raises(PdfValidationException, match="outside this document"):
+        document.destinations["zero_dest"] = XYZDestination(page=0, top=100)
+
+
 def test_a_destination_value_has_to_be_one():
     document = _document()
     for bad in ["chapter-2", 1.5, None, True, (0, 0)]:
         with pytest.raises(PdfValidationException):
             document.destinations["x"] = bad
+
+
+def test_zero_page_index_with_boolean_true_is_rejected():
+    """True as a page index should be rejected (bool is subclass of int)."""
+    document = _document()
+    with pytest.raises(PdfValidationException, match="not a boolean"):
+        document.destinations["bool_true"] = True
 
 
 def test_a_name_has_to_be_a_latin_1_string():

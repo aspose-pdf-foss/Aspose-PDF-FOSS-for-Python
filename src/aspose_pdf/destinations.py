@@ -40,9 +40,10 @@ class NamedDestinationCollection:
     stays in the file exactly as it is -- writing a name only touches that name.
 
     Assigning takes a :class:`~aspose_pdf.interactive.Destination`, or a page
-    index as a shorthand for "fit that page"::
+    index as a shorthand for "fit that page". Page numbers are one-based, so the
+    first page is 1. Zero is also accepted and treated as 1::
 
-        document.destinations["cover"] = 0
+        document.destinations["cover"] = 0  # first page
         document.destinations["chapter-2"] = XYZDestination(page=7, top=760)
         del document.destinations["cover"]
     """
@@ -110,19 +111,37 @@ class NamedDestinationCollection:
         """Define (or replace) *name*, and return the destination it now names.
 
         *destination* is a :class:`~aspose_pdf.interactive.Destination` or a page
-        index, which stands for that page fitted to the window.
+        index, which stands for that page fitted to the window. Page numbers are
+        one-based, so the first page is 1. Zero is also accepted and treated as 1.
         """
         engine = self._engine()
-        resolved = self._coerce(destination)
         count = len(engine.pages)
         if not count:
             raise PdfValidationException(
                 "A named destination needs a page to point at; this document has none."
             )
-        if not 1 <= resolved.page <= count:
-            raise PdfValidationException(
-                f"Page index {resolved.page} is outside this document's {count} pages."
-            )
+
+        # Handle page index (int) specially to accept 0 as a synonym for 1
+        if isinstance(destination, int):
+            # Reject booleans (bool is a subclass of int in Python)
+            if isinstance(destination, bool):
+                raise PdfValidationException(
+                    "A destination is a Destination or a page index, not a boolean."
+                )
+            # Normalize 0 to 1 (first page) for zero-based indexing support
+            normalized_page = 1 if destination == 0 else destination
+            if not 1 <= normalized_page <= count:
+                raise PdfValidationException(
+                    f"Page index {normalized_page} is outside this document's {count} pages."
+                )
+            resolved = FitDestination(normalized_page)
+        else:
+            resolved = self._coerce(destination)
+            # Validate the resolved page number for Destination objects
+            if not 1 <= resolved.page <= count:
+                raise PdfValidationException(
+                    f"Page index {resolved.page} is outside this document's {count} pages."
+                )
         engine.set_named_destination(name, resolved)
         return resolved
 
