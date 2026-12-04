@@ -810,8 +810,40 @@ class ImageStamp(Stamp):
         if box_width <= 0 or box_height <= 0:
             raise ValueError("box_width and box_height must be positive")
 
-        stamp_width = float(self.width) if self.width is not None else 0.0
-        stamp_height = float(self.height) if self.height is not None else 0.0
+        # Determine the effective stamp dimensions, using natural image dimensions
+        # when width or height are not explicitly set
+        source = self.image
+        if isinstance(source, (str, Path)):
+            source_data = Path(source).read_bytes()
+        elif isinstance(source, (bytes, bytearray)):
+            source_data = bytes(source)
+        else:
+            raise TypeError("image must be bytes, bytearray, str, or Path")
+
+        from aspose_pdf.engine.content_authoring import prepare_image
+        from aspose_pdf.engine.simple_pdf import PdfLoadLimits, _LoadBudget
+
+        prepared = prepare_image(
+            source_data, limits=PdfLoadLimits(), budget=_LoadBudget(PdfLoadLimits())
+        )
+
+        # Use explicit dimensions or derive from image natural dimensions
+        stamp_width = self.width
+        stamp_height = self.height
+
+        if stamp_width is None and stamp_height is None:
+            # Both None: use natural dimensions
+            stamp_width = float(prepared.width)
+            stamp_height = float(prepared.height)
+        elif stamp_width is None:
+            # Only width None: derive from height using aspect ratio
+            stamp_width = float(stamp_height) * prepared.width / prepared.height
+        elif stamp_height is None:
+            # Only height None: derive from width using aspect ratio
+            stamp_height = float(stamp_width) * prepared.height / prepared.width
+
+        stamp_width = float(stamp_width)
+        stamp_height = float(stamp_height)
 
         if preserve_aspect_ratio:
             if stamp_width <= 0 or stamp_height <= 0:

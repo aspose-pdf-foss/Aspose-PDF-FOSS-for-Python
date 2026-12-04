@@ -1115,7 +1115,36 @@ def test_image_stamp_fit_to_box_with_none_dimensions():
     img_bytes = _png((255, 0, 0), size=10)  # 10x10 image
     # Create stamp without explicit width/height - they will be derived from image
     stamp = ImageStamp(img_bytes)
-    # After _content is called, width/height would be set, but fit_to_box should handle None
+    # fit_to_box should return natural dimensions when they fit in the box
     result = stamp.fit_to_box(100.0, 100.0)
-    # With None dimensions, the method returns (0.0, 0.0) since stamp dimensions are not set
-    assert result == (0.0, 0.0)
+    # 10x10 image fits in 100x100 box, so returns natural size
+    assert result == (10.0, 10.0)
+
+
+def test_image_stamp_fit_to_box_with_none_dimensions_scaled():
+    """fit_to_box scales natural dimensions when image exceeds box."""
+    img_bytes = _png((255, 0, 0), width=200, height=100)  # 200x100 image
+    stamp = ImageStamp(img_bytes)
+    # fit_to_box should scale down to fit in the box while preserving aspect ratio
+    result = stamp.fit_to_box(100.0, 50.0)
+    # scale = min(1, 100/200, 50/100) = min(1, 0.5, 0.5) = 0.5
+    # scaled = (200 * 0.5, 100 * 0.5) = (100.0, 50.0)
+    assert result == (100.0, 50.0)
+
+
+def test_image_stamp_fit_to_box_with_none_width_only():
+    """fit_to_box derives width from height when only height is set."""
+    img_bytes = _png((255, 0, 0), width=200, height=100)  # 2:1 aspect ratio
+    stamp = ImageStamp(img_bytes, height=50.0)
+    result = stamp.fit_to_box(100.0, 100.0)
+    # Width derived as 50 * 200/100 = 100.0, fits in box
+    assert result == (100.0, 50.0)
+
+
+def test_image_stamp_fit_to_box_with_none_height_only():
+    """fit_to_box derives height from width when only width is set."""
+    img_bytes = _png((255, 0, 0), width=200, height=100)  # 2:1 aspect ratio
+    stamp = ImageStamp(img_bytes, width=80.0)
+    result = stamp.fit_to_box(100.0, 100.0)
+    # Height derived as 80 * 100/200 = 40.0, fits in box
+    assert result == (80.0, 40.0)

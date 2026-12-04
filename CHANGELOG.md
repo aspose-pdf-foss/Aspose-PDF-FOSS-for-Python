@@ -234,6 +234,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `ImageStamp.fit_to_box()` now returns the image's natural dimensions when both `width` and `height` are `None`, instead of returning `(0.0, 0.0)`. This aligns with the documented behavior that images without explicit dimensions should be rendered at 1 point per pixel (natural size). The method also correctly derives missing dimensions using the image's aspect ratio when only one dimension is specified.
+
 - `AnnotationCollection.delete()` now accepts an annotation object as the argument, matching Aspose.PDF for Python via .NET's API. The method can now be called with either an integer index (`delete(0)`) or an annotation object (`delete(annotation)`). This allows code written for the reference that uses `document.pages[1].annotations.delete(link_annotation)` to run unchanged on the library. The change extends the existing integer-only API: deleting an already-deleted annotation raises `ValueError` with "Annotation not found on this page".
 
 - `TextState.__init__` and `font_style` setter now validate that `font_style` is one of the defined `FontStyles` constants (0-5). Previously, arbitrary integers were silently accepted, leading to unexpected rendering. Now passing an invalid value raises `ValueError` with a descriptive message. This aligns the implementation with the documented behavior that `font_style` should be "a constant from :class:`FontStyles`."
