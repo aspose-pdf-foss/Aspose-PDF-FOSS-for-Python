@@ -587,7 +587,7 @@ def path_operators(path: Any) -> str:
 
 
 def paint_operator(
-    *, has_fill: bool, has_stroke: bool, even_odd: bool, clip: bool = False, is_artifact: bool = False
+    *, has_fill: bool, has_stroke: bool, even_odd: bool, clip: bool = False
 ) -> str:
     """The operator that paints a path the way it is meant to be painted.
 
@@ -608,8 +608,6 @@ def paint_operator(
     if has_stroke:
         return operator + "S"
     if clip:
-        return operator + "n"
-    if is_artifact:
         return operator + "n"
     raise PdfValidationException("A path needs a stroke colour, a fill colour, or both.")
 
@@ -671,10 +669,9 @@ def build_path_stream(
     dash: Any = None,
     transform: Any = None,
     ext_gstate: str | None = None,
-    is_artifact: bool = False,
 ) -> bytes:
     """A complete ``q ... Q`` drawing of *path*, state and painting included."""
-    if not is_artifact and stroke_color is None and fill_color is None:
+    if stroke_color is None and fill_color is None:
         raise PdfValidationException(
             "A path needs a stroke colour, a fill colour, or both."
         )
@@ -698,7 +695,6 @@ def build_path_stream(
             has_fill=fill_color is not None,
             has_stroke=stroke_color is not None,
             even_odd=even_odd,
-            is_artifact=is_artifact,
         )
     )
     parts.append("Q")
