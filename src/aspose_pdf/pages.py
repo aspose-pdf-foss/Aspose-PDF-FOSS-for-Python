@@ -1393,7 +1393,7 @@ class Page:
         self,
         path: GraphicsPath | Any,
         *,
-        stroke_color: ColorValue | None = (0.0, 0.0, 0.0),
+        stroke_color: ColorValue | None = None,
         fill_color: ColorValue | None = None,
         line_width: float = 1.0,
         even_odd: bool | None = None,

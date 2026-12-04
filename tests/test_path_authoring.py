@@ -210,6 +210,12 @@ def test_a_path_with_no_colour_at_all_is_refused():
         )
 
 
+def test_a_path_with_default_no_colour_is_refused():
+    _, page = _page()
+    with pytest.raises(PdfValidationException, match="stroke colour, a fill colour"):
+        page.draw_path(GraphicsPath().rect(0, 0, 10, 10))
+
+
 def test_the_line_state_operators_are_written():
     _, page = _page()
     page.draw_path(

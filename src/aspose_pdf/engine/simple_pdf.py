@@ -10286,7 +10286,7 @@ class SimplePdf:
         page_index: int,
         path: Any,
         *,
-        stroke_color: Any = (0.0, 0.0, 0.0),
+        stroke_color: Any = None,
         fill_color: Any = None,
         line_width: float = 1.0,
         even_odd: bool = False,
@@ -10327,6 +10327,7 @@ class SimplePdf:
             dash=dash,
             transform=transform,
             ext_gstate=gstate,
+            is_artifact=artifact is not None,
         )
         properties = self._artifact_properties(
             artifact, tag=tag, alt=alt, actual_text=actual_text

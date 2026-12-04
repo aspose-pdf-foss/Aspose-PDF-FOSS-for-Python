@@ -234,6 +234,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `Page.draw_path()` now raises `PdfValidationException` when called without either `stroke_color` or `fill_color`. Previously, `stroke_color` defaulted to `(0.0, 0.0, 0.0)`, causing a black stroke to be drawn even when the caller intended to draw nothing or rely on the documented behavior that at least one color must be provided. Now, when neither color is specified (or both are explicitly `None`), the documented validation applies and an exception is raised with "A path needs a stroke colour, a fill colour, or both."
+- `draw_path()` with `artifact=True` and no color arguments now draws an invisible artifact using the `n` (paint nothing) operator, rather than raising an exception. This allows artifacts to be defined without visible content, which is consistent with the PDF/UA requirement that untagged content must be marked as an artifact.
 - `Document.__init__` now raises `TypeError` when called with `certificate` or `private_key` keyword arguments. These arguments are not accepted by the constructor; use `Document.from_bytes()` or `Document.from_stream()` for opening sealed PDFs encrypted with the public-key handler (`/Adobe.PubSec`). This change makes the API more explicit and prevents misuse of undocumented parameters.
 
 - `ImageStamp.fit_to_box()` now returns the image's natural dimensions when both `width` and `height` are `None`, instead of returning `(0.0, 0.0)`. This aligns with the documented behavior that images without explicit dimensions should be rendered at 1 point per pixel (natural size). The method also correctly derives missing dimensions using the image's aspect ratio when only one dimension is specified.
