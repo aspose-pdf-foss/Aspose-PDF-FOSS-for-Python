@@ -7,7 +7,13 @@ import io
 import pytest
 
 from aspose_pdf import Document, StructureElement, TaggedContent
-from aspose_pdf.engine.cos import PdfArray, PdfDictionary, PdfName, PdfNumber
+from aspose_pdf.engine.cos import (
+    PdfArray,
+    PdfDictionary,
+    PdfName,
+    PdfNumber,
+    decode_pdf_text_string,
+)
 from aspose_pdf.engine.simple_pdf import SimplePdf
 from aspose_pdf.exceptions import PdfValidationException
 
@@ -215,3 +221,94 @@ def test_alternative_text_is_an_alias_for_alt_text() -> None:
 
     with pytest.raises(TypeError, match="Alt text must be a string or None"):
         heading.alternative_text = ["list", "not", "allowed"]
+
+
+def test_tagged_content_set_title() -> None:
+    """Test TaggedContent.set_title() method."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+
+    # Test 1: Setting title with a valid string
+    tagged.set_title("Tagged Pdf Document")
+    engine = document._engine_pdf
+    catalog = engine._resolve(engine._cos_doc.trailer.get(PdfName("Root")))
+    struct_root = engine._resolve(catalog.mapping.get(PdfName("StructTreeRoot")))
+    title_value = engine._resolve(struct_root.mapping.get(PdfName("Title")))
+    assert title_value is not None
+    assert "Tagged Pdf Document" in decode_pdf_text_string(title_value)
+
+    # Test 2: Setting title to None removes the entry
+    tagged.set_title(None)
+    struct_root = engine._resolve(catalog.mapping.get(PdfName("StructTreeRoot")))
+    assert PdfName("Title") not in struct_root.mapping
+
+    # Test 3: Setting title to empty string removes the entry
+    tagged.set_title("Some Title")
+    tagged.set_title("")
+    struct_root = engine._resolve(catalog.mapping.get(PdfName("StructTreeRoot")))
+    assert PdfName("Title") not in struct_root.mapping
+
+    # Test 4: Setting non-string raises TypeError
+    with pytest.raises(TypeError, match="Title must be a string or None"):
+        tagged.set_title(123)
+
+    with pytest.raises(TypeError, match="Title must be a string or None"):
+        tagged.set_title(["list", "not", "allowed"])
+
+
+def test_tagged_content_set_language() -> None:
+    """Test TaggedContent.set_language() method."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+
+    # Test 1: Setting language with a valid string
+    tagged.set_language("en-US")
+    engine = document._engine_pdf
+    catalog = engine._resolve(engine._cos_doc.trailer.get(PdfName("Root")))
+    struct_root = engine._resolve(catalog.mapping.get(PdfName("StructTreeRoot")))
+    lang_value = engine._resolve(struct_root.mapping.get(PdfName("Lang")))
+    assert lang_value is not None
+    assert lang_value.value == b"en-US"
+
+    # Test 2: Setting language to None removes the entry
+    tagged.set_language(None)
+    struct_root = engine._resolve(catalog.mapping.get(PdfName("StructTreeRoot")))
+    assert PdfName("Lang") not in struct_root.mapping
+
+    # Test 3: Setting language to empty string removes the entry
+    tagged.set_language("en-US")
+    tagged.set_language("")
+    struct_root = engine._resolve(catalog.mapping.get(PdfName("StructTreeRoot")))
+    assert PdfName("Lang") not in struct_root.mapping
+
+    # Test 4: Setting non-string raises TypeError
+    with pytest.raises(TypeError, match="Language must be a string or None"):
+        tagged.set_language(123)
+
+    with pytest.raises(TypeError, match="Language must be a string or None"):
+        tagged.set_language(["list", "not", "allowed"])
+
+
+def test_tagged_content_properties_roundtrip() -> None:
+    """Test that title and language are preserved when saving and reloading."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+    tagged.set_title("Tagged Pdf Document")
+    tagged.set_language("en-US")
+
+    output = io.BytesIO()
+    document.save(output)
+
+    reloaded = Document().load_from(output.getvalue())
+
+    engine = reloaded._engine_pdf
+    catalog = engine._resolve(engine._cos_doc.trailer.get(PdfName("Root")))
+    struct_root = engine._resolve(catalog.mapping.get(PdfName("StructTreeRoot")))
+
+    title_value = engine._resolve(struct_root.mapping.get(PdfName("Title")))
+    assert title_value is not None
+    assert "Tagged Pdf Document" in decode_pdf_text_string(title_value)
+
+    lang_value = engine._resolve(struct_root.mapping.get(PdfName("Lang")))
+    assert lang_value is not None
+    assert lang_value.value == b"en-US"
