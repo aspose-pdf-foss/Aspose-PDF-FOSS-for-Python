@@ -23,6 +23,8 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from aspose_pdf.font_repository import FontRepository
+
 if TYPE_CHECKING:
     from aspose_pdf.annotations import (
         HighlightAnnotation,
@@ -32,6 +34,7 @@ if TYPE_CHECKING:
     )
 
 __all__ = [
+    "FontRepository",
     "FontStyles",
     "RegexResult",
     "TextAbsorber",
