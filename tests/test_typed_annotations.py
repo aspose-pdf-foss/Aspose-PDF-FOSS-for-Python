@@ -28,6 +28,7 @@ import pytest
 
 from aspose_pdf import Document, PageSize
 from aspose_pdf.annotations import (
+    AnnotationType,
     CaretAnnotation,
     CircleAnnotation,
     FreeTextAnnotation,
@@ -1360,3 +1361,216 @@ def test_page_stamp_count_is_page_specific():
 
     assert page1.stamp_count == 2
     assert page2.stamp_count == 1
+
+
+# ---------------------------------------------------------------------------
+# annotation_type property (matches Aspose.PDF for Python via .NET API)
+# ---------------------------------------------------------------------------
+
+
+def test_annotation_type_property_exists_on_base_annotation():
+    """Verify Annotation class has annotation_type property."""
+    _, page = _page()
+    text_anno = page.annotations.add_text((40, 560, 60, 580), "note")
+    assert hasattr(text_anno, "annotation_type")
+
+
+def test_annotation_type_returns_annotation_type_enum():
+    """Verify annotation_type returns AnnotationType enum, not plain string."""
+    _, page = _page()
+    text_anno = page.annotations.add_text((40, 560, 60, 580), "note")
+    assert hasattr(text_anno.annotation_type, "value")
+
+
+def test_annotation_type_text_annotation():
+    """Verify TextAnnotation has annotation_type TEXT."""
+    _, page = _page()
+    text_anno = page.annotations.add_text((40, 560, 60, 580), "note")
+    from aspose_pdf.annotations import AnnotationType
+    assert text_anno.annotation_type == AnnotationType.TEXT
+
+
+def test_annotation_type_highlight_annotation():
+    """Verify HighlightAnnotation has annotation_type HIGHLIGHT."""
+    _, page = _page()
+    highlight_anno = page.annotations.add_highlight((48, 495, 300, 515))
+    from aspose_pdf.annotations import AnnotationType
+    assert highlight_anno.annotation_type == AnnotationType.HIGHLIGHT
+
+
+def test_annotation_type_underline_annotation():
+    """Verify UnderlineAnnotation has annotation_type UNDERLINE."""
+    _, page = _page()
+    underline_anno = page.annotations.add_underline((48, 475, 300, 492))
+    from aspose_pdf.annotations import AnnotationType
+    assert underline_anno.annotation_type == AnnotationType.UNDERLINE
+
+
+def test_annotation_type_strikeout_annotation():
+    """Verify StrikeOutAnnotation has annotation_type STRIKE_OUT."""
+    _, page = _page()
+    strikeout_anno = page.annotations.add_strike_out((48, 455, 300, 472))
+    from aspose_pdf.annotations import AnnotationType
+    assert strikeout_anno.annotation_type == AnnotationType.STRIKE_OUT
+
+
+def test_annotation_type_squiggly_annotation():
+    """Verify SquigglyAnnotation has annotation_type SQUIGGLY."""
+    _, page = _page()
+    squiggly_anno = page.annotations.add_squiggly((48, 435, 300, 452))
+    from aspose_pdf.annotations import AnnotationType
+    assert squiggly_anno.annotation_type == AnnotationType.SQUIGGLY
+
+
+def test_annotation_type_redact_annotation():
+    """Verify RedactAnnotation has annotation_type REDACT/REDACTION."""
+    _, page = _page()
+    redact_anno = page.annotations.add_redact((48, 415, 200, 432))
+    from aspose_pdf.annotations import AnnotationType
+    # Aspose.PDF for Python via .NET uses REDACTION, the library uses REDACT
+    assert redact_anno.annotation_type == AnnotationType.REDACTION
+    assert redact_anno.annotation_type == AnnotationType.REDACT
+
+
+def test_annotation_type_square_annotation():
+    """Verify SquareAnnotation has annotation_type SQUARE."""
+    _, page = _page()
+    square_anno = page.annotations.add_square((50, 300, 200, 360))
+    from aspose_pdf.annotations import AnnotationType
+    assert square_anno.annotation_type == AnnotationType.SQUARE
+
+
+def test_annotation_type_circle_annotation():
+    """Verify CircleAnnotation has annotation_type CIRCLE."""
+    _, page = _page()
+    circle_anno = page.annotations.add_circle((220, 300, 340, 360))
+    from aspose_pdf.annotations import AnnotationType
+    assert circle_anno.annotation_type == AnnotationType.CIRCLE
+
+
+def test_annotation_type_line_annotation():
+    """Verify LineAnnotation has annotation_type LINE."""
+    _, page = _page()
+    line_anno = page.annotations.add_line((50, 260), (340, 280))
+    from aspose_pdf.annotations import AnnotationType
+    assert line_anno.annotation_type == AnnotationType.LINE
+
+
+def test_annotation_type_polygon_annotation():
+    """Verify PolygonAnnotation has annotation_type POLYGON."""
+    _, page = _page()
+    polygon_anno = page.annotations.add_polygon([(50, 150), (120, 220), (190, 150)])
+    from aspose_pdf.annotations import AnnotationType
+    assert polygon_anno.annotation_type == AnnotationType.POLYGON
+
+
+def test_annotation_type_polyline_annotation():
+    """Verify PolyLineAnnotation has annotation_type POLY_LINE."""
+    _, page = _page()
+    polyline_anno = page.annotations.add_polyline([(210, 150), (260, 210), (310, 150)])
+    assert polyline_anno.annotation_type == AnnotationType.POLY_LINE
+
+
+def test_annotation_type_ink_annotation():
+    """Verify InkAnnotation has annotation_type Ink."""
+    _, page = _page()
+    ink_anno = page.annotations.add_ink([[(50, 80), (70, 110)]])
+    assert ink_anno.annotation_type == AnnotationType.INK
+
+
+def test_annotation_type_free_text_annotation():
+    """Verify FreeTextAnnotation has annotation_type FREE_TEXT."""
+    _, page = _page()
+    freetext_anno = page.annotations.add_free_text((200, 400, 380, 440), "typed")
+    assert freetext_anno.annotation_type == AnnotationType.FREE_TEXT
+
+
+def test_annotation_type_roundtrip_preserves_type():
+    """Verify annotation_type is preserved after save/load roundtrip."""
+    document, page = _page()
+    highlight_anno = page.annotations.add_highlight((48, 495, 300, 515))
+    original_type = highlight_anno.annotation_type
+
+    reloaded = _roundtrip(document)
+    reloaded_anno = reloaded.pages[1].annotations[0]  # Highlight is first (text is at index 0)
+    assert reloaded_anno.annotation_type == original_type
+
+
+def test_annotation_type_unknown_subtype_returns_unknown():
+    """Verify unknown annotation subtype returns AnnotationType.UNKNOWN."""
+    _, page = _page()
+    # Add a custom subtype using the generic add method
+    custom_anno = page.annotations.add("CustomType", (40, 10, 60, 30), "custom")
+
+    assert custom_anno.annotation_type == AnnotationType.UNKNOWN
+
+
+def test_annotation_type_matches_subtype():
+    """Verify annotation_type.value matches the subtype string."""
+    _, page = _page()
+    text_anno = page.annotations.add_text((40, 560, 60, 580), "note")
+    assert text_anno.annotation_type.value == text_anno.subtype
+
+
+def test_annotation_type_link_annotation():
+    """Verify LinkAnnotation has annotation_type LINK."""
+    from aspose_pdf.annotations import LinkAnnotation
+    _, page = _page()
+    link_anno = LinkAnnotation.create(page, (50, 300, 200, 360))
+    assert link_anno.annotation_type == AnnotationType.LINK
+
+
+def test_annotation_type_popup_annotation():
+    """Verify PopupAnnotation has annotation_type POPUP."""
+    _, page = _page()
+    text_anno = page.annotations.add_text((40, 560, 60, 580), "note")
+    popup_anno = text_anno.add_popup((50, 500, 200, 600))
+    assert popup_anno.annotation_type == AnnotationType.POPUP
+
+
+def test_annotation_type_stamp_annotation():
+    """Verify StampAnnotation has annotation_type STAMP."""
+    _, page = _page()
+    stamp_anno = page.annotations.add_stamp((250, 560, 380, 590), "Approved")
+    assert stamp_anno.annotation_type == AnnotationType.STAMP
+
+
+def test_annotation_type_caret_annotation():
+    """Verify CaretAnnotation has annotation_type CARET."""
+    _, page = _page()
+    caret_anno = page.annotations.add_caret((50, 50, 80, 80), "insert here", symbol="Paragraph")
+    assert caret_anno.annotation_type == AnnotationType.CARET
+
+
+def test_annotation_type_file_attachment_annotation():
+    """Verify FileAttachmentAnnotation has annotation_type FILE_ATTACHMENT."""
+    _, page = _page()
+    # Add a simple file attachment annotation
+    # Use add method to create a file attachment
+    file_anno = page.annotations.add("FileAttachment", (50, 300, 80, 330), "attachment")
+    assert file_anno.annotation_type == AnnotationType.FILE_ATTACHMENT
+
+
+def test_annotation_type_redact_scenario_matches_aspose_net():
+    """Verify the scenario from working_with_annotations/example_security_annotation.py works.
+
+    This test matches the scenario in Aspose.PDF for Python via .NET's
+    working_with_annotations/example_security_annotation.py where the code
+    does: if annotation.annotation_type == ap.annotations.AnnotationType.REDACTION
+
+    The issue was that HighlightAnnotation and other annotation types didn't
+    have the annotation_type property, causing AttributeError.
+    """
+    _, page = _page()
+    # Add a highlight annotation
+    highlight_anno = page.annotations.add_highlight((48, 495, 300, 515))
+
+    # This should not raise AttributeError anymore
+    assert hasattr(highlight_anno, 'annotation_type')
+
+    # Check we can access annotation_type and compare it
+    assert highlight_anno.annotation_type == AnnotationType.HIGHLIGHT
+
+    # Also verify REDACTION works correctly (Aspose.NET uses REDACTION)
+    redact_anno = page.annotations.add_redact((48, 415, 200, 432))
+    assert redact_anno.annotation_type == AnnotationType.REDACTION

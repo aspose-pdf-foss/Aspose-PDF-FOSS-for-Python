@@ -101,6 +101,9 @@ class AnnotationType(str, Enum):  # noqa: UP042
     TRAP_NET = "TrapNet"
     WATERMARK = "Watermark"
     REDACT = "Redact"
+    # Aspose.PDF for Python via .NET uses REDACTION instead of REDACT
+    REDACTION = REDACT
+    UNKNOWN = "Unknown"
 
 
 def _subtype_value(subtype: Any) -> str:
@@ -323,6 +326,26 @@ class Annotation:
     @property
     def subtype(self) -> str:
         return str(self._data.get("Subtype", ""))
+
+    @property
+    def annotation_type(self) -> AnnotationType:
+        """Gets type of annotation.
+
+        Returns the :class:`AnnotationType` enum value that corresponds to
+        this annotation's subtype. This matches the API of Aspose.PDF for
+        Python via .NET where ``AnnotationType`` is a property on the base
+        ``Annotation`` class.
+
+        Returns AnnotationType.UNKNOWN if the subtype is not a recognized
+        annotation type. This allows code to detect unrecognized types without
+        catching exceptions.
+        """
+        subtype_str = self.subtype
+        try:
+            return AnnotationType(subtype_str)
+        except ValueError:
+            # Unknown annotation subtype - return UNKNOWN to make the contract explicit
+            return AnnotationType.UNKNOWN
 
     @property
     def contents(self) -> str:
