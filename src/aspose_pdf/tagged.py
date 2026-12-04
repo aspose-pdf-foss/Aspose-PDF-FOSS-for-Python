@@ -134,22 +134,6 @@ class TaggedContent:
         element = self._engine._tagged_element_for_mcid(page_number, mcid)
         return self._wrap(element) if element is not None else None
 
-    def set_title(self, title: str | None) -> None:
-        """Set the title for the PDF document.
-
-        Args:
-            title: The title string, or None to remove the title.
-        """
-        self._engine._tagged_set_title(title)
-
-    def set_language(self, language: str | None) -> None:
-        """Set the natural language for the PDF document.
-
-        Args:
-            language: The language tag (e.g., "en-US"), or None to remove the language.
-        """
-        self._engine._tagged_set_language(language)
-
 
 class StructureElement:
     """A mutable logical-structure element in a tagged PDF."""

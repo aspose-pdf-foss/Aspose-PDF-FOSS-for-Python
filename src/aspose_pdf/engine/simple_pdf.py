@@ -6978,42 +6978,6 @@ class SimplePdf:
             raise TypeError(f"{key} text must be a string or None")
         else:
             element.mapping[PdfName(key)] = _pdf_text_string(value)
-    def _tagged_set_title(self, title: str | None) -> None:
-        """Set the document title in the StructTreeRoot.
-
-        Args:
-            title: The title string, or None to remove the title.
-        """
-        self._ensure_cos()
-        root = self._resolve(self._cos_doc.trailer.get(PdfName("Root")))
-        if not isinstance(root, PdfDictionary):
-            raise PdfValidationException("Document catalog is unavailable.")
-        struct_root, _struct_ref = self._ensure_struct_tree_root()
-        if title is None or title == "":
-            struct_root.mapping.pop(PdfName("Title"), None)
-        elif not isinstance(title, str):
-            raise TypeError("Title must be a string or None")
-        else:
-            struct_root.mapping[PdfName("Title")] = _pdf_text_string(title)
-
-    def _tagged_set_language(self, language: str | None) -> None:
-        """Set the document natural language in the StructTreeRoot.
-
-        Args:
-            language: The language tag (e.g., "en-US"), or None to remove the language.
-        """
-        self._ensure_cos()
-        root = self._resolve(self._cos_doc.trailer.get(PdfName("Root")))
-        if not isinstance(root, PdfDictionary):
-            raise PdfValidationException("Document catalog is unavailable.")
-        struct_root, _struct_ref = self._ensure_struct_tree_root()
-        if language is None or language == "":
-            struct_root.mapping.pop(PdfName("Lang"), None)
-        elif not isinstance(language, str):
-            raise TypeError("Language must be a string or None")
-        else:
-            struct_root.mapping[PdfName("Lang")] = PdfString(language)
-
 
     def _artifact_properties(
         self,
