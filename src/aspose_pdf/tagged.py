@@ -59,6 +59,16 @@ class TaggedContent:
         """Return top-level elements in logical reading order."""
         return [self._wrap(element) for element in self._engine._tagged_root_elements()]
 
+    @property
+    def root_element(self) -> StructureElement | None:
+        """Return the root StructureElement of the logical structure tree, or ``None`` if no structure tree exists.
+
+        This is the first top-level element in logical reading order, equivalent to
+        ``root_elements[0]`` when ``root_elements`` is non-empty.
+        """
+        elements = self.root_elements
+        return elements[0] if elements else None
+
     def add_element(
         self,
         structure_type: str,
@@ -237,6 +247,17 @@ class StructureElement:
             alt_text=alt_text,
             actual_text=actual_text,
         )
+
+    def append_child(self, element: StructureElement) -> None:
+        """Append an existing element as a child of this element.
+
+        The element is moved to this element's children without creating a new element.
+        """
+        if not isinstance(element, StructureElement):
+            raise TypeError("element must be a StructureElement")
+        if element._content is not self._content:
+            raise ValueError("element belongs to a different document")
+        self._content.move(element, parent=self)
 
     def move_to(
         self,

@@ -215,3 +215,92 @@ def test_alternative_text_is_an_alias_for_alt_text() -> None:
 
     with pytest.raises(TypeError, match="Alt text must be a string or None"):
         heading.alternative_text = ["list", "not", "allowed"]
+
+
+def test_root_element_returns_first_element() -> None:
+    """Test that root_element returns the first root element."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+    heading, body = tagged.root_elements
+
+    # root_element should return the first element (by value equality)
+    assert tagged.root_element == heading
+    assert tagged.root_element != body
+    assert tagged.root_element.structure_type == "H1"
+
+
+def test_root_element_is_none_when_empty() -> None:
+    """Test that root_element returns None when no structure tree exists."""
+    document = Document()
+    # Auto-tag creates a structure tree; we need one without
+    tagged = document.tagged_content
+
+    # Without auto-tagging or manual element addition, root_elements should be empty
+    assert tagged.root_elements == []
+    # root_element should return None
+    assert tagged.root_element is None
+
+
+def test_root_element_matches_root_elements_first() -> None:
+    """Test that root_element is equivalent to root_elements[0]."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+
+    # Verify root_element returns the same as root_elements[0]
+    assert tagged.root_element == tagged.root_elements[0]
+
+
+def test_append_child_moves_element_to_children() -> None:
+    """Test that append_child moves an existing element as a child."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+    heading, body = tagged.root_elements
+
+    # Append heading directly to body (both are root elements)
+    # This moves heading from being a root element to being a child of body
+    body.append_child(heading)
+
+    # Verify heading is now a child of body
+    assert body.children == [heading]
+    assert heading.parent == body
+    # Verify heading is no longer a root element
+    assert tagged.root_elements == [body]
+
+
+def test_append_child_validates_element_type() -> None:
+    """Test that append_child raises TypeError for non-StructureElement."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+    root_element = tagged.root_element
+
+    with pytest.raises(TypeError, match="element must be a StructureElement"):
+        root_element.append_child("not an element")
+
+
+def test_append_child_validates_document_ownership() -> None:
+    """Test that append_child raises ValueError for elements from different documents."""
+    document1 = _auto_tagged_document()
+    document2 = _auto_tagged_document()
+    tagged1 = document1.tagged_content
+    tagged2 = document2.tagged_content
+
+    root1 = tagged1.root_element
+    root2 = tagged2.root_element
+
+    with pytest.raises(ValueError, match="different document"):
+        root1.append_child(root2)
+
+
+def test_append_child_preserves_element_identity() -> None:
+    """Test that append_child preserves the element's identity (not creating a copy)."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+    heading = tagged.root_element
+
+    section = tagged.add_element("Sect")
+    section.append_child(heading)
+
+    # The element's underlying object should be the same
+    assert section.children[0]._element is heading._element
+    # The element should still be equal
+    assert section.children[0] == heading
