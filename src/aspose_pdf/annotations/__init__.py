@@ -2113,7 +2113,30 @@ class AnnotationCollection:
             dry_run=dry_run,
         )
 
-    def delete(self, index: int) -> None:
+    def delete(self, index: int | Annotation) -> None:
+        if isinstance(index, Annotation):
+            # Find the index of the annotation by comparing references or indices
+            engine = self._page._document._engine_pdf
+            refs = engine._annotation_refs(self._page._index)
+            target_ref = index._ref
+            target_index = index._index
+            found_index = None
+            for i, ref in enumerate(refs):
+                # Compare by object reference if available
+                if target_ref is not None and ref is not None:
+                    if ref == target_ref:
+                        found_index = i
+                        break
+                elif ref is None and target_ref is None:
+                    # Compare by stored index when refs are not available
+                    if i == target_index:
+                        found_index = i
+                        break
+
+            if found_index is None:
+                raise ValueError("Annotation not found on this page")
+            index = found_index
+
         items = self._items()
         if index < 0 or index >= len(items):
             raise IndexError("Annotation index out of range")

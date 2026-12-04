@@ -1574,3 +1574,59 @@ def test_annotation_type_redact_scenario_matches_aspose_net():
     # Also verify REDACTION works correctly (Aspose.NET uses REDACTION)
     redact_anno = page.annotations.add_redact((48, 415, 200, 432))
     assert redact_anno.annotation_type == AnnotationType.REDACTION
+
+
+def test_delete_annotation_by_integer_index():
+    """Verify annotations.delete works with integer index."""
+    _, page = _page()
+    page.annotations.add_text((40, 560, 60, 580), "First")
+    page.annotations.add_text((40, 540, 60, 560), "Second")
+    page.annotations.add_text((40, 520, 60, 540), "Third")
+
+    # Delete by positive index
+    page.annotations.delete(1)
+    assert len(page.annotations) == 2
+    assert page.annotations[0].contents == "First"
+    assert page.annotations[1].contents == "Third"
+
+
+def test_delete_annotation_by_annotation_object():
+    """Verify annotations.delete works with annotation object (matching Aspose.NET API)."""
+    _, page = _page()
+    page.annotations.add_text((40, 560, 60, 580), "First")
+    ann2 = page.annotations.add_text((40, 540, 60, 560), "Second")
+    ann3 = page.annotations.add_text((40, 520, 60, 540), "Third")
+
+    # Delete by annotation object (this is what Aspose.PDF for Python via .NET supports)
+    page.annotations.delete(ann2)
+    assert len(page.annotations) == 2
+    assert page.annotations[0].contents == "First"
+    assert page.annotations[1].contents == "Third"
+
+    # Delete another by object (ann3 is now at index 1)
+    page.annotations.delete(ann3)
+    assert len(page.annotations) == 1
+    assert page.annotations[0].contents == "First"
+
+
+def test_delete_annotation_invalid_index_raises_indexerror():
+    """Verify annotations.delete raises IndexError for invalid integer indices."""
+    _, page = _page()
+    page.annotations.add_text((40, 560, 60, 580), "Only one")
+
+    with pytest.raises(IndexError, match="out of range"):
+        page.annotations.delete(5)
+
+    with pytest.raises(IndexError, match="out of range"):
+        page.annotations.delete(-5)
+
+
+def test_delete_annotation_wrong_annotation_raises_valueerror():
+    """Verify annotations.delete raises ValueError for annotation not on the page."""
+    _, page1 = _page()
+    _, page2 = _page()
+    ann1 = page1.annotations.add_text((40, 560, 60, 580), "Page 1")
+
+    # Try to delete an annotation that belongs to a different page
+    with pytest.raises(ValueError, match="not found on this page"):
+        page2.annotations.delete(ann1)

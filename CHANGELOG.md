@@ -234,6 +234,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `AnnotationCollection.delete()` now accepts an annotation object as the argument, matching Aspose.PDF for Python via .NET's API. The method can now be called with either an integer index (`delete(0)`) or an annotation object (`delete(annotation)`). This allows code written for the reference that uses `document.pages[1].annotations.delete(link_annotation)` to run unchanged on the library. The change extends the existing integer-only API: deleting an already-deleted annotation raises `ValueError` with "Annotation not found on this page".
+
 - `TextState.__init__` and `font_style` setter now validate that `font_style` is one of the defined `FontStyles` constants (0-5). Previously, arbitrary integers were silently accepted, leading to unexpected rendering. Now passing an invalid value raises `ValueError` with a descriptive message. This aligns the implementation with the documented behavior that `font_style` should be "a constant from :class:`FontStyles`."
 
 - `NamedDestinationCollection.add()` and `__setitem__` now accept 0 as a page index, converting it to 1 (the first page). This provides a more Pythonic API for users expecting zero-based indexing. Previously, passing 0 raised `PdfValidationException` with "Page index 0 is outside this document's N pages."
