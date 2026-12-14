@@ -250,6 +250,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `Matrix.multiply` now correctly composes translation components using the affine matrix multiplication formula `e = e1*a2 + f1*c2 + e2` and `f = e1*b2 + f1*d2 + f2` instead of simple addition. This fixes misplaced content when combining scaling and translation matrices, matching the behavior of `stamps.multiply` for all affine matrices.
+
 - `TextFragmentAbsorber` now correctly recognizes `forms.Rectangle` in addition to `geometry.Rectangle` for rectangle-based filtering. When a `forms.Rectangle` is provided via `TextSearchOptions(rectangle=...)`, the absorber now correctly filters fragments based on the rectangle's intersection with page content. Previously, `forms.Rectangle` was not recognized, causing all fragments to be returned regardless of the rectangle constraint. This fixes the behavior where using `Rectangle(0, 200, 842, 100)` from `aspose_pdf.forms` would incorrectly return fragments even when the rectangle did not intersect with any page text.
 
 - `ImageStamp.fit_to_box()` now returns the image's natural dimensions when both `width` and `height` are `None`, instead of returning `(0.0, 0.0)`. This aligns with the documented behavior that images without explicit dimensions should be rendered at 1 point per pixel (natural size). The method also correctly derives missing dimensions using the image's aspect ratio when only one dimension is specified.

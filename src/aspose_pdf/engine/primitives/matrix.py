@@ -26,6 +26,6 @@ class Matrix:
             b=self.a * other.b + self.b * other.d,
             c=self.c * other.a + self.d * other.c,
             d=self.c * other.b + self.d * other.d,
-            e=self.e + other.e,
-            f=self.f + other.f,
+            e=self.e * other.a + self.f * other.c + other.e,
+            f=self.e * other.b + self.f * other.d + other.f,
         )

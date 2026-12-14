@@ -25,6 +25,7 @@ import pytest
 
 from aspose_pdf import Document
 from aspose_pdf.engine.pdf_matrix import multiply_pdf_affine
+from aspose_pdf.engine.primitives.matrix import Matrix
 from aspose_pdf.engine.rasterizer import _concat, _transform_point
 from aspose_pdf.images import ImagePlacementAbsorber
 
@@ -198,6 +199,43 @@ def test_a_scaled_form_inside_a_scaled_page():
     )
     # form (10, 5)-(70, 25) -> x2 -> +(300, 100) -> x0.5 = (160, 55)-(220, 75)
     assert _near(box, (160, 225, 219, 244))
+
+
+def test_matrix_multiply_composes_translation_correctly():
+    # Affine composition: Matrix(e,f) must be transformed by the linear part
+    # of the second matrix before adding the second matrix's translation.
+    # For M1 = T(10,20), M2 = S(2,2)*T(30,40):
+    # Correct: e = 10*2 + 20*0 + 30 = 50, f = 10*0 + 20*2 + 40 = 80
+    m1 = Matrix(1, 0, 0, 1, 10, 20)
+    m2 = Matrix(2, 0, 0, 2, 30, 40)
+    actual = m1.multiply(m2)
+    assert actual.e == 50
+    assert actual.f == 80
+
+
+def test_matrix_multiply_matches_stamps_multiply():
+    # Instance method multiply must agree with the standalone function.
+    from aspose_pdf.engine.stamps import multiply as stamps_multiply
+    m1 = Matrix(2, 0, 0, 2, 10, 20)
+    m2 = Matrix(1, 0, 0, 1, 30, 40)
+    instance_result = m1.multiply(m2)
+    tuple_result = stamps_multiply(
+        (m1.a, m1.b, m1.c, m1.d, m1.e, m1.f),
+        (m2.a, m2.b, m2.c, m2.d, m2.e, m2.f)
+    )
+    assert instance_result.e == tuple_result[4]
+    assert instance_result.f == tuple_result[5]
+
+
+def test_matrix_multiply_preserves_original_matrices():
+    # multiply must not mutate the operands.
+    m1 = Matrix(2, 0, 0, 2, 10, 20)
+    m2 = Matrix(1, 0, 0, 1, 30, 40)
+    m1_original = (m1.a, m1.b, m1.c, m1.d, m1.e, m1.f)
+    m2_original = (m2.a, m2.b, m2.c, m2.d, m2.e, m2.f)
+    m1.multiply(m2)
+    assert (m1.a, m1.b, m1.c, m1.d, m1.e, m1.f) == m1_original
+    assert (m2.a, m2.b, m2.c, m2.d, m2.e, m2.f) == m2_original
 
 
 def test_the_box_fallback_advances_in_text_space_too():
