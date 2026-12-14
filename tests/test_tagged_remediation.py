@@ -304,3 +304,187 @@ def test_append_child_preserves_element_identity() -> None:
     assert section.children[0]._element is heading._element
     # The element should still be equal
     assert section.children[0] == heading
+
+
+def test_tagged_content_set_title() -> None:
+    """Test that TaggedContent.set_title sets the document title."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+
+    tagged.set_title("Test Tagged Document")
+
+    assert document.title == "Test Tagged Document"
+
+    # Test that the title persists after save and load
+    output = io.BytesIO()
+    document.save(output)
+    reloaded = Document().load_from(output.getvalue())
+    assert reloaded.title == "Test Tagged Document"
+
+
+def test_tagged_content_set_language() -> None:
+    """Test that TaggedContent.set_language sets the document language."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+
+    tagged.set_language("en-US")
+
+    assert document.language == "en-US"
+
+    # Test that the language persists after save and load
+    output = io.BytesIO()
+    document.save(output)
+    reloaded = Document().load_from(output.getvalue())
+    assert reloaded.language == "en-US"
+
+
+def test_tagged_content_create_sect_element() -> None:
+    """Test that TaggedContent.create_sect_element creates a Section element."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+
+    sect = tagged.create_sect_element()
+
+    assert isinstance(sect, StructureElement)
+    assert sect.structure_type == "Sect"
+    assert sect.parent is None
+    assert sect in tagged.root_elements
+
+
+def test_tagged_content_create_header_element() -> None:
+    """Test that TaggedContent.create_header_element creates Header elements."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+
+    h1 = tagged.create_header_element(1)
+    h2 = tagged.create_header_element(2)
+    h6 = tagged.create_header_element(6)
+
+    assert h1.structure_type == "H1"
+    assert h2.structure_type == "H2"
+    assert h6.structure_type == "H6"
+
+
+def test_tagged_content_create_header_element_invalid_level() -> None:
+    """Test that TaggedContent.create_header_element validates level."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+
+    with pytest.raises(ValueError, match="level must be between 1 and 6"):
+        tagged.create_header_element(0)
+
+    with pytest.raises(ValueError, match="level must be between 1 and 6"):
+        tagged.create_header_element(7)
+
+    with pytest.raises(TypeError, match="level must be an integer"):
+        tagged.create_header_element("1")
+
+
+def test_tagged_content_create_paragraph_element() -> None:
+    """Test that TaggedContent.create_paragraph_element creates a P element."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+
+    p = tagged.create_paragraph_element()
+
+    assert isinstance(p, StructureElement)
+    assert p.structure_type == "P"
+
+
+def test_tagged_content_create_span_element() -> None:
+    """Test that TaggedContent.create_span_element creates a Span element."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+
+    span = tagged.create_span_element()
+
+    assert isinstance(span, StructureElement)
+    assert span.structure_type == "Span"
+
+
+def test_tagged_content_create_link_element() -> None:
+    """Test that TaggedContent.create_link_element creates a Link element."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+
+    link = tagged.create_link_element()
+
+    assert isinstance(link, StructureElement)
+    assert link.structure_type == "Link"
+
+
+def test_tagged_content_create_figure_element() -> None:
+    """Test that TaggedContent.create_figure_element creates a Figure element."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+
+    figure = tagged.create_figure_element()
+
+    assert isinstance(figure, StructureElement)
+    assert figure.structure_type == "Figure"
+
+
+def test_tagged_content_create_note_element() -> None:
+    """Test that TaggedContent.create_note_element creates a Note element."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+
+    note = tagged.create_note_element()
+
+    assert isinstance(note, StructureElement)
+    assert note.structure_type == "Note"
+
+
+def test_tagged_content_title_language_methods() -> None:
+    """Test that Title and Language set via TaggedContent methods work correctly."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+
+    # Test set_title
+    tagged.set_title("Document Title")
+    assert document.title == "Document Title"
+
+    # Test set_language
+    tagged.set_language("fr-FR")
+    assert document.language == "fr-FR"
+
+    # Test that both persist after save and load
+    output = io.BytesIO()
+    document.save(output)
+    reloaded = Document().load_from(output.getvalue())
+
+    assert reloaded.title == "Document Title"
+    assert reloaded.language == "fr-FR"
+
+
+def test_tagged_content_convenience_methods() -> None:
+    """Test that convenience methods create correct structure elements."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+
+    # Test all convenience methods
+    sect = tagged.create_sect_element()
+    h1 = tagged.create_header_element(1)
+    h2 = tagged.create_header_element(2)
+    h3 = tagged.create_header_element(3)
+    h4 = tagged.create_header_element(4)
+    h5 = tagged.create_header_element(5)
+    h6 = tagged.create_header_element(6)
+    p = tagged.create_paragraph_element()
+    span = tagged.create_span_element()
+    link = tagged.create_link_element()
+    figure = tagged.create_figure_element()
+    note = tagged.create_note_element()
+
+    assert sect.structure_type == "Sect"
+    assert h1.structure_type == "H1"
+    assert h2.structure_type == "H2"
+    assert h3.structure_type == "H3"
+    assert h4.structure_type == "H4"
+    assert h5.structure_type == "H5"
+    assert h6.structure_type == "H6"
+    assert p.structure_type == "P"
+    assert span.structure_type == "Span"
+    assert link.structure_type == "Link"
+    assert figure.structure_type == "Figure"
+    assert note.structure_type == "Note"

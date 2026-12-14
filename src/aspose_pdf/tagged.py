@@ -144,6 +144,85 @@ class TaggedContent:
         element = self._engine._tagged_element_for_mcid(page_number, mcid)
         return self._wrap(element) if element is not None else None
 
+    def set_title(self, title: str) -> None:
+        """Set the document's title.
+
+        Args:
+            title: The title to set for the PDF document.
+        """
+        self._document.title = title
+
+    def set_language(self, language: str) -> None:
+        """Set the document's default natural language.
+
+        Args:
+            language: The language tag (e.g., "en-US") to set for the PDF document.
+        """
+        self._document.language = language
+
+    def create_sect_element(self) -> StructureElement:
+        """Create and return a new Section structure element.
+
+        Returns:
+            A new StructureElement with type "Sect".
+        """
+        return self.add_element("Sect")
+
+    def create_header_element(self, level: int) -> StructureElement:
+        """Create and return a new Header structure element.
+
+        Args:
+            level: The header level (1-6) for the element.
+
+        Returns:
+            A new StructureElement with type "H" followed by the level number.
+        """
+        if not isinstance(level, int) or isinstance(level, bool):
+            raise TypeError("level must be an integer")
+        if level < 1 or level > 6:
+            raise ValueError("level must be between 1 and 6")
+        return self.add_element(f"H{level}")
+
+    def create_paragraph_element(self) -> StructureElement:
+        """Create and return a new Paragraph structure element.
+
+        Returns:
+            A new StructureElement with type "P".
+        """
+        return self.add_element("P")
+
+    def create_span_element(self) -> StructureElement:
+        """Create and return a new Span structure element.
+
+        Returns:
+            A new StructureElement with type "Span".
+        """
+        return self.add_element("Span")
+
+    def create_link_element(self) -> StructureElement:
+        """Create and return a new Link structure element.
+
+        Returns:
+            A new StructureElement with type "Link".
+        """
+        return self.add_element("Link")
+
+    def create_figure_element(self) -> StructureElement:
+        """Create and return a new Figure structure element.
+
+        Returns:
+            A new StructureElement with type "Figure".
+        """
+        return self.add_element("Figure")
+
+    def create_note_element(self) -> StructureElement:
+        """Create and return a new Note structure element.
+
+        Returns:
+            A new StructureElement with type "Note".
+        """
+        return self.add_element("Note")
+
 
 class StructureElement:
     """A mutable logical-structure element in a tagged PDF."""
