@@ -1278,9 +1278,10 @@ class TextFragmentAbsorber:
                 engine._set_page_content(page_or_doc._index, b"")
             else:
                 # Remove text within rectangle - need to parse and filter
-                from aspose_pdf.geometry import Rectangle
+                from aspose_pdf.forms import Rectangle as FormsRectangle
+                from aspose_pdf.geometry import Rectangle as GeometryRectangle
 
-                if not isinstance(rect, Rectangle) and not (
+                if not isinstance(rect, (GeometryRectangle, FormsRectangle)) and not (
                     isinstance(rect, (tuple, list)) and len(rect) == 4
                 ):
                     raise TypeError(
@@ -1403,14 +1404,22 @@ class TextFragmentAbsorber:
         if rect_opt is None:
             return
 
-        from aspose_pdf.geometry import Rectangle
+        from aspose_pdf.forms import Rectangle as FormsRectangle
+        from aspose_pdf.geometry import Rectangle as GeometryRectangle
 
         # Extract rectangle coordinates
-        if isinstance(rect_opt, Rectangle):
+        # Handle geometry.Rectangle (left, bottom, right, top)
+        if isinstance(rect_opt, GeometryRectangle):
             left = rect_opt.left
             bottom = rect_opt.bottom
             right = rect_opt.right
             top = rect_opt.top
+        # Handle forms.Rectangle (x, y, width, height) - converted to left, bottom, right, top
+        elif isinstance(rect_opt, FormsRectangle):
+            left = rect_opt.x
+            bottom = rect_opt.y
+            right = rect_opt.x + rect_opt.width
+            top = rect_opt.y + rect_opt.height
         elif isinstance(rect_opt, (tuple, list)) and len(rect_opt) == 4:
             left, bottom, right, top = rect_opt
         else:
@@ -1422,14 +1431,19 @@ class TextFragmentAbsorber:
             if page_rect is None:
                 page_rect = getattr(page, "media_box", None)
             if page_rect is not None:
-                # Extract page bounds (handles both Rectangle and tuple/list)
-                if isinstance(page_rect, Rectangle):
+                # Extract page bounds (handles both geometry.Rectangle and forms.Rectangle)
+                if isinstance(page_rect, GeometryRectangle):
                     page_left, page_bottom, page_right, page_top = (
                         page_rect.left,
                         page_rect.bottom,
                         page_rect.right,
                         page_rect.top,
                     )
+                elif isinstance(page_rect, FormsRectangle):
+                    page_left = page_rect.x
+                    page_bottom = page_rect.y
+                    page_right = page_rect.x + page_rect.width
+                    page_top = page_rect.y + page_rect.height
                 elif isinstance(page_rect, (tuple, list)) and len(page_rect) == 4:
                     page_left, page_bottom, page_right, page_top = page_rect
                 else:

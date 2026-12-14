@@ -248,6 +248,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `TextFragmentAbsorber` now correctly recognizes `forms.Rectangle` in addition to `geometry.Rectangle` for rectangle-based filtering. When a `forms.Rectangle` is provided via `TextSearchOptions(rectangle=...)`, the absorber now correctly filters fragments based on the rectangle's intersection with page content. Previously, `forms.Rectangle` was not recognized, causing all fragments to be returned regardless of the rectangle constraint. This fixes the behavior where using `Rectangle(0, 200, 842, 100)` from `aspose_pdf.forms` would incorrectly return fragments even when the rectangle did not intersect with any page text.
+
 - `ImageStamp.fit_to_box()` now returns the image's natural dimensions when both `width` and `height` are `None`, instead of returning `(0.0, 0.0)`. This aligns with the documented behavior that images without explicit dimensions should be rendered at 1 point per pixel (natural size). The method also correctly derives missing dimensions using the image's aspect ratio when only one dimension is specified.
 
 - `AnnotationCollection.delete()` now accepts an annotation object as the argument, matching Aspose.PDF for Python via .NET's API. The method can now be called with either an integer index (`delete(0)`) or an annotation object (`delete(annotation)`). This allows code written for the reference that uses `document.pages[1].annotations.delete(link_annotation)` to run unchanged on the library. The change extends the existing integer-only API: deleting an already-deleted annotation raises `ValueError` with "Annotation not found on this page".

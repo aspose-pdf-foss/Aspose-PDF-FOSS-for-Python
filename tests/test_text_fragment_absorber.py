@@ -1160,6 +1160,34 @@ class TestTextFragmentAbsorberPositionalArgs:
         # - frag (10, 10, 100, 100) which intersects with the rectangle
         assert len(absorber._text_fragments) == 2
 
+    def test_rectangle_filtering_with_forms_rectangle_empty_intersection(self):
+        """Regression test: forms.Rectangle with non-intersecting area returns no fragments.
+
+        When a forms.Rectangle is provided that doesn't intersect with page content,
+        text_fragments should be empty. This verifies the fix for issue 5842635ba0dd7880
+        where forms.Rectangle was not recognized and filtering was skipped entirely.
+        """
+        from aspose_pdf import Document, PageSize
+        from aspose_pdf.forms import Rectangle as FormsRectangle
+
+        # Create a document with text at the top of the page
+        with Document() as doc:
+            page = doc.pages.add(PageSize.A4)
+            page.add_text("Hello world", x=72, y=720, font_size=12)
+
+            # forms.Rectangle(0, 200, 842, 100) = x=0, y=200, width=842, height=100
+            # This gives left=0, bottom=200, right=842, top=300
+            # The text is at y=720, so there's no intersection
+            opts = TextSearchOptions(
+                limit_to_page_bounds=True,
+                rectangle=FormsRectangle(0, 200, 842, 100),
+            )
+            absorber = TextFragmentAbsorber("Hello", opts)
+            absorber.visit(page)
+
+            # No fragments should match because the rectangle doesn't intersect with the text
+            assert len(absorber.text_fragments) == 0
+
 
 # ---------------------------------------------------------------------------
 # Regex search
