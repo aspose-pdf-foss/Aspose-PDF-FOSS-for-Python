@@ -3543,3 +3543,188 @@ class PdfConverter(_BoundFacade):
         self._images = []
         self._image_index = 0
         super().dispose()
+
+
+class Form(_BoundFacade):
+    """Class representing Acro form object.
+
+    Provides methods to read form field names and values from a PDF document.
+
+    The constructor accepts an optional source, which can be a file path,
+    bytes, a stream, or an open Document:
+
+        form = Form("PdfForm.pdf")
+        form = Form(stream)
+        form = Form(document)
+
+    Or use the no-arg constructor and bind later:
+
+        form = Form()
+        form.bind_pdf("PdfForm.pdf")
+        field_names = form.field_names
+        value = form.get_field("Field1")
+
+    The following members are implemented for compatibility with
+    Aspose.PDF for Python via .NET:
+
+    - ``field_names``: Gets list of field names on the form.
+    - ``get_field(field_name)``: Returns the field's value as a string.
+    """
+
+    _what = "Form"
+
+    def __init__(
+        self,
+        source: str | Path | bytes | bytearray | BinaryIO | Any = None,
+        *args: Any,
+    ) -> None:
+        """Initialize Form, optionally binding to a source.
+
+        The constructor supports the following signatures for compatibility with
+        Aspose.PDF for Python via .NET:
+
+        - Form()
+        - Form(src_file_name)
+        - Form(src_stream)
+        - Form(src_file_name, dest_file_name)
+        - Form(src_file_name, dest_stream)
+        - Form(src_stream, dest_file_name)
+        - Form(src_stream, dest_stream)
+        - Form(document)
+
+        Only read operations are supported. The dest_* arguments are accepted
+        for API compatibility but are ignored since this class only reads data.
+
+        Parameters
+        ----------
+        source : str, Path, bytes, bytearray, BinaryIO, or Document, optional
+            The PDF to open. If a Document, it is borrowed (not disposed with
+            this facade). If omitted, a new empty facade is created; call
+            bind_pdf() later.
+        *args : Any
+            Destination arguments (dest_file_name or dest_stream) for API
+            compatibility. These are accepted but ignored.
+
+        Raises
+        ------
+        TypeError
+            If arguments don't match any supported signature.
+        """
+        super().__init__()
+        total_positional = 1 + len(args)  # source + args
+
+        # Handle different constructor signatures
+        if total_positional == 1:
+            # Form() or Form(source)
+            if source is not None:
+                self.bind_pdf(source)
+        elif total_positional == 2:
+            # Form(source, dest_file_name) or Form(source, dest_stream)
+            second_arg = args[0]
+            if isinstance(second_arg, str):
+                # Second arg is a string - must be a dest file path ending in .pdf
+                # or something that looks like a password (should raise TypeError)
+                if second_arg.endswith((".pdf", ".PDF")):
+                    # Second arg is a dest file path (ignored for read-only)
+                    if source is not None:
+                        self.bind_pdf(source)
+                else:
+                    # String that doesn't look like a dest file - likely a password
+                    # which is not supported by the Form constructor
+                    raise TypeError(
+                        "Form() does not accept a password as second argument; "
+                        "second argument must be a file path ending in .pdf or a stream"
+                    )
+            elif isinstance(second_arg, Path):
+                # Second arg is a dest Path (ignored for read-only)
+                if source is not None:
+                    self.bind_pdf(source)
+            elif hasattr(second_arg, "read"):
+                # Second arg is a dest stream (ignored for read-only)
+                if source is not None:
+                    self.bind_pdf(source)
+            elif isinstance(second_arg, Document):
+                # Form(source, Document) - unusual but handle it
+                if source is not None:
+                    self.bind_pdf(source)
+            else:
+                # Unknown type for dest argument
+                raise TypeError(
+                    f"Form() second argument must be a file path, stream, or Document, got {type(second_arg).__name__}"
+                )
+        elif total_positional >= 3:
+            # 3+ positional args - not supported
+            raise TypeError(
+                f"Form() takes 1-2 positional arguments but {total_positional} were given"
+            )
+    @property
+    def field_names(self) -> list[str]:
+        """Gets list of field names on the form.
+
+        Returns a list of strings representing the fully qualified names
+        of all form fields in the PDF document.
+
+        Returns
+        -------
+        list[str]
+            List of field names, or an empty list if no fields exist.
+        """
+        self._ensure_not_disposed()
+        if self._document is None:
+            raise AsposePdfException("No document is bound; call bind_pdf first")
+
+        engine = self._document._engine_pdf
+        if engine is None:
+            return []
+
+        fields = engine.get_form_fields()
+        return sorted(fields.keys())
+
+    def get_field(self, field_name: str) -> str | None:
+        """Returns the field's value as a string.
+
+        Parameters
+        ----------
+        field_name : str
+            The fully qualified name of the field.
+
+        Returns
+        -------
+        str or None
+            The field's value as a string, or None if the field doesn't exist
+            or has no value.
+
+        Raises
+        ------
+        TypeError
+            If field_name is not a string.
+        AsposePdfException
+            If no document is bound.
+        """
+        self._ensure_not_disposed()
+        if not isinstance(field_name, str):
+            raise TypeError(f"field_name must be a string, got {type(field_name).__name__}")
+
+        if self._document is None:
+            raise AsposePdfException("No document is bound; call bind_pdf first")
+
+        engine = self._document._engine_pdf
+        if engine is None:
+            return None
+
+        fields = engine.get_form_fields()
+        if field_name not in fields:
+            return None
+
+        field_data = fields[field_name]
+        value = field_data.get("value")
+
+        # Convert value to string for compatibility with Aspose.PDF for Python via .NET
+        if value is None:
+            return None
+        if isinstance(value, bool):
+            return str(value)
+        if isinstance(value, (list, tuple)):
+            # For multi-select values, join with comma
+            return ", ".join(str(v) for v in value)
+        return str(value)
