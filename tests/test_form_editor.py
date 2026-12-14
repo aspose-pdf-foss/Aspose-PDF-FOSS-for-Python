@@ -412,6 +412,51 @@ class TestFormEditorAddField:
             assert field.options == [("A", "A"), ("B", "B"), ("C", "C")]
             assert field.value == "B"
 
+    def test_add_listbox_with_options_no_init_value(self, tmp_path):
+        """add_field can add a listbox with options but no init_value (6 args, traditional signature)."""
+        pdf_path = tmp_path / "test.pdf"
+        out_path = tmp_path / "output.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path, out_path)
+        # Traditional signature with options but no init_value: page_num, llx, lly, urx, ury, options
+        # That's 6 args after field_type, field_name (8 total)
+        result = editor.add_field("listbox", "lb", 1, 50, 600, 250, 680, ["A", "B", "C"])
+
+        assert result is True
+        assert editor.save() is True
+
+        with Document(out_path) as doc:
+            assert "lb" in doc.form.field_names
+            field = doc.form["lb"]
+            assert field.options == [("A", "A"), ("B", "B"), ("C", "C")]
+            assert field.value is None
+
+    def test_add_combobox_with_options_no_init_value(self, tmp_path):
+        """add_field can add a combobox with options but no init_value (6 args, traditional signature)."""
+        pdf_path = tmp_path / "test.pdf"
+        out_path = tmp_path / "output.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path, out_path)
+        # Traditional signature with options but no init_value: page_num, llx, lly, urx, ury, options
+        result = editor.add_field("combobox", "cb", 1, 50, 600, 250, 680, ["Option1", "Option2"])
+
+        assert result is True
+        assert editor.save() is True
+
+        with Document(out_path) as doc:
+            assert "cb" in doc.form.field_names
+            field = doc.form["cb"]
+            assert field.options == [("Option1", "Option1"), ("Option2", "Option2")]
+            assert field.value is None
+
     def test_add_text_field_with_field_type_enum_net_signature(self, tmp_path):
         """add_field can add a text field using FieldType enum with NET signature."""
         pdf_path = tmp_path / "test.pdf"

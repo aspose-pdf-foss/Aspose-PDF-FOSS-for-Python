@@ -3760,8 +3760,19 @@ class FormEditor(_BoundFacade):
                 # No options - parse as 6-arg signature
                 page_num, llx, lly, urx, ury, init_value = parse_6_args(args)
         elif num_args == 6:
-            # Parse 6-arg signature (no options)
-            page_num, llx, lly, urx, ury, init_value = parse_6_args(args)
+            # Check if options are provided (last arg is a list)
+            if isinstance(args[-1], (list, tuple)):
+                # Traditional signature with options: page_num, llx, lly, urx, ury, options
+                options = args[-1]
+                page_num = args[0]
+                llx = args[1]
+                lly = args[2]
+                urx = args[3]
+                ury = args[4]
+                init_value = None
+            else:
+                # Parse 6-arg signature (no options)
+                page_num, llx, lly, urx, ury, init_value = parse_6_args(args)
         elif num_args == 5:
             # Traditional signature without init_value
             page_num = args[0]
