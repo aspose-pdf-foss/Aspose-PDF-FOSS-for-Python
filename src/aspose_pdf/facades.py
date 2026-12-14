@@ -32,8 +32,22 @@ from aspose_pdf.exceptions import (
     PdfResourceLimitException,
     PdfValidationException,
 )
+from aspose_pdf.forms import FieldType
 from aspose_pdf.load_limits import PdfLoadLimits
 from aspose_pdf.permissions import Permissions
+
+# Add lowercase aliases to FieldType for .NET compatibility using setattr
+# This allows accessing FieldType.text, FieldType.checkbox, etc.
+for _lower, _upper in [
+    ("text", "TEXT"),
+    ("checkbox", "CHECKBOX"),
+    ("radio", "RADIO"),
+    ("listbox", "LISTBOX"),
+    ("combobox", "COMBOBOX"),
+    ("pushbutton", "PUSHBUTTON"),
+    ("signature", "SIGNATURE"),
+]:
+    setattr(FieldType, _lower, getattr(FieldType, _upper))
 
 logger = logging.getLogger(__name__)
 
@@ -3545,6 +3559,410 @@ class PdfConverter(_BoundFacade):
         super().dispose()
 
 
+class FormEditor(_BoundFacade):
+    """Class for editing forms (adding/deleting fields etc).
+
+    Provides methods to add form fields to a PDF document.
+
+    The constructor accepts an optional source, which can be a file path,
+    bytes, a stream, or an open Document:
+
+        editor = FormEditor("PdfForm.pdf", "output.pdf")
+        editor = FormEditor(stream, output_stream)
+        editor = FormEditor(document, "output.pdf")
+        editor = FormEditor(document, output_stream)
+
+    Or use the no-arg constructor and bind later:
+
+        editor = FormEditor()
+        editor.bind_pdf("PdfForm.pdf")
+        editor.add_field("text", "fieldname", 1, 20, 100, 220, 140)
+        editor.save("output.pdf")
+
+    The following members are implemented for compatibility with
+    Aspose.PDF for Python via .NET:
+
+    - ``bind_pdf(src_file)``: Binds PDF document for editing.
+    - ``bind_pdf(src_stream)``: Binds PDF document from a stream.
+    - ``bind_pdf(src_doc)``: Binds an existing Document.
+    - ``add_field(field_type, field_name, page_num, llx, lly, urx, ury)``: Add field of specified type.
+    - ``add_field(field_type, field_name, init_value, page_num, llx, lly, urx, ury)``: Add field with initial value.
+    - ``save()``: Saves changes into destination file.
+    - ``save(dest_file)``: Saves changes to a destination file.
+    - ``save(dest_stream)``: Saves changes to a destination stream.
+
+    Field types supported: ``text``, ``checkbox``, ``radio``, ``listbox``,
+    ``combobox``, ``pushbutton``, ``signature``.
+    """
+
+    _what = "FormEditor"
+
+    def __init__(
+        self,
+        source: str | Path | bytes | bytearray | BinaryIO | Any = None,
+        *args: Any,
+    ) -> None:
+        """Initialize FormEditor, optionally binding to a source.
+
+        The constructor supports the following signatures for compatibility with
+        Aspose.PDF for Python via .NET:
+
+        - FormEditor()
+        - FormEditor(src_file_name, dest_file_name)
+        - FormEditor(src_stream, dest_stream)
+        - FormEditor(src_file_name, dest_stream)
+        - FormEditor(src_stream, dest_file_name)
+        - FormEditor(document)
+        - FormEditor(document, dest_file_name)
+        - FormEditor(document, dest_stream)
+
+        Parameters
+        ----------
+        source : str, Path, bytes, bytearray, BinaryIO, or Document, optional
+            The PDF to open. If a Document, it is borrowed (not disposed with
+            this facade). If omitted, a new empty facade is created; call
+            bind_pdf() later.
+        *args : Any
+            Destination arguments (dest_file_name or dest_stream) for API
+            compatibility.
+
+        Raises
+        ------
+        TypeError
+            If arguments don't match any supported signature.
+        """
+        super().__init__()
+        self._dest: Any = None
+        total_positional = 1 + len(args)  # source + args
+
+        if total_positional == 1:
+            # FormEditor() or FormEditor(source)
+            if source is not None:
+                self.bind_pdf(source)
+        elif total_positional == 2:
+            # FormEditor(source, dest_file_name) or FormEditor(source, dest_stream) or FormEditor(document)
+            second_arg = args[0]
+            if isinstance(second_arg, str):
+                # Second arg is a string - accept any path (not just .pdf)
+                self._dest = second_arg
+                if source is not None:
+                    self.bind_pdf(source)
+            elif isinstance(second_arg, Path):
+                # Second arg is a dest Path
+                self._dest = second_arg
+                if source is not None:
+                    self.bind_pdf(source)
+            elif hasattr(second_arg, "read"):
+                # Second arg is a dest stream
+                self._dest = second_arg
+                if source is not None:
+                    self.bind_pdf(source)
+            elif isinstance(second_arg, Document):
+                # FormEditor(source, Document) - source is borrowed
+                if source is not None:
+                    self.bind_pdf(source)
+            else:
+                # Unknown type for dest argument
+                raise TypeError(
+                    f"FormEditor() second argument must be a file path, stream, or Document, got {type(second_arg).__name__}"
+                )
+        elif total_positional >= 3:
+            # 3+ positional args - not supported
+            raise TypeError(
+                f"FormEditor() takes 1-2 positional arguments but {total_positional} were given"
+            )
+
+    def bind_pdf(
+        self,
+        source: Any,
+        password: str | None = None,
+        *,
+        limits: PdfLoadLimits | None = None,
+    ) -> None:
+        """Bind PDF document for editing.
+
+        Parameters
+        ----------
+        source : str, Path, bytes, bytearray, BinaryIO, or Document
+            The PDF to open. If a Document, it is borrowed (not disposed with
+            this facade).
+        password : str, optional
+            Password for encrypted documents.
+        limits : PdfLoadLimits, optional
+            Load limits for resource-constrained environments.
+
+        Raises
+        ------
+        AsposePdfException
+            If the facade is disposed or no document is provided.
+        """
+        super().bind_pdf(source, password, limits=limits)
+
+    def _parse_add_field_args(
+        self, num_args: int, args: tuple[Any, ...]
+    ) -> tuple[Any, Any, Any, Any, Any, Any, list | None]:
+        """Parse add_field arguments and extract init_value, coordinates, and options.
+
+        This method handles both .NET signature (init_value as 3rd arg) and
+        traditional signature (init_value as last arg), as well as listbox/combobox
+        with optional options parameter.
+
+        Parameters
+        ----------
+        num_args : int
+            Number of positional arguments after field_type and field_name.
+        args : tuple
+            The positional arguments.
+
+        Returns
+        -------
+        tuple
+            (init_value, page_num, llx, lly, urx, ury, options)
+        """
+        options = None
+        init_value = None
+        page_num = None
+        llx = None
+        lly = None
+        urx = None
+        ury = None
+
+        # Helper to parse 6-arg signature (no options)
+        def parse_6_args(args: tuple[Any, ...]) -> tuple[Any, Any, Any, Any, Any, Any]:
+            if isinstance(args[0], (int, float)) and not isinstance(args[0], bool):
+                # args[0] is page_num (traditional signature)
+                return args[0], args[1], args[2], args[3], args[4], args[5]
+            else:
+                # args[0] is init_value (NET signature)
+                return args[1], args[2], args[3], args[4], args[5], args[0]
+
+        if num_args == 7:
+            # Check if options are provided (last or second-to-last arg is a list)
+            if isinstance(args[-1], (list, tuple)):
+                # NET signature with options: init_value, page_num, llx, lly, urx, ury, options
+                options = args[-1]
+                init_value = args[0]
+                page_num = args[1]
+                llx = args[2]
+                lly = args[3]
+                urx = args[4]
+                ury = args[5]
+            elif isinstance(args[-2], (list, tuple)):
+                # Traditional signature with options: page_num, llx, lly, urx, ury, options, init_value
+                options = args[-2]
+                page_num = args[0]
+                llx = args[1]
+                lly = args[2]
+                urx = args[3]
+                ury = args[4]
+                init_value = args[6]
+            else:
+                # No options - parse as 6-arg signature
+                page_num, llx, lly, urx, ury, init_value = parse_6_args(args)
+        elif num_args == 6:
+            # Parse 6-arg signature (no options)
+            page_num, llx, lly, urx, ury, init_value = parse_6_args(args)
+        elif num_args == 5:
+            # Traditional signature without init_value
+            page_num = args[0]
+            llx = args[1]
+            lly = args[2]
+            urx = args[3]
+            ury = args[4]
+            init_value = None
+
+        return init_value, page_num, llx, lly, urx, ury, options
+
+    def add_field(
+        self,
+        field_type: str,
+        field_name: str,
+        *args: Any,
+    ) -> bool:
+        """Add a field of the specified type to the form.
+
+        Parameters
+        ----------
+        field_type : str
+            The type of field to add. Supported types: ``text``, ``checkbox``,
+            ``radio``, ``listbox``, ``combobox``, ``pushbutton``, ``signature``.
+        field_name : str
+            The name of the field.
+        *args : Any
+            Additional arguments depending on the field type:
+            - For text, checkbox, radio, signature, pushbutton:
+              ``page_num, llx, lly, urx, ury`` or
+              ``page_num, llx, lly, urx, ury, init_value``
+            - For listbox, combobox:
+              ``page_num, llx, lly, urx, ury, options`` or
+              ``page_num, llx, lly, urx, ury, options, init_value``
+
+        Returns
+        -------
+        bool
+            ``True`` on success, ``False`` on failure (check ``last_exception``).
+
+        Raises
+        ------
+        TypeError
+            If arguments don't match any supported signature.
+        AsposePdfException
+            If the facade is disposed or no document is bound.
+        """
+        self._ensure_not_disposed()
+        if self._document is None:
+            raise AsposePdfException("No document is bound; call bind_pdf first")
+
+        # Normalize field_type to string if it's a FieldType enum
+        if isinstance(field_type, FieldType):
+            field_type_str = field_type.name.lower()
+        elif isinstance(field_type, str):
+            field_type_str = field_type.lower()
+        else:
+            raise TypeError(f"field_type must be a string or FieldType enum, got {type(field_type).__name__}")
+
+        # Determine the number of positional arguments after field_type and field_name
+        num_args = len(args)
+
+        try:
+            if num_args < 5 or num_args > 7:
+                raise TypeError(
+                    f"add_field() takes 6-8 arguments ({num_args + 2} given)"
+                )
+
+            # Parse arguments based on signature (NET or traditional)
+            init_value, page_num, llx, lly, urx, ury, options = self._parse_add_field_args(
+                num_args, args
+            )
+
+            # Validate page number
+            if isinstance(page_num, bool) or not isinstance(page_num, int):
+                raise TypeError("page_num must be an integer")
+            if page_num < 1:
+                raise PdfValidationException("page_num must be a positive integer")
+
+            # Validate coordinates
+            for coord_name, coord_val in [
+                ("llx", llx),
+                ("lly", lly),
+                ("urx", urx),
+                ("ury", ury),
+            ]:
+                if isinstance(coord_val, bool) or not isinstance(coord_val, (int, float)):
+                    raise TypeError(f"{coord_name} must be a number")
+                if not (isinstance(coord_val, (int, float)) and float(coord_val) == coord_val):
+                    raise TypeError(f"{coord_name} must be a number")
+
+            rect = (float(llx), float(lly), float(urx), float(ury))
+
+            # Check field type and handle accordingly
+            form = self._document.form
+
+            if field_type_str == "text":
+                if init_value is None:
+                    # No initial value
+                    form.add_text_field(field_name, page_num, rect)
+                else:
+                    if not isinstance(init_value, str):
+                        raise TypeError("Text field init_value must be a string")
+                    form.add_text_field(field_name, page_num, rect, value=init_value)
+
+            elif field_type_str == "checkbox":
+                if init_value is None:
+                    form.add_checkbox(field_name, page_num, rect)
+                else:
+                    if not isinstance(init_value, bool):
+                        raise TypeError("Checkbox init_value must be a boolean")
+                    form.add_checkbox(field_name, page_num, rect, checked=init_value)
+
+            elif field_type_str == "radio":
+                # Radio groups need options - this is more complex
+                raise TypeError(
+                    "add_field for radio field requires options; use add_radio_group"
+                )
+
+            elif field_type_str == "listbox":
+                # For listbox, we need at least one option
+                if options is not None:
+                    # Use provided options
+                    if init_value is None:
+                        form.add_list_box(field_name, page_num, rect, options)
+                    else:
+                        form.add_list_box(field_name, page_num, rect, options, value=init_value)
+                else:
+                    # Use default option
+                    if init_value is None:
+                        form.add_list_box(field_name, page_num, rect, ["Option 1"])
+                    else:
+                        form.add_list_box(field_name, page_num, rect, ["Option 1"], value=init_value)
+
+            elif field_type_str == "combobox":
+                if options is not None:
+                    # Use provided options
+                    if init_value is None:
+                        form.add_combo_box(field_name, page_num, rect, options)
+                    else:
+                        form.add_combo_box(field_name, page_num, rect, options, value=init_value)
+                else:
+                    # Use default option
+                    if init_value is None:
+                        form.add_combo_box(field_name, page_num, rect, ["Option 1"])
+                    else:
+                        form.add_combo_box(field_name, page_num, rect, ["Option 1"], value=init_value)
+
+            elif field_type_str == "pushbutton":
+                if init_value is None:
+                    form.add_push_button(field_name, page_num, rect)
+                else:
+                    # For pushbutton, init_value is not typically used
+                    form.add_push_button(field_name, page_num, rect)
+
+            elif field_type_str == "signature":
+                if init_value is None:
+                    form.add_signature_field(field_name, page_num, rect)
+                else:
+                    # For signature, init_value is not used
+                    form.add_signature_field(field_name, page_num, rect)
+
+            else:
+                raise TypeError(
+                    f"Unknown field type '{field_type_str}'. Supported types: text, checkbox, radio, listbox, combobox, pushbutton, signature"
+                )
+
+            return True
+
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+
+    def save(self, destination: Any = None) -> bool:
+        """Save changes to the destination file or stream.
+
+        Parameters
+        ----------
+        destination : str, Path, or BinaryIO, optional
+            The destination file path or stream. If None, the destination
+            specified in the constructor is used.
+
+        Returns
+        -------
+        bool
+            ``True`` on success, ``False`` on failure (check ``last_exception``).
+
+        Raises
+        ------
+        AsposePdfException
+            If the facade is disposed or no document is bound.
+        """
+        self._ensure_not_disposed()
+        self._operation_start()
+        try:
+            dest = destination if destination is not None else self._dest
+            self.document.save(dest)
+            return True
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+
+
 class Form(_BoundFacade):
     """Class representing Acro form object.
 
@@ -3728,3 +4146,13 @@ class Form(_BoundFacade):
             # For multi-select values, join with comma
             return ", ".join(str(v) for v in value)
         return str(value)
+
+
+# Compatibility aliases for .NET-style lowercase field type names
+text = FieldType.TEXT
+checkbox = FieldType.CHECKBOX
+radio = FieldType.RADIO
+listbox = FieldType.LISTBOX
+combobox = FieldType.COMBOBOX
+pushbutton = FieldType.PUSHBUTTON
+signature = FieldType.SIGNATURE

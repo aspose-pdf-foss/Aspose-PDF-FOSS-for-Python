@@ -43,6 +43,7 @@ from .exceptions import (
     UnsupportedFeatureException,
 )
 from .facades import (
+    FormEditor,
     PdfAnnotationEditor,
     PdfBookmarkEditor,
     PdfConverter,
@@ -270,6 +271,7 @@ __all__ = [
     "FontStyles",
     "FontSubstitutionOptions",
     "Form",
+    "FormEditor",
     "FormFiller",
     "FormFillerOptions",
     "FormType",
