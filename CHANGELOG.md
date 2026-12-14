@@ -9,6 +9,12 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add `is_regular_expression_used` parameter to `TextSearchOptions`.** Added `is_regular_expression_used` keyword argument as an alias for the library's `is_regular_expression` parameter, matching Aspose.PDF for Python via .NET's API. Code written for Aspose.PDF for Python via .NET (e.g., `TextSearchOptions(is_regular_expression_used=True)`) can now run unchanged. Existing code using `is_regular_expression` continues to work unchanged.
+
+- **Add `TextSearchOptions(rectangle)` form for .NET compatibility.** Added support for passing a `Rectangle` as the first positional argument. This enables code written for Aspose.PDF for Python via .NET (e.g., `TextSearchOptions(ap.Rectangle(0, 0, 842, 250, True))`) to run unchanged. This is a new form not previously supported by the library.
+
+- **Change signature of `TextSearchOptions.__init__`.** The `is_regular_expression` and `is_regular_expression_used` parameters are now keyword-only. Code that passed these as positional arguments (e.g., `TextSearchOptions(True, False)`) will now raise TypeError. Existing code using keyword arguments continues to work unchanged.
+
 - **Add `TextFragment.page` property.** Added `page` property to `TextFragment` class. The property returns the :class:`~aspose_pdf.pages.Page` object that contains the fragment, or ``None`` when the fragment was created without a page reference. This enables code written for Aspose.PDF for Python via .NET (e.g., `print("Page:", fragment.page.number)`) to run unchanged. Existing code using `TextFragment` continues to work unchanged.
 
 - **Add `TaggedContent.set_title` and `TaggedContent.set_language` methods.** Added `set_title(title)` and `set_language(language)` methods to `TaggedContent` class. These methods set the document's title and default natural language respectively, matching Aspose.PDF for Python via .NET's API. Code written for Aspose.PDF for Python via .NET (e.g., `tagged_content.set_title("Document Title")`) can now run unchanged. Existing code using `Document.title` and `Document.language` continues to work unchanged.

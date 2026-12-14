@@ -864,8 +864,20 @@ class TextSearchOptions:
 
     Parameters
     ----------
-    is_regular_expression : bool
+    first_arg : bool or Rectangle or None
+        When a ``bool``, sets ``is_regular_expression`` to that value.
+        When a ``Rectangle``, sets the ``rectangle`` to search within.
+        When ``None``, uses default values.
+    is_regular_expression : bool, keyword-only
         When ``True`` the phrase is treated as a regular expression.
+        This parameter is kept for backward compatibility with the library's
+        original API. Cannot be passed as a positional argument.
+    is_regular_expression_used : bool, keyword-only
+        When ``True`` the phrase is treated as a regular expression.
+        This parameter is provided for compatibility with Aspose.PDF for
+        Python via .NET. When both ``is_regular_expression`` and
+        ``is_regular_expression_used`` are specified, ``is_regular_expression_used``
+        takes precedence.
     case_sensitive : bool
         When ``False`` the search ignores letter case.  Defaults to ``True``.
     limit_to_page_bounds : bool
@@ -890,16 +902,66 @@ class TextSearchOptions:
 
     def __init__(
         self,
-        is_regular_expression: bool = False,
+        first_arg: Any | None = None,
         *,
+        is_regular_expression: bool | None = None,
+        is_regular_expression_used: bool | None = None,
         case_sensitive: bool = True,
         limit_to_page_bounds: bool = False,
         rectangle: Any | None = None,
     ) -> None:
-        self.is_regular_expression: bool = is_regular_expression
+        # Import Rectangle for type checking
+        # Note: Rectangle is from aspose_pdf.forms for compatibility with Aspose.PDF for Python via .NET
+        from .forms import Rectangle as RectangleClass
+
+        # Handle the first positional argument which could be:
+        # 1. A bool for is_regular_expression (library's original form)
+        # 2. A Rectangle for rectangle (.NET form: TextSearchOptions(rectangle))
+        # When it's a Rectangle, we also support TextSearchOptions(rectangle, is_regular_expression_used)
+        if isinstance(first_arg, bool):
+            # First positional is a bool: is_regular_expression (library form)
+            if is_regular_expression_used is not None:
+                self.is_regular_expression: bool = is_regular_expression_used
+            elif is_regular_expression is not None:
+                self.is_regular_expression: bool = is_regular_expression
+            else:
+                self.is_regular_expression: bool = first_arg
+        elif isinstance(first_arg, RectangleClass):
+            # First positional is a Rectangle: rectangle (.NET form)
+            self.is_regular_expression: bool = False  # default when first arg is rectangle
+            if rectangle is not None:
+                raise TypeError(
+                    "rectangle specified twice: as positional argument and as keyword"
+                )
+            self.rectangle: Any | None = first_arg
+            # Also handle TextSearchOptions(rectangle, is_regular_expression_used)
+            if is_regular_expression_used is not None:
+                self.is_regular_expression: bool = is_regular_expression_used
+        elif first_arg is None:
+            # No positional argument
+            if is_regular_expression_used is not None:
+                self.is_regular_expression: bool = is_regular_expression_used
+            elif is_regular_expression is not None:
+                self.is_regular_expression: bool = is_regular_expression
+            else:
+                self.is_regular_expression: bool = False
+        else:
+            # Unknown first positional argument type
+            raise TypeError(
+                f"TextSearchOptions() first positional argument must be bool or Rectangle, got {type(first_arg).__name__}"
+            )
+        # Set default values for all attributes to ensure they always exist
+        self.is_regular_expression: bool
         self.case_sensitive: bool = case_sensitive
         self.limit_to_page_bounds: bool = limit_to_page_bounds
-        self.rectangle: Any | None = rectangle
+        self.rectangle: Any | None
+        # Only set rectangle from keyword if it was explicitly provided
+        # (it may have been set from first_arg already)
+        if rectangle is not None:
+            self.rectangle = rectangle
+        elif not hasattr(self, "rectangle"):
+            # Ensure rectangle attribute exists even if not set above
+            self.rectangle = None
 
     def __repr__(self) -> str:
         return (

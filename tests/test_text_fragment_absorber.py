@@ -762,6 +762,29 @@ class TestTextSearchOptions:
         result["limit_to_page_bounds"] = False
         assert opts.limit_to_page_bounds is True
 
+    def test_is_regular_expression_used_keyword(self):
+        """TextSearchOptions(is_regular_expression_used=True) works for .NET compatibility."""
+        opts = TextSearchOptions(is_regular_expression_used=True)
+        assert opts.is_regular_expression is True
+
+    def test_is_regular_expression_used_positional_bool(self):
+        """TextSearchOptions(True) with is_regular_expression_used as keyword."""
+        opts = TextSearchOptions(True, is_regular_expression_used=False)
+        assert opts.is_regular_expression is False
+
+    def test_is_regular_expression_used_precedence(self):
+        """is_regular_expression_used takes precedence over is_regular_expression."""
+        opts = TextSearchOptions(is_regular_expression=True, is_regular_expression_used=False)
+        assert opts.is_regular_expression is False
+
+    def test_positional_rectangle_and_is_regular_expression_used(self):
+        """TextSearchOptions(rectangle, is_regular_expression_used) for .NET compatibility."""
+        from aspose_pdf import Rectangle
+        rect = Rectangle(0, 0, 842, 250, True)
+        opts = TextSearchOptions(rect, is_regular_expression_used=True)
+        assert opts.is_regular_expression is True
+        assert opts.rectangle is rect
+
 
 # ---------------------------------------------------------------------------
 # TextAbsorber text_search_options property
