@@ -9,6 +9,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add `TextFragment.page` property.** Added `page` property to `TextFragment` class. The property returns the :class:`~aspose_pdf.pages.Page` object that contains the fragment, or ``None`` when the fragment was created without a page reference. This enables code written for Aspose.PDF for Python via .NET (e.g., `print("Page:", fragment.page.number)`) to run unchanged. Existing code using `TextFragment` continues to work unchanged.
+
 - **Add `TaggedContent.set_title` and `TaggedContent.set_language` methods.** Added `set_title(title)` and `set_language(language)` methods to `TaggedContent` class. These methods set the document's title and default natural language respectively, matching Aspose.PDF for Python via .NET's API. Code written for Aspose.PDF for Python via .NET (e.g., `tagged_content.set_title("Document Title")`) can now run unchanged. Existing code using `Document.title` and `Document.language` continues to work unchanged.
 
 - **Add `TaggedContent.create_*_element()` convenience methods.** Added `create_sect_element()`, `create_header_element(level)`, `create_paragraph_element()`, `create_span_element()`, `create_link_element()`, `create_figure_element()`, and `create_note_element()` methods to `TaggedContent` class. These methods provide convenient shortcuts for creating common structure elements, matching Aspose.PDF for Python via .NET's API. Code written for Aspose.PDF for Python via .NET (e.g., `tagged_content.create_header_element(1)`) can now run unchanged. The existing `add_element(structure_type)` method remains available for creating any structure type. Existing code using `add_element()` continues to work unchanged.

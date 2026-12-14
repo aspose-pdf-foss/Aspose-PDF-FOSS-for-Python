@@ -452,6 +452,13 @@ class TextFragment:
         The position of the text on the page. ``None`` when the fragment could
         not be placed. This property is provided for compatibility with
         Aspose.PDF for Python via .NET.
+    page : Page or None
+        The :class:`~aspose_pdf.pages.Page` object that contains the fragment.
+        ``None`` when the fragment was created without a page reference
+        (e.g., for fragments collected from an in-memory string or detached
+        fragments without geometry). This property is provided for compatibility
+        with Aspose.PDF for Python via .NET. When available, ``fragment.page.number``
+        returns the one-based page number.
     """
 
     page_index: int
@@ -463,6 +470,7 @@ class TextFragment:
     font_name: str | None = None
     font_size: float | None = None
     color: tuple[float, float, float] | None = None
+    _page: Any = field(default=None, init=False, repr=False, compare=False)
     _editor: Any = field(default=None, init=False, repr=False, compare=False)
     _replace_options: Any = field(default=None, init=False, repr=False, compare=False)
     # Backing fields for text_state properties
@@ -753,6 +761,46 @@ class TextFragment:
         if self._replace_options is None:
             self._replace_options = TextReplaceOptions()
         return self._replace_options
+
+    @property
+    def page(self) -> Any | None:
+        """Get the page that contains the text fragment.
+
+        Returns the :class:`~aspose_pdf.pages.Page` object that contains this
+        fragment, or ``None`` when the fragment was created without a page
+        reference (e.g., for detached fragments or fragments collected from
+        an in-memory string without geometry).
+
+        This property is provided for compatibility with Aspose.PDF for
+        Python via .NET. When available, ``fragment.page.number`` returns the
+        one-based page number.
+
+        Examples
+        --------
+       ::
+
+            fragment = absorber.text_fragments[0]
+            if fragment.page is not None:
+                print("Page:", fragment.page.number)
+        """
+        return self._page
+
+    @page.setter
+    def page(self, value: Any | None) -> None:
+        """Set the page that contains the text fragment.
+
+        Assigning a :class:`~aspose_pdf.pages.Page` object to this property
+        establishes the relationship between the fragment and its page.
+
+        This property is provided for compatibility with Aspose.PDF for
+        Python via .NET.
+
+        Parameters
+        ----------
+        value
+            The page object, or ``None`` to clear the page reference.
+        """
+        self._page = value
 
     def __repr__(self) -> str:
         where = "" if self.rect is None else f", rect={tuple(round(v, 2) for v in self.rect)}"
@@ -1220,6 +1268,8 @@ class TextFragmentAbsorber:
                     start=match.start(),
                     end=match.end(),
                 )
+                if page is not None:
+                    frag.page = page
                 self._text_fragments.append(frag)
                 self._regex_results.append(RegexResult(match, page_index))
 
@@ -1238,14 +1288,15 @@ class TextFragmentAbsorber:
                 if idx == -1:
                     break
                 matched_text = text[idx : idx + len(self.phrase)]
-                self._text_fragments.append(
-                    TextFragment(
-                        page_index=page_index,
-                        text=matched_text,
-                        start=idx,
-                        end=idx + len(matched_text),
-                    )
+                frag = TextFragment(
+                    page_index=page_index,
+                    text=matched_text,
+                    start=idx,
+                    end=idx + len(matched_text),
                 )
+                if page is not None:
+                    frag.page = page
+                self._text_fragments.append(frag)
                 pos = idx + 1  # allow overlapping matches
 
         else:
@@ -1258,14 +1309,15 @@ class TextFragmentAbsorber:
                     line_start = text.find(stripped, offset)
                     if line_start == -1:
                         line_start = offset
-                    self._text_fragments.append(
-                        TextFragment(
-                            page_index=page_index,
-                            text=stripped,
-                            start=line_start,
-                            end=line_start + len(stripped),
-                        )
+                    frag = TextFragment(
+                        page_index=page_index,
+                        text=stripped,
+                        start=line_start,
+                        end=line_start + len(stripped),
                     )
+                    if page is not None:
+                        frag.page = page
+                    self._text_fragments.append(frag)
                 offset += len(line) + 1  # +1 for '\n'
 
         fragments = self._text_fragments[first:]
