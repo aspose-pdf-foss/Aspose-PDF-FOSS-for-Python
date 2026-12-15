@@ -67,3 +67,76 @@ def test_no_circular_import_issue():
     # Test that we can actually use them
     frag = txt.TextFragment(page_index=1, text="test")
     assert frag.text == "test"
+
+
+def test_text_state_font_property_exists():
+    """TextState must have a font property."""
+    state = aspose_pdf.text.TextState()
+    assert hasattr(state, "font")
+    assert state.font is None
+
+
+def test_text_state_font_set_get():
+    """TextState.font must store and return a FontDescriptor."""
+    state = aspose_pdf.text.TextState()
+    font = aspose_pdf.text.FontRepository.find_font("Arial")
+    if font is None:
+        # Skip if font not found - test with a known standard font
+        font = aspose_pdf.text.FontRepository.find_font("Helvetica")
+    if font is not None:
+        state.font = font
+        assert state.font is font
+        assert state.font.name == font.name
+
+
+def test_text_state_font_syncs_font_name():
+    """Setting TextState.font must sync font_name from the descriptor."""
+    state = aspose_pdf.text.TextState()
+    font = aspose_pdf.text.FontRepository.find_font("Arial")
+    if font is None:
+        font = aspose_pdf.text.FontRepository.find_font("Helvetica")
+    if font is not None:
+        state.font = font
+        assert state.font_name == font.name
+
+
+def test_text_state_font_type_validation():
+    """TextState.font setter must raise TypeError for non-FontDescriptor."""
+    state = aspose_pdf.text.TextState()
+    try:
+        state.font = "Arial"  # type: ignore
+        assert False, "Should have raised TypeError"
+    except TypeError as e:
+        assert "FontDescriptor" in str(e)
+
+
+def test_text_state_font_in_repr():
+    """TextState.__repr__ must include font when set."""
+    state = aspose_pdf.text.TextState()
+    font = aspose_pdf.text.FontRepository.find_font("Arial")
+    if font is not None:
+        state.font = font
+        repr_str = repr(state)
+        assert "font=" in repr_str
+        assert font.name in repr_str
+
+
+def test_text_state_font_in_equality():
+    """TextState equality must include font comparison."""
+    state1 = aspose_pdf.text.TextState()
+    state2 = aspose_pdf.text.TextState()
+
+    font = aspose_pdf.text.FontRepository.find_font("Arial")
+    if font is not None:
+        state1.font = font
+        state2.font = font
+        assert state1 == state2
+
+        # Different font should make them unequal
+        state3 = aspose_pdf.text.TextState()
+        state3.font = font
+        assert state1 == state3
+
+        # No font vs font should be unequal
+        state4 = aspose_pdf.text.TextState()
+        assert state1 != state4

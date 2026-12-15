@@ -23,6 +23,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from aspose_pdf.font_registry import FontDescriptor
 from aspose_pdf.font_repository import FontRepository
 
 if TYPE_CHECKING:
@@ -249,6 +250,10 @@ class TextState:
         The font style as a constant from :class:`FontStyles`.
     word_spacing : float
         The word spacing in points applied to text. Default is 0.0.
+    font : FontDescriptor or None
+        The font descriptor of the text. When set, extracts ``font_name`` from
+        the descriptor's ``name`` attribute. When get, returns the stored
+        :class:`FontDescriptor` or ``None``.
     """
 
     def __init__(
@@ -261,7 +266,23 @@ class TextState:
         rise: float = 0.0,
         font_style: int = FontStyles.REGULAR,
         word_spacing: float = 0.0,
+        font: FontDescriptor | None = None,
     ) -> None:
+        """Initialize a TextState instance.
+
+        Args:
+            superscript: ``True`` if the text is formatted as superscript.
+            subscript: ``True`` if the text is formatted as subscript.
+            font_name: The name of the font used for the text.
+            font_size: The size of the font in points.
+            color: The color of the text as ``(r, g, b)`` with values 0..1.
+            rise: The vertical offset of the text from the baseline.
+            font_style: The font style as a constant from :class:`FontStyles`.
+            word_spacing: The word spacing in points applied to text.
+            font: A :class:`FontDescriptor` representing the font to use.
+                Setting this also updates :attr:`font_name` from
+                ``font.name``.
+        """
         self.superscript: bool = superscript
         self.subscript: bool = subscript
         self.font_name: str | None = font_name
@@ -271,6 +292,9 @@ class TextState:
         self.font_style = font_style  # Validation happens in setter
         self._word_spacing: float = 0.0
         self.word_spacing = word_spacing
+        self._font: FontDescriptor | None = None
+        if font is not None:
+            self.font = font
 
     @property
     def font_style(self) -> int:
@@ -327,12 +351,53 @@ class TextState:
             raise ValueError("word_spacing must be a finite number")
         self._word_spacing = float(value)
 
+    @property
+    def font(self) -> FontDescriptor | None:
+        """Get or set font of the text.
+
+        Returns the current :class:`FontDescriptor` that represents the font
+        used for text rendering, or ``None`` if no font is set.
+
+        When setting a :class:`FontDescriptor`, the ``font_name`` attribute
+        is automatically extracted from the descriptor's ``name`` property.
+        This allows compatibility with code written for Aspose.PDF for
+        Python via .NET where ``TextState.font`` is assigned a font object.
+
+        Example:
+            >>> state = TextState()
+            >>> font = FontRepository.find_font("Arial")
+            >>> state.font = font  # font_name is synced from font.name
+
+        Returns:
+            The stored :class:`FontDescriptor`, or ``None`` if no font
+            descriptor has been set.
+        """
+        return self._font
+
+    @font.setter
+    def font(self, value: FontDescriptor) -> None:
+        """Set font with a :class:`FontDescriptor`.
+
+        Args:
+            value: A :class:`FontDescriptor` object representing the font
+                to use for text rendering. The ``font_name`` attribute is
+                extracted from ``value.name``.
+
+        Raises:
+            TypeError: If ``value`` is not a :class:`FontDescriptor`.
+        """
+        if not isinstance(value, FontDescriptor):
+            raise TypeError(f"font must be a FontDescriptor, got {type(value).__name__}")
+        self._font = value
+        # Sync font_name from the descriptor for compatibility
+        self.font_name = value.name
+
     def __repr__(self) -> str:
         return (
             f"TextState(superscript={self.superscript}, subscript={self.subscript}, "
             f"font_name={self.font_name!r}, font_size={self.font_size}, "
             f"color={self.color}, rise={self.rise}, font_style={self.font_style}, "
-            f"word_spacing={self.word_spacing})"
+            f"word_spacing={self.word_spacing}, font={self._font!r})"
         )
 
     def __eq__(self, other: object) -> bool:
@@ -347,6 +412,7 @@ class TextState:
             and self.rise == other.rise
             and self.font_style == other.font_style
             and self.word_spacing == other.word_spacing
+            and self._font == other._font
         )
 
 
