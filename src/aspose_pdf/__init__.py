@@ -84,6 +84,7 @@ from .forms import (
     UnsignedContent,
     UnsignedContentAbsorber,
 )
+from .html import HtmlSaveOptions
 from .image_resolution import ImageResolutionIssue
 from .images import Image
 from .interactive import (
@@ -286,6 +287,7 @@ __all__ = [
     "HideAction",
     "HighlightAnnotation",
     "HorizontalAlignment",
+    "HtmlSaveOptions",
     "Image",
     "ImageResolutionIssue",
     "ImageStamp",

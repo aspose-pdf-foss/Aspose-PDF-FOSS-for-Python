@@ -9,6 +9,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add `HtmlSaveOptions` class to top-level module.** Added `HtmlSaveOptions` to the public `aspose_pdf` module. Code written for Aspose.PDF for Python via .NET (e.g., `save_options = ap.HtmlSaveOptions()`) can now access the class at the top level. Existing code using `aspose_pdf.html.HtmlSaveOptions` continues to work unchanged.
+
 - **Add `BorderInfo` class and `BorderSide` enumeration.** Added `BorderInfo` class to represent borders for graphics elements, and `BorderSide` enumeration to define border sides. The class supports constructors matching Aspose.PDF for Python via .NET's API: `BorderInfo()`, `BorderInfo(border_side)`, `BorderInfo(border_side, border_width)`, `BorderInfo(border_side, border_color)`, `BorderInfo(border_side, border_width, border_color)`. This enables code written for Aspose.PDF for Python via .NET (e.g., `table.border = ap.BorderInfo(ap.BorderSide.ALL, 5, ap.Color.light_gray)`) to run unchanged. Existing code using tables continues to work unchanged.
 
 - **Add `BorderInfo` properties to `Table` class.** Added `border` and `default_cell_border` properties to `Table` class. These properties get or set `BorderInfo` instances for the table's border and default cell border respectively. This enables code written for Aspose.PDF for Python via .NET (e.g., `table.border = ap.BorderInfo(...)`, `table.default_cell_border = ap.BorderInfo(...)`) to run unchanged. Existing code using table border properties continues to work unchanged.

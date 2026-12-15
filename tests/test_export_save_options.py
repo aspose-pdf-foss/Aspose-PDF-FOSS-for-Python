@@ -343,3 +343,13 @@ def test_a_failed_write_leaves_the_file_it_was_replacing(tmp_path, monkeypatch, 
     assert target.read_bytes() == b"the previous file"
     assert target.with_suffix(".png").read_bytes() == b"the previous file"
     assert not [p for p in tmp_path.iterdir() if p.name.endswith(".tmp")]
+
+
+def test_html_save_options_is_accessible_from_top_level_module():
+    """HtmlSaveOptions must be available as aspose_pdf.HtmlSaveOptions."""
+    import aspose_pdf
+
+    assert hasattr(aspose_pdf, "HtmlSaveOptions")
+    assert aspose_pdf.HtmlSaveOptions is aspose_pdf.html.HtmlSaveOptions
+    options = aspose_pdf.HtmlSaveOptions()
+    assert isinstance(options, aspose_pdf.html.HtmlSaveOptions)
