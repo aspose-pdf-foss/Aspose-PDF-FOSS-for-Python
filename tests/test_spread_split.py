@@ -245,11 +245,11 @@ def test_page_annotations_have_independent_threads_on_both_halves():
                 first[0].contents == "Note"
                 and source.pages[1].annotations[0].contents == "Note"
             )
-            for annotations in (first, second):
-                assert annotations[1].in_reply_to.contents == annotations[0].contents
+            for annots in (first, second):
+                assert annots[1].in_reply_to.contents == annots[0].contents
                 assert (
-                    annotations[0].popup.parent_annotation.contents
-                    == annotations[0].contents
+                    annots[0].popup.parent_annotation.contents
+                    == annots[0].contents
                 )
             assert len(result.export_annotations_xfdf()) > 0
             with Document(_bytes(result)) as reopened:

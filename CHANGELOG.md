@@ -250,6 +250,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `test_page_annotations_have_independent_threads_on_both_halves` no longer shadows the `annotations` import with a loop variable. The loop variable was renamed from `annotations` to `annots` to avoid triggering the Ruff F402 lint error.
+
 - `FormEditor.add_field` now correctly handles the 6-argument signature with options but no init_value. Calling `add_field('listbox', 'name', 1, 50, 700, 250, 740, ['a','b'])` now correctly interprets `['a','b']` as the options list and leaves `init_value` as `None`, matching the documented traditional signature `page_num, llx, lly, urx, ury, options`. Previously, the options list was incorrectly treated as the init_value.
 - `Matrix.multiply` now correctly composes translation components using the affine matrix multiplication formula `e = e1*a2 + f1*c2 + e2` and `f = e1*b2 + f1*d2 + f2` instead of simple addition. This fixes misplaced content when combining scaling and translation matrices, matching the behavior of `stamps.multiply` for all affine matrices.
 
