@@ -15,6 +15,7 @@ from aspose_pdf.annotations import (
     EmbeddedFileCollection,
 )
 from aspose_pdf.color import ColorValue
+from aspose_pdf.drawing import _ParagraphsCollection
 from aspose_pdf.exceptions import AsposePdfException, PdfValidationException
 from aspose_pdf.image_resolution import ImageResolutionIssue
 from aspose_pdf.images import Image
@@ -173,7 +174,7 @@ class Page:
     # taken and quietly lost. These objects are rebuilt on demand -- ``pages[1]``
     # hands back a new one each time -- so an attribute set on a misspelling used
     # to vanish before the next statement, with the document saved unchanged.
-    __slots__ = ("_annotations", "_document", "_index")
+    __slots__ = ("_annotations", "_document", "_index", "_paragraphs")
 
     def __init__(self, document: Document, index: int):
         self._document = document
@@ -228,6 +229,19 @@ class Page:
         if not hasattr(self, "_annotations"):
             self._annotations = AnnotationCollection(self)
         return self._annotations
+
+    @property
+    def paragraphs(self) -> _ParagraphsCollection:
+        """Get the collection of paragraph-like elements on the page.
+
+        This collection holds graphics elements like :class:`~aspose_pdf.drawing.Graph`
+        that can be added to the page.
+        """
+        self._document._ensure_not_disposed()
+        if not hasattr(self, "_paragraphs"):
+            from aspose_pdf.drawing import _ParagraphsCollection
+            self._paragraphs = _ParagraphsCollection(self)
+        return self._paragraphs
 
     @property
     def stamp_count(self) -> int:

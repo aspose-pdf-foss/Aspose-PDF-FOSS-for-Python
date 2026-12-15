@@ -36,6 +36,7 @@ from .comparison import ChangeType, ContentChange, DocumentComparison
 from .destinations import NamedDestinationCollection
 from .document import Document
 from .document_fonts import DocumentFont
+from .drawing import BoundsCheckMode
 from .exceptions import (
     FontEmbeddingException,
     PdfResourceLimitException,
@@ -231,6 +232,7 @@ __all__ = [
     "AutoLinkResult",
     "BorderInfo",
     "BorderSide",
+    "BoundsCheckMode",
     "ByteArrayDataSource",
     "CaretAnnotation",
     "Cell",
