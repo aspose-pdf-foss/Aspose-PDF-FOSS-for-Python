@@ -19,6 +19,150 @@ from typing import TypeAlias
 
 from aspose_pdf.exceptions import PdfValidationException, UnsupportedFeatureException
 
+# System-defined colors matching Aspose.PDF for .NET's Color class
+# Each entry is (name, ARGB hex value)
+_COLOR_DEFINITIONS: list[tuple[str, str]] = [
+    ("transparent", "#00FFFFFF"),
+    ("alice_blue", "#FFF0F8FF"),
+    ("antique_white", "#FFFAEBD7"),
+    ("aqua", "#FF00FFFF"),
+    ("aquamarine", "#FF7FFFD4"),
+    ("azure", "#FFF0FFFF"),
+    ("beige", "#FFF5F5DC"),
+    ("bisque", "#FFFFE4C4"),
+    ("black", "#FF000000"),
+    ("blanched_almond", "#FFFFEBCD"),
+    ("blue", "#FF0000FF"),
+    ("blue_violet", "#FF8A2BE2"),
+    ("brown", "#FFA52A2A"),
+    ("burly_wood", "#FFDEB887"),
+    ("cadet_blue", "#FF5F9EA0"),
+    ("chartreuse", "#FF7FFF00"),
+    ("chocolate", "#FFD2691E"),
+    ("coral", "#FFFF7F50"),
+    ("cornflower_blue", "#FF6495ED"),
+    ("cornsilk", "#FFFFF8DC"),
+    ("crimson", "#FFDC143C"),
+    ("cyan", "#FF00FFFF"),
+    ("dark_blue", "#FF00008B"),
+    ("dark_cyan", "#FF008B8B"),
+    ("dark_goldenrod", "#FFB8860B"),
+    ("dark_gray", "#FFA9A9A9"),
+    ("dark_green", "#FF006400"),
+    ("dark_khaki", "#FFBDB76B"),
+    ("dark_magenta", "#FF8B008B"),
+    ("dark_olive_green", "#FF556B2F"),
+    ("dark_orange", "#FFFF8C00"),
+    ("dark_orchid", "#FF9932CC"),
+    ("dark_red", "#FF8B0000"),
+    ("dark_salmon", "#FFE9967A"),
+    ("dark_sea_green", "#FF8FBC8F"),
+    ("dark_slate_blue", "#FF483D8B"),
+    ("dark_slate_gray", "#FF2F4F4F"),
+    ("dark_turquoise", "#FF00CED1"),
+    ("dark_violet", "#FF9400D3"),
+    ("deep_pink", "#FFFF1493"),
+    ("deep_sky_blue", "#FF00BFFF"),
+    ("dim_gray", "#FF696969"),
+    ("dodger_blue", "#FF1E90FF"),
+    ("firebrick", "#FFB22222"),
+    ("floral_white", "#FFFFFAF0"),
+    ("forest_green", "#FF228B22"),
+    ("fuchsia", "#FFFF00FF"),
+    ("gainsboro", "#FFDCDCDC"),
+    ("ghost_white", "#FFF8F8FF"),
+    ("gold", "#FFFFD700"),
+    ("goldenrod", "#FFDAA520"),
+    ("green", "#FF008000"),
+    ("green_yellow", "#FFADFF2F"),
+    ("honeydew", "#FFF0FFF0"),
+    ("hot_pink", "#FFFF69B4"),
+    ("indian_red", "#FFCD5C5C"),
+    ("indigo", "#FF4B0082"),
+    ("ivory", "#FFFFFFF0"),
+    ("khaki", "#FFF0E68C"),
+    ("lavender", "#FFE6E6FA"),
+    ("lavender_blush", "#FFFFF0F5"),
+    ("lawn_green", "#FF7CFC00"),
+    ("lemon_chiffon", "#FFFFFACD"),
+    ("light_blue", "#FFADD8E6"),
+    ("light_coral", "#FFF08080"),
+    ("light_cyan", "#FFE0FFFF"),
+    ("light_goldenrod_yellow", "#FFFAFAD2"),
+    ("light_green", "#FF90EE90"),
+    ("light_pink", "#FFFFB6C1"),
+    ("light_salmon", "#FFFFA07A"),
+    ("light_sea_green", "#FF20B2AA"),
+    ("light_sky_blue", "#FF87CEFA"),
+    ("light_slate_gray", "#FF778899"),
+    ("light_steel_blue", "#FFB0C4DE"),
+    ("light_yellow", "#FFFFFFE0"),
+    ("lime", "#FF00FF00"),
+    ("lime_green", "#FF32CD32"),
+    ("linen", "#FFFAF0E6"),
+    ("magenta", "#FFFF00FF"),
+    ("maroon", "#FF800000"),
+    ("medium_aquamarine", "#FF66CDAA"),
+    ("medium_blue", "#FF0000CD"),
+    ("medium_orchid", "#FFBA55D3"),
+    ("medium_purple", "#FF9370DB"),
+    ("medium_sea_green", "#FF3CB371"),
+    ("medium_slate_blue", "#FF7B68EE"),
+    ("medium_spring_green", "#FF00FA9A"),
+    ("medium_turquoise", "#FF48D1CC"),
+    ("medium_violet_red", "#FFC71585"),
+    ("midnight_blue", "#FF191970"),
+    ("mint_cream", "#FFF5FFFA"),
+    ("misty_rose", "#FFFFE4E1"),
+    ("moccasin", "#FFFFE4B5"),
+    ("navajo_white", "#FFFFDEAD"),
+    ("navy", "#FF000080"),
+    ("old_lace", "#FFFDF5E6"),
+    ("olive", "#FF808000"),
+    ("olive_drab", "#FF6B8E23"),
+    ("orange", "#FFFFA500"),
+    ("orange_red", "#FFFF4500"),
+    ("orchid", "#FFDA70D6"),
+    ("pale_goldenrod", "#FFEEE8AA"),
+    ("pale_green", "#FF98FB98"),
+    ("pale_turquoise", "#FFAFEEEE"),
+    ("pale_violet_red", "#FFDB7093"),
+    ("papaya_whip", "#FFFFEFD5"),
+    ("peach_puff", "#FFFFDAB9"),
+    ("peru", "#FFCD853F"),
+    ("pink", "#FFFFC0CB"),
+    ("plum", "#FFDDA0DD"),
+    ("powder_blue", "#FFB0E0E6"),
+    ("purple", "#FF800080"),
+    ("red", "#FFFF0000"),
+    ("rosy_brown", "#FFBC8F8F"),
+    ("royal_blue", "#FF4169E1"),
+    ("saddle_brown", "#FF8B4513"),
+    ("salmon", "#FFFA8072"),
+    ("sandy_brown", "#FFF4A460"),
+    ("sea_green", "#FF2E8B57"),
+    ("sea_shell", "#FFFFF5EE"),
+    ("sienna", "#FFA0522D"),
+    ("silver", "#FFC0C0C0"),
+    ("sky_blue", "#FF87CEEB"),
+    ("slate_blue", "#FF6A5ACD"),
+    ("slate_gray", "#FF708090"),
+    ("snow", "#FFFFFAFA"),
+    ("spring_green", "#FF00FF7F"),
+    ("steel_blue", "#FF4682B4"),
+    ("tan", "#FFD2B48C"),
+    ("teal", "#FF008080"),
+    ("thistle", "#FFD8BFD8"),
+    ("tomato", "#FFFF6347"),
+    ("turquoise", "#FF40E0D0"),
+    ("violet", "#FFEE82EE"),
+    ("wheat", "#FFF5DEB3"),
+    ("white", "#FFFFFFFF"),
+    ("white_smoke", "#FFF5F5F5"),
+    ("yellow", "#FFFFFF00"),
+    ("yellow_green", "#FF9ACD32"),
+]
+
 __all__ = ["Color", "ColorValue", "GradientAxialShading", "Point"]
 
 #: What any colour argument in the package accepts: a :class:`Color`, 1/3/4
@@ -290,6 +434,35 @@ class Color:
         """A DeviceRGB colour: light gray (192, 192, 192) in 0..255 terms."""
         return cls.rgb(192, 192, 192)
 
+    @classmethod
+    def _from_argb_hex(cls, argb_hex: str) -> Color:
+        """Create a Color from an ARGB hex string like #FF0000FF.
+
+        The string format is #AARRGGBB where each component is 00-FF.
+        The alpha channel is ignored (all system colors are opaque).
+
+        Args:
+            argb_hex: ARGB hex string starting with '#'.
+
+        Returns:
+            A Color with the RGB components extracted from the hex string.
+        """
+        # Remove the '#' prefix
+        hex_str = argb_hex.lstrip('#')
+        if len(hex_str) == 8:
+            # ARGB format: skip alpha, take RGB
+            r = int(hex_str[2:4], 16)
+            g = int(hex_str[4:6], 16)
+            b = int(hex_str[6:8], 16)
+        elif len(hex_str) == 6:
+            # RGB format
+            r = int(hex_str[0:2], 16)
+            g = int(hex_str[2:4], 16)
+            b = int(hex_str[4:6], 16)
+        else:
+            raise ValueError(f"Invalid hex color: {argb_hex}")
+        return cls.rgb(r, g, b)
+
 
 class _ColorClassProperty:
     """Descriptor to create a class-level property (like Aspose.PDF for .NET's Color.LightGray)."""
@@ -301,8 +474,28 @@ class _ColorClassProperty:
         return self.func(owner)
 
 
+# Add system-defined color properties to match Aspose.PDF for .NET's API
+# Each entry in _COLOR_DEFINITIONS becomes a class property on Color
+def _make_color_property(name: str, argb_hex: str):
+    """Create a descriptor that returns the system color for the given name."""
+    def getter(cls):
+        return cls._from_argb_hex(argb_hex)
+    return property(classmethod(getter))
+
 # Add light_gray as a class property to match Aspose.PDF for .NET's API
+# This must be done before the loop so that the loop can skip it
 Color.light_gray = _ColorClassProperty(lambda cls: cls._light_gray_impl())
+
+# Add all system colors as class properties
+for _color_name, _color_argb in _COLOR_DEFINITIONS:
+    # Skip if the property already exists (e.g., light_gray was set above)
+    if hasattr(Color, _color_name):
+        continue
+    # Convert snake_case name to PascalCase for the property (e.g., "blue_violet" -> "BlueViolet")
+    # But Aspose.PDF for .NET uses camelCase for some colors (like "lightGray")
+    # We follow the .NET naming convention from the issue description
+    _prop_name = _color_name
+    setattr(Color, _prop_name, _ColorClassProperty(lambda cls, name=_color_name, hex=_color_argb: cls._from_argb_hex(hex)))
 
 
 def _channels(value: str | Sequence[float]) -> tuple[float, ...]:

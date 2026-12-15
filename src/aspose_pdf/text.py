@@ -23,6 +23,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from aspose_pdf.color import Color
 from aspose_pdf.font_registry import FontDescriptor
 from aspose_pdf.font_repository import FontRepository
 
@@ -244,6 +245,11 @@ class TextState:
         The size of the font in points.
     color : tuple or None
         The color of the text as ``(r, g, b)`` with values 0..1.
+    foreground_color : Color or None
+        The foreground color of the text. Accepts a :class:`~aspose_pdf.color.Color`
+        instance or ``None``. This property provides compatibility with code written
+        for Aspose.PDF for Python via .NET where ``TextState.foreground_color`` is
+        used to set the text color.
     rise : float
         The vertical offset of the text from the baseline.
     font_style : int
@@ -263,6 +269,8 @@ class TextState:
         font_name: str | None = None,
         font_size: float | None = None,
         color: tuple[float, float, float] | None = None,
+        *,
+        foreground_color: Color | None = None,
         rise: float = 0.0,
         font_style: int = FontStyles.REGULAR,
         word_spacing: float = 0.0,
@@ -276,6 +284,7 @@ class TextState:
             font_name: The name of the font used for the text.
             font_size: The size of the font in points.
             color: The color of the text as ``(r, g, b)`` with values 0..1.
+            foreground_color: The foreground color as a :class:`~aspose_pdf.color.Color`.
             rise: The vertical offset of the text from the baseline.
             font_style: The font style as a constant from :class:`FontStyles`.
             word_spacing: The word spacing in points applied to text.
@@ -288,6 +297,11 @@ class TextState:
         self.font_name: str | None = font_name
         self.font_size: float | None = font_size
         self.color: tuple[float, float, float] | None = color
+        self._foreground_color: Color | None = foreground_color
+        # Sync color tuple from foreground_color for library compatibility
+        # Only sync if foreground_color is set and color was not explicitly provided
+        if foreground_color is not None and color is None and len(foreground_color.components) == 3:
+            self.color = foreground_color.components
         self.rise: float = rise
         self.font_style = font_style  # Validation happens in setter
         self._word_spacing: float = 0.0
@@ -352,6 +366,52 @@ class TextState:
         self._word_spacing = float(value)
 
     @property
+    def foreground_color(self) -> Color | None:
+        """Get or set the foreground color of the text.
+
+        Returns the current :class:`~aspose_pdf.color.Color` used for text rendering,
+        or ``None`` if no foreground color is set.
+
+        When setting a :class:`~aspose_pdf.color.Color`, the color is stored directly.
+        This property provides compatibility with code written for Aspose.PDF for
+        Python via .NET where ``TextState.foreground_color`` is used to set the text color.
+
+        Example:
+            >>> state = TextState()
+            >>> state.foreground_color = Color.red  # Set to red system color
+
+        Returns:
+            The stored :class:`~aspose_pdf.color.Color`, or ``None`` if no
+            foreground color has been set.
+        """
+        return self._foreground_color
+
+    @foreground_color.setter
+    def foreground_color(self, value: Color | None) -> None:
+        """Set foreground color with a :class:`~aspose_pdf.color.Color` or None.
+
+        Args:
+            value: A :class:`~aspose_pdf.color.Color` instance, or ``None`` to clear
+                the foreground color. When a :class:`~aspose_pdf.color.Color` is set,
+                its RGB components are also stored in :attr:`color` for compatibility
+                with the library's rendering system.
+
+        Raises:
+            TypeError: If ``value`` is not a :class:`~aspose_pdf.color.Color` or ``None``.
+        """
+        if value is not None and not isinstance(value, Color):
+            raise TypeError(
+                f"foreground_color must be a Color or None, got {type(value).__name__}"
+            )
+        self._foreground_color = value
+        # Update the color tuple for library compatibility
+        # Only set color if it's RGB (3 components); CMYK and other spaces are not supported
+        if value is not None and len(value.components) == 3:
+            self.color = value.components
+        else:
+            self.color = None
+
+    @property
     def font(self) -> FontDescriptor | None:
         """Get or set font of the text.
 
@@ -396,7 +456,8 @@ class TextState:
         return (
             f"TextState(superscript={self.superscript}, subscript={self.subscript}, "
             f"font_name={self.font_name!r}, font_size={self.font_size}, "
-            f"color={self.color}, rise={self.rise}, font_style={self.font_style}, "
+            f"color={self.color}, foreground_color={self._foreground_color}, "
+            f"rise={self.rise}, font_style={self.font_style}, "
             f"word_spacing={self.word_spacing}, font={self._font!r})"
         )
 
@@ -409,6 +470,7 @@ class TextState:
             and self.font_name == other.font_name
             and self.font_size == other.font_size
             and self.color == other.color
+            and self._foreground_color == other._foreground_color
             and self.rise == other.rise
             and self.font_style == other.font_style
             and self.word_spacing == other.word_spacing

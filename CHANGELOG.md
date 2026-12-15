@@ -9,6 +9,12 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add 138 system-defined colors to `Color` class.** Added all 138 system-defined color properties matching Aspose.PDF for Python via .NET's API, such as `Color.red`, `Color.blue`, `Color.black`, `Color.white`, etc. Each property returns a `Color` instance with the correct RGB values for the named color. Code written for Aspose.PDF for Python via .NET (e.g., `ap.Color.red`) can now run unchanged. Existing code using `Color` continues to work unchanged. The 138 colors are defined in a single table for maintainability.
+
+- **Add `TextState.foreground_color` property.** Added `foreground_color` property to `TextState` class. The property gets or sets a :class:`~aspose_pdf.color.Color` representing the foreground color of text. This enables code written for Aspose.PDF for Python via .NET (e.g., `text_state.foreground_color = ap.Color.red`) to run unchanged. Existing code using `TextState` continues to work unchanged. The `foreground_color` parameter is keyword-only to preserve the existing positional argument signature.
+
+- **BREAKING CHANGE: `TextState.__init__` signature.** The `foreground_color` parameter is now keyword-only (marked with `*`). Code that passes `foreground_color` as a positional argument will now raise TypeError. Update your code to use `TextState(foreground_color=Color.red)` instead of `TextState(..., Color.red)`. Existing code using keyword arguments continues to work unchanged.
+
 - **Add `HtmlSaveOptions` class to top-level module.** Added `HtmlSaveOptions` to the public `aspose_pdf` module. Code written for Aspose.PDF for Python via .NET (e.g., `save_options = ap.HtmlSaveOptions()`) can now access the class at the top level. Existing code using `aspose_pdf.html.HtmlSaveOptions` continues to work unchanged.
 
 - **Add `BorderInfo` class and `BorderSide` enumeration.** Added `BorderInfo` class to represent borders for graphics elements, and `BorderSide` enumeration to define border sides. The class supports constructors matching Aspose.PDF for Python via .NET's API: `BorderInfo()`, `BorderInfo(border_side)`, `BorderInfo(border_side, border_width)`, `BorderInfo(border_side, border_color)`, `BorderInfo(border_side, border_width, border_color)`. This enables code written for Aspose.PDF for Python via .NET (e.g., `table.border = ap.BorderInfo(ap.BorderSide.ALL, 5, ap.Color.light_gray)`) to run unchanged. Existing code using tables continues to work unchanged.

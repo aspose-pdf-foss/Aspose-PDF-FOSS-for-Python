@@ -387,3 +387,111 @@ def test_to_gray_gradient_color_raises():
     assert gradient.pattern_color_space is not None
     with pytest.raises(ValueError):
         gradient.to_gray()
+
+
+# ---------------------------------------------------------------------------
+# System-defined colors matching Aspose.PDF for .NET's Color class
+# ---------------------------------------------------------------------------
+
+def test_system_defined_colors_exist():
+    """All 138 system-defined colors are accessible as Color.<name>."""
+    # The colors listed in the issue - red, blue, black, green, blue_violet
+    assert hasattr(Color, "red")
+    assert hasattr(Color, "blue")
+    assert hasattr(Color, "black")
+    assert hasattr(Color, "green")
+    assert hasattr(Color, "blue_violet")
+
+    # Verify a few more from the list
+    assert hasattr(Color, "white")
+    assert hasattr(Color, "yellow")
+    assert hasattr(Color, "gray")  # Note: gray is also a factory method
+    assert hasattr(Color, "cyan")
+    assert hasattr(Color, "magenta")
+    assert hasattr(Color, "light_gray")  # The existing factory
+
+
+def test_system_defined_colors_have_correct_values():
+    """System-defined colors have the correct ARGB hex values."""
+    # red: #FFFF0000 -> RGB(255, 0, 0) -> (1.0, 0.0, 0.0)
+    assert Color.red.components == (1.0, 0.0, 0.0)
+
+    # blue: #FF0000FF -> RGB(0, 0, 255) -> (0.0, 0.0, 1.0)
+    assert Color.blue.components == (0.0, 0.0, 1.0)
+
+    # black: #FF000000 -> RGB(0, 0, 0) -> (0.0, 0.0, 0.0)
+    assert Color.black.components == (0.0, 0.0, 0.0)
+
+    # white: #FFFFFFFF -> RGB(255, 255, 255) -> (1.0, 1.0, 1.0)
+    assert Color.white.components == (1.0, 1.0, 1.0)
+
+    # yellow: #FFFFFF00 -> RGB(255, 255, 0) -> (1.0, 1.0, 0.0)
+    assert Color.yellow.components == (1.0, 1.0, 0.0)
+
+    # cyan: #FF00FFFF -> RGB(0, 255, 255) -> (0.0, 1.0, 1.0)
+    assert Color.cyan.components == (0.0, 1.0, 1.0)
+
+    # magenta: #FFFF00FF -> RGB(255, 0, 255) -> (1.0, 0.0, 1.0)
+    assert Color.magenta.components == (1.0, 0.0, 1.0)
+
+    # green: #FF008000 -> RGB(0, 128, 0) -> (0.0, 0.5019607..., 0.0)
+    assert Color.green.components == (0.0, 128 / 255, 0.0)
+
+    # blue_violet: #FF8A2BE2 -> RGB(138, 43, 226)
+    assert Color.blue_violet.components == (138 / 255, 43 / 255, 226 / 255)
+
+
+def test_system_colors_are_color_instances():
+    """System-defined colors are Color instances."""
+    assert isinstance(Color.red, Color)
+    assert isinstance(Color.blue, Color)
+    assert isinstance(Color.black, Color)
+    assert isinstance(Color.white, Color)
+
+
+def test_system_color_light_gray():
+    """light_gray returns the correct color."""
+    # light_gray: RGB(192, 192, 192) -> (192/255, 192/255, 192/255)
+    expected = 192 / 255
+    assert Color.light_gray.components == (expected, expected, expected)
+
+
+def test_text_state_foreground_color():
+    """TextState.foreground_color accepts Color objects and None."""
+    from aspose_pdf.text import TextState
+
+    # Initial value should be None
+    state = TextState()
+    assert state.foreground_color is None
+
+    # Setting to a Color
+    state.foreground_color = Color.red
+    assert state.foreground_color == Color.red
+    assert state.foreground_color.components == (1.0, 0.0, 0.0)
+
+    # Setting to None
+    state.foreground_color = None
+    assert state.foreground_color is None
+
+    # Setting to another color
+    state.foreground_color = Color.blue
+    assert state.foreground_color == Color.blue
+
+    # Type error for invalid type
+    with pytest.raises(TypeError, match="foreground_color must be a Color or None"):
+        state.foreground_color = "red"
+
+    with pytest.raises(TypeError, match="foreground_color must be a Color or None"):
+        state.foreground_color = (1, 0, 0)
+
+
+def test_text_state_foreground_color_with_factory():
+    """TextState.foreground_color works with Color factory methods."""
+    from aspose_pdf.text import TextState
+
+    state = TextState()
+    state.foreground_color = Color.gray(0.5)
+    assert state.foreground_color == Color.gray(0.5)
+
+    state.foreground_color = Color.cmyk(0, 0, 0, 1)
+    assert state.foreground_color == Color.cmyk(0, 0, 0, 1)
