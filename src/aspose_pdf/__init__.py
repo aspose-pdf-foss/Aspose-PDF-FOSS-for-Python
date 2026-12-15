@@ -166,7 +166,7 @@ from .stamps import (
     VerticalAlignment,
 )
 from .table_extraction import ExtractedTable
-from .tables import Cell, Row, Table, TableBroken
+from .tables import BorderInfo, BorderSide, Cell, Row, Table, TableBroken
 from .tagged import StructureElement, TaggedContent
 from .text import (
     FontStyles,
@@ -228,6 +228,8 @@ __all__ = [
     "AnnotationFlags",
     "AnnotationType",
     "AutoLinkResult",
+    "BorderInfo",
+    "BorderSide",
     "ByteArrayDataSource",
     "CaretAnnotation",
     "Cell",

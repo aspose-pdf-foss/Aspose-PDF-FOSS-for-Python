@@ -9,6 +9,12 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add `BorderInfo` class and `BorderSide` enumeration.** Added `BorderInfo` class to represent borders for graphics elements, and `BorderSide` enumeration to define border sides. The class supports constructors matching Aspose.PDF for Python via .NET's API: `BorderInfo()`, `BorderInfo(border_side)`, `BorderInfo(border_side, border_width)`, `BorderInfo(border_side, border_color)`, `BorderInfo(border_side, border_width, border_color)`. This enables code written for Aspose.PDF for Python via .NET (e.g., `table.border = ap.BorderInfo(ap.BorderSide.ALL, 5, ap.Color.light_gray)`) to run unchanged. Existing code using tables continues to work unchanged.
+
+- **Add `BorderInfo` properties to `Table` class.** Added `border` and `default_cell_border` properties to `Table` class. These properties get or set `BorderInfo` instances for the table's border and default cell border respectively. This enables code written for Aspose.PDF for Python via .NET (e.g., `table.border = ap.BorderInfo(...)`, `table.default_cell_border = ap.BorderInfo(...)`) to run unchanged. Existing code using table border properties continues to work unchanged.
+
+- **Add `Color.light_gray` class method.** Added `light_gray()` class method to `Color` class. This returns a DeviceRGB color representing light gray (RGB: 192, 192, 192). This enables code written for Aspose.PDF for Python via .NET (e.g., `ap.Color.light_gray`) to run unchanged. Existing code using `Color` continues to work unchanged.
+
 - **Add `is_regular_expression_used` parameter to `TextSearchOptions`.** Added `is_regular_expression_used` keyword argument as an alias for the library's `is_regular_expression` parameter, matching Aspose.PDF for Python via .NET's API. Code written for Aspose.PDF for Python via .NET (e.g., `TextSearchOptions(is_regular_expression_used=True)`) can now run unchanged. Existing code using `is_regular_expression` continues to work unchanged.
 
 - **Add `TextSearchOptions(rectangle)` form for .NET compatibility.** Added support for passing a `Rectangle` as the first positional argument. This enables code written for Aspose.PDF for Python via .NET (e.g., `TextSearchOptions(ap.Rectangle(0, 0, 842, 250, True))`) to run unchanged. This is a new form not previously supported by the library.

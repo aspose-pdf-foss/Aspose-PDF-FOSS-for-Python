@@ -285,6 +285,25 @@ class Color:
         values = ", ".join(f"{value:g}" for value in self._components)
         return f"Color.{self.color_space[6:].lower()}({values})"
 
+    @classmethod
+    def _light_gray_impl(cls) -> Color:
+        """A DeviceRGB colour: light gray (192, 192, 192) in 0..255 terms."""
+        return cls.rgb(192, 192, 192)
+
+
+class _ColorClassProperty:
+    """Descriptor to create a class-level property (like Aspose.PDF for .NET's Color.LightGray)."""
+
+    def __init__(self, func):
+        self.func = func
+
+    def __get__(self, instance, owner):
+        return self.func(owner)
+
+
+# Add light_gray as a class property to match Aspose.PDF for .NET's API
+Color.light_gray = _ColorClassProperty(lambda cls: cls._light_gray_impl())
+
 
 def _channels(value: str | Sequence[float]) -> tuple[float, ...]:
     """*value* as 0..1 channels, by the rule every colour entry point uses."""

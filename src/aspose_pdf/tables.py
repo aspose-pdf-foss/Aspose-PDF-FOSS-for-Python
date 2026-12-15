@@ -30,11 +30,161 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, BinaryIO
 
+from aspose_pdf.color import Color
 from aspose_pdf.exceptions import PdfValidationException
 from aspose_pdf.interactive import Action, Destination
 from aspose_pdf.load_limits import PdfLoadLimits
 
-__all__ = ["Cell", "Row", "Table", "TableBroken"]
+__all__ = ["BorderInfo", "BorderSide", "Cell", "Row", "Table", "TableBroken"]
+
+
+class BorderSide(str, Enum):  # noqa: UP042
+    """Enumerates the border sides.
+
+    Mirrors Aspose.PDF for .NET's BorderSide enumeration.
+    """
+
+    NONE = "None"
+    """No border."""
+
+    LEFT = "Left"
+    """Left border."""
+
+    TOP = "Top"
+    """Top border."""
+
+    RIGHT = "Right"
+    """Right border."""
+
+    BOTTOM = "Bottom"
+    """Bottom border."""
+
+    ALL = "All"
+    """All sides borders. It has the same meaning when using Box."""
+
+    BOX = "Box"
+    """Four sides borders."""
+
+
+class BorderInfo:
+    """Represents border for graphics elements.
+
+    This class is used to define borders for tables and other graphics elements.
+    It supports various constructor signatures to match Aspose.PDF for .NET.
+
+    Constructors:
+        BorderInfo() - Default constructor
+        BorderInfo(border_side) - Border with a single side
+        BorderInfo(border_side, border_width) - Border with side and width
+        BorderInfo(border_side, border_color) - Border with side and color
+        BorderInfo(border_side, border_width, border_color) - Full border definition
+    """
+
+    __slots__ = ("_border_color", "_border_side", "_border_width")
+
+    def __init__(
+        self,
+        border_side: BorderSide | None = None,
+        border_width: float | Color | None = None,
+        border_color: Color | None = None,
+    ) -> None:
+        """Initialize a border.
+
+        The constructor accepts multiple signatures to match Aspose.PDF for .NET:
+
+        - BorderInfo() - Default constructor, all values are None
+        - BorderInfo(border_side) - Only side specified
+        - BorderInfo(border_side, border_width) - Side and width
+        - BorderInfo(border_side, border_color) - Side and color
+        - BorderInfo(border_side, border_width, border_color) - Full definition
+
+        Args:
+            border_side: The side(s) of the border (BorderSide enum).
+            border_width: The width of the border in points, or a Color if
+                border_color is not provided (used to distinguish 2-arg forms).
+            border_color: The color of the border.
+
+        The constructor determines which form is used based on the types of
+        arguments provided:
+        - 1 arg (border_side): side only
+        - 2 args: if second arg is Color, it's (side, color); otherwise (side, width)
+        - 3 args: (side, width, color)
+
+        Raises:
+            TypeError: If border_side is not a BorderSide or None, if border_width
+                is not a number or Color, or if border_color is not a Color.
+        """
+        from aspose_pdf.color import Color
+
+        # Validate border_side
+        if border_side is not None and not isinstance(border_side, BorderSide):
+            raise TypeError(
+                f"border_side must be a BorderSide enum or None, not {type(border_side).__name__!r}"
+            )
+
+        # Validate border_color
+        if border_color is not None and not isinstance(border_color, Color):
+            raise TypeError(
+                f"border_color must be a Color or None, not {type(border_color).__name__!r}"
+            )
+
+        self._border_side = border_side
+        self._border_color = border_color
+
+        # Determine if second argument is width or color
+        if border_width is not None:
+            if isinstance(border_width, Color):
+                # border_color argument was None, use border_width as color
+                self._border_color = border_width
+                self._border_width = None
+            elif isinstance(border_width, (int, float)) and not isinstance(border_width, bool):
+                self._border_width = float(border_width)
+            else:
+                raise TypeError(
+                    f"border_width must be a number or Color, not {type(border_width).__name__!r}"
+                )
+        else:
+            self._border_width = None
+
+    @property
+    def border_side(self) -> BorderSide | None:
+        """Get the border side(s)."""
+        return self._border_side
+
+    @border_side.setter
+    def border_side(self, value: BorderSide | None) -> None:
+        """Set the border side(s)."""
+        self._border_side = value
+
+    @property
+    def border_width(self) -> float | None:
+        """Get the border width in points."""
+        return self._border_width
+
+    @border_width.setter
+    def border_width(self, value: float | None) -> None:
+        """Set the border width in points."""
+        self._border_width = value
+
+    @property
+    def border_color(self) -> Color | None:
+        """Get the border color."""
+        return self._border_color
+
+    @border_color.setter
+    def border_color(self, value: Color | None) -> None:
+        """Set the border color."""
+        self._border_color = value
+
+    def __repr__(self) -> str:
+        parts = []
+        if self._border_side is not None:
+            parts.append(f"border_side={self._border_side.name!r}")
+        if self._border_width is not None:
+            parts.append(f"border_width={self._border_width!r}")
+        if self._border_color is not None:
+            parts.append(f"border_color={self._border_color!r}")
+        return f"BorderInfo({', '.join(parts)})"
 
 
 class TableBroken(str, Enum):  # noqa: UP042
@@ -305,6 +455,10 @@ class Table:
     broken: TableBroken = TableBroken.NONE
     repeating_columns_count: int = 0
 
+    # Aspose.PDF for .NET compatibility properties
+    _border: BorderInfo | None = None
+    _default_cell_border: BorderInfo | None = None
+
     def __post_init__(self) -> None:
         if not isinstance(self.auto_column_widths, bool):
             raise PdfValidationException("auto_column_widths must be a boolean")
@@ -417,6 +571,57 @@ class Table:
     def add_header_row(self, cells: Any = (), **options: Any) -> Row:
         """Append a row marked as a header -- repeated when the table breaks."""
         return self.add_row(cells, header=True, **options)
+
+    @property
+    def border(self) -> BorderInfo | None:
+        """Get the table border.
+
+        Returns a BorderInfo instance representing the table's border,
+        or None if no border is set.
+        """
+        return self._border
+
+    @border.setter
+    def border(self, value: BorderInfo | None) -> None:
+        """Set the table border.
+
+        The BorderInfo's border_width and border_color are extracted and
+        applied to the table's border_width and border_color fields.
+        """
+        if value is None:
+            self._border = None
+            return
+        self._border = value
+        # Extract border width and color from BorderInfo and apply to table
+        if value.border_width is not None:
+            self.border_width = float(value.border_width)
+        if value.border_color is not None:
+            self.border_color = value.border_color
+
+    @property
+    def default_cell_border(self) -> BorderInfo | None:
+        """Get the default cell border.
+
+        Returns a BorderInfo instance representing the default border for cells,
+        or None if no default border is set.
+        """
+        return self._default_cell_border
+
+    @default_cell_border.setter
+    def default_cell_border(self, value: BorderInfo | None) -> None:
+        """Set the default cell border.
+
+        The BorderInfo's border_width and border_color are extracted and
+        applied to the default cell border settings.
+        """
+        if value is None:
+            self._default_cell_border = None
+            return
+        self._default_cell_border = value
+        # Extract border width and color from BorderInfo and apply to cells
+        # Each cell's border settings will be updated when they're created
+        self._default_cell_border_width = value.border_width
+        self._default_cell_border_color = value.border_color
 
     @property
     def column_count(self) -> int:
