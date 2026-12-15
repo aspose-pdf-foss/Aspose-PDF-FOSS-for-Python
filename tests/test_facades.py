@@ -26,6 +26,7 @@ from aspose_pdf import (
     PageSize,
     PdfAnnotationEditor,
     PdfBookmarkEditor,
+    PdfContentEditor,
     PdfConverter,
     PdfFileInfo,
     PdfFileSecurity,
@@ -75,6 +76,7 @@ def _saved(facade) -> bytes:
 @pytest.mark.parametrize(
     "factory",
     [
+        PdfContentEditor,
         PdfFileInfo,
         PdfFileSecurity,
         PdfBookmarkEditor,
@@ -883,3 +885,53 @@ def test_disposal_releases_the_rendered_images():
     facade.close()
     with pytest.raises(AsposePdfException, match="disposed"):
         facade.has_next_image()
+
+
+# ---------------------------------------------------------------------------
+# PdfContentEditor
+# ---------------------------------------------------------------------------
+
+
+def test_pdf_content_editor_constructor_with_document():
+    document = Document(io.BytesIO(_document(2)))
+    editor = PdfContentEditor(document)
+    assert editor.is_bound is True
+    assert editor.document.page_count == 2
+    editor.close()
+    assert editor.is_bound is False
+
+
+def test_pdf_content_editor_constructor_no_args():
+    editor = PdfContentEditor()
+    assert editor.is_bound is False
+    with pytest.raises(AsposePdfException, match="No document is bound"):
+        editor.document
+
+
+def test_pdf_content_editor_bind_and_save_stream():
+    editor = PdfContentEditor()
+    document = Document(io.BytesIO(_document(2)))
+    editor.bind_pdf(document)
+    output = io.BytesIO()
+    assert editor.save(output) is True
+    output.seek(0)
+    with Document(output) as result:
+        assert result.page_count == 2
+    editor.close()
+
+
+def test_pdf_content_editor_context_manager():
+    with PdfContentEditor() as editor:
+        assert editor.is_bound is False
+        editor.bind_pdf(io.BytesIO(_document(1)))
+        assert editor.is_bound is True
+    assert editor.is_bound is False
+
+
+def test_pdf_content_editor_borrowed_document_not_disposed():
+    document = Document(io.BytesIO(_document(2)))
+    editor = PdfContentEditor(document)
+    editor.close()
+    # Document should still be open after editor close
+    assert document.page_count == 2
+    document.dispose()

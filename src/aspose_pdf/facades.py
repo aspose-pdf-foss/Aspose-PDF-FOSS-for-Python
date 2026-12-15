@@ -4167,3 +4167,80 @@ listbox = FieldType.LISTBOX
 combobox = FieldType.COMBOBOX
 pushbutton = FieldType.PUSHBUTTON
 signature = FieldType.SIGNATURE
+
+
+class PdfContentEditor(_BoundFacade):
+    """Represents a class to edit PDF file's content.
+
+    This facade provides a simple interface for binding a PDF document and saving it
+    to a file or stream. It supports two constructor overloads and two save overloads.
+
+    Constructors:
+        PdfContentEditor() - Creates a new empty instance.
+        PdfContentEditor(document) - Creates an instance bound to an existing document.
+
+    Methods:
+        save(dest) - Saves the PDF document to the specified file or stream.
+        close() - Closes the opened document.
+
+    Examples
+    --------
+    Create and save a new document::
+
+        editor = PdfContentEditor()
+        document = Document()
+        document.pages.add(PageSize.A4)
+        document.pages[1].add_text("Hello", 100, 300)
+        editor.bind_pdf(document)
+        editor.save("output.pdf")
+        editor.close()
+
+    Bind an existing document and save to a stream::
+
+        with open("input.pdf", "rb") as f:
+            doc = Document(f)
+        editor = PdfContentEditor(doc)
+        output_stream = BytesIO()
+        editor.save(output_stream)
+        editor.close()
+    """
+
+    _what = "PdfContentEditor"
+
+    def __init__(
+        self,
+        source: str | Path | bytes | bytearray | BinaryIO | Any = None,
+    ) -> None:
+        """Initialize PdfContentEditor, optionally binding to a source.
+
+        Parameters
+        ----------
+        source : str, Path, bytes, Document, or None
+            PDF source to bind immediately: a file path, raw bytes, a stream,
+            or an open ``Document`` instance. When ``None`` (the default), the
+            facade is created unbound and must be bound later with ``bind_pdf``.
+        """
+        super().__init__()
+        if source is not None:
+            self.bind_pdf(source)
+
+    def save(self, destination: Any = None) -> bool:
+        """Write the bound document to *destination*; ``True`` on success.
+
+        Parameters
+        ----------
+        destination : str, Path, or BinaryIO, optional
+            File system path or any writable binary stream. When ``None``
+            (the default) and the bound document has a file name, saves to
+            that file; otherwise raises an error.
+
+        Returns
+        -------
+        bool
+            ``True`` on success, ``False`` on failure.
+        """
+        return super().save(destination)
+
+    def close(self) -> None:
+        """Close the facade and the document it holds."""
+        return super().close()
