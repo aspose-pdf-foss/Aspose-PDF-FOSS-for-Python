@@ -7,6 +7,7 @@ from aspose_pdf.engine.cos import PdfArray, PdfDictionary, PdfName
 from aspose_pdf.exceptions import AsposePdfException
 from aspose_pdf.page_size import PageSize
 from aspose_pdf.pages import Page
+from aspose_pdf.text import TextAbsorber
 
 
 @pytest.fixture
@@ -70,6 +71,63 @@ def test_page_accept_rejects_invalid_visitor(document):
 
     with pytest.raises(TypeError, match=r"callable visit\(page\)"):
         page.accept(object())
+
+
+def test_page_collection_accept_dispatches_to_visitor(page_collection):
+    """PageCollection.accept should call visitor.visit for each page."""
+
+    class Visitor:
+        def __init__(self):
+            self.pages = []
+
+        def visit(self, visited_page):
+            self.pages.append(visited_page)
+
+    visitor = Visitor()
+    page_collection.accept(visitor)
+
+    assert len(visitor.pages) == 3
+    assert all(isinstance(p, Page) for p in visitor.pages)
+
+
+def test_page_collection_accept_rejects_invalid_visitor(document):
+    """PageCollection.accept should raise TypeError for visitor without visit."""
+    pages = document.pages
+    pages.add()
+
+    with pytest.raises(TypeError, match=r"callable visit\(page\)"):
+        pages.accept(object())
+
+
+def test_page_collection_accept_with_text_absorber(document):
+    """PageCollection.accept should work with TextAbsorber to extract text."""
+    # Add pages with text
+    pages = document.pages
+    page1 = pages.add()
+    page1.add_text("Hello from page 1", 60, 700, font_size=12)
+    page2 = pages.add()
+    page2.add_text("Hello from page 2", 60, 700, font_size=12)
+
+    absorber = TextAbsorber()
+    pages.accept(absorber)
+
+    text = absorber.text
+    assert "Hello from page 1" in text
+    assert "Hello from page 2" in text
+
+
+def test_page_collection_accept_disposed_raises(document):
+    """PageCollection.accept should raise when document is disposed."""
+    pages = document.pages
+    pages.add()
+    document.dispose()
+
+    class Visitor:
+        def visit(self, page):
+            pass
+
+    with pytest.raises(AsposePdfException, match="disposed"):
+        pages.accept(Visitor())
 
 
 def test_insert_at_1(document):

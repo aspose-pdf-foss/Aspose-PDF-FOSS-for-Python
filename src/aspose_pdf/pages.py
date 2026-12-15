@@ -3676,6 +3676,41 @@ class PageCollection:
         """Legacy iterator name - returns an iterator over the pages."""
         return self.__iter__()
 
+    def accept(self, visitor: Any) -> None:
+        """Dispatch this collection's pages to a visitor.
+
+        Iterates over all pages in the collection and calls the visitor's
+        ``visit(page)`` method for each page.
+
+        Parameters
+        ----------
+        visitor
+            The visitor object. Must provide a callable ``visit(page)`` method.
+
+        Raises
+        ------
+        TypeError
+            If the visitor does not provide a callable ``visit`` method.
+
+        Examples
+        --------
+        .. code-block:: python
+
+            # Extract text from all pages
+            absorber = ap.text.TextAbsorber()
+            document.pages.accept(absorber)
+            text = absorber.text
+
+            # Access a specific page and accept the visitor
+            document.pages[1].accept(absorber)
+        """
+        self._ensure_not_disposed()
+        visit = getattr(visitor, "visit", None)
+        if not callable(visit):
+            raise TypeError("PageCollection visitor must provide a callable visit(page) method.")
+        for page in self:
+            visit(page)
+
     def add(
         self,
         page: Page | PageCollection | PageSize | Any | None = None,
