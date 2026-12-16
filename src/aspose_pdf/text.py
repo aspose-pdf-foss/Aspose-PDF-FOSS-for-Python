@@ -40,6 +40,7 @@ __all__ = [
     "FontStyles",
     "Position",
     "RegexResult",
+    "TableAbsorber",
     "TextAbsorber",
     "TextBuilder",
     "TextExtractionOptions",
@@ -2175,3 +2176,70 @@ class TextFragmentCollection:
 
     def __repr__(self) -> str:
         return f"TextFragmentCollection(count={len(self._fragments)})"
+# ---------------------------------------------------------------------------
+# TableAbsorber
+# ---------------------------------------------------------------------------
+
+
+class TableAbsorber:
+    """Absorbs tables from a PDF page.
+
+    Represents an absorber object of table elements. Performs search and provides
+    access to search results via table_list collection.
+
+    Constructors:
+        TableAbsorber() - Create a new TableAbsorber with default options.
+        TableAbsorber(text_search_options) - Create a TableAbsorber with text search options.
+            The text_search_options argument is not yet supported by this implementation
+            and must be None.
+
+    Attributes:
+        table_list: Returns a readonly list containing tables that were found.
+
+    Raises:
+        TypeError: If text_search_options is provided and not None (unsupported).
+    """
+
+    def __init__(self, text_search_options: Any | None = None) -> None:
+        """Initialize a TableAbsorber.
+
+        Args:
+            text_search_options: Text search options. Not yet supported by this
+                implementation. Must be None or not provided.
+
+        Raises:
+            TypeError: If text_search_options is not None.
+        """
+        if text_search_options is not None:
+            raise TypeError(
+                "text_search_options is not yet supported by this implementation"
+            )
+        self._table_list: list[Any] = []
+
+    def visit(self, page: Any) -> None:
+        """Extract tables on the specified page.
+
+        Args:
+            page: The page to extract tables from. Must be a Page object.
+
+        Raises:
+            TypeError: If page is None or not a Page object.
+        """
+        if page is None:
+            raise TypeError("page cannot be None")
+        # Import Page here to avoid circular import
+        from aspose_pdf.pages import Page
+        if not isinstance(page, Page):
+            raise TypeError(f"page must be a Page, got {type(page).__name__}")
+
+        # Use the page's extract_tables method
+        self._table_list = list(page.extract_tables())
+
+    @property
+    def table_list(self) -> list[Any]:
+        """Returns a readonly list containing tables that were found.
+
+        Returns:
+            A list of ExtractedTable objects found on the last visited page.
+        """
+        return self._table_list

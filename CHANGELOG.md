@@ -9,6 +9,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add `TableAbsorber` class for extracting tables from PDF pages.** Added `TableAbsorber` class to `aspose_pdf.text` module and exposed at top-level `aspose_pdf`. Constructor supports `TableAbsorber()` and `TableAbsorber(text_search_options=None)` with the latter raising `TypeError` when not None (text search options not yet supported). Added `visit(page)` method to extract tables from a page using the layout analyzer, and `table_list` property returning the list of `ExtractedTable` objects found. This enables code written for Aspose.PDF for Python via .NET (e.g., `ap.text.TableAbsorber()` or `ap.TableAbsorber()`) to run unchanged.
+
 - **Add `ImagePlacementAbsorber` class to top-level module.** Added `ImagePlacementAbsorber` to the public `aspose_pdf` module. Code written for Aspose.PDF for Python via .NET (e.g., `ap.ImagePlacementAbsorber()`) can now run unchanged. The class was already available at `aspose_pdf.images.ImagePlacementAbsorber`; this change exposes it at the package root for API compatibility.
 - **Add `PdfFileInfo.get_document_privilege()` method.** Added `get_document_privilege()` method to `PdfFileInfo` class. Returns a `DocumentPrivilege` object with the document's actual permissions (e.g., `privileges.allow_print`, `privileges.allow_degraded_printing`, `privileges.allow_copy`, `privileges.allow_modify_contents`, etc.). This enables code written for Aspose.PDF for Python via .NET (e.g., `pdf_metadata.get_document_privilege()`) to run unchanged.
 

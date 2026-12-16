@@ -175,6 +175,7 @@ from .tagged import StructureElement, TaggedContent
 from .text import (
     FontStyles,
     Position,
+    TableAbsorber,
     TextHighlightResult,
     TextMarkupResult,
     TextPosition,
@@ -399,6 +400,7 @@ __all__ = [
     "SubmitFormAction",
     "SystemFontSource",
     "Table",
+    "TableAbsorber",
     "TableBroken",
     "TaggedContent",
     "TextAnnotation",
