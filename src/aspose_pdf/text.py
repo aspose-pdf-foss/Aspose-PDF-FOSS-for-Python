@@ -49,6 +49,7 @@ __all__ = [
     "TextFragmentAbsorber",
     "TextHighlightResult",
     "TextMarkupResult",
+    "TextParagraph",
     "TextPosition",
     "TextReplaceOptions",
     "TextSearchMatch",
@@ -125,6 +126,28 @@ class TextBuilder:
             )
         self.page: Any = page
         self.operator_collection: Any | None = operator_collection
+
+    def append_paragraph(self, paragraph: Any) -> None:
+        """Append a text paragraph to the PDF page.
+
+        Args:
+            paragraph: A TextParagraph object containing text lines.
+
+        Raises:
+            TypeError: If paragraph is not a TextParagraph.
+        """
+        if paragraph is None:
+            raise TypeError("paragraph cannot be None")
+        from aspose_pdf.text import TextParagraph
+        if not isinstance(paragraph, TextParagraph):
+            raise TypeError(
+                f"Expected TextParagraph, got {type(paragraph).__name__}"
+            )
+        for line, line_spacing in paragraph._lines:
+            # If the fragment has no rect and paragraph has position, use it
+            if line.rect is None and paragraph._position is not None:
+                line.rectangle = (paragraph._position.x, paragraph._position.y, paragraph._position.x + 100, paragraph._position.y + 20)
+            self.append_text(line)
 
     def append_text(self, text_fragment_or_fragments: Any | list[Any] | tuple[Any, ...]) -> None:
         """Append a text fragment or fragments to the PDF page.
@@ -244,6 +267,90 @@ class TextBuilder:
             return background_color
 
         return (0.0, 0.0, 0.0)
+
+
+# ---------------------------------------------------------------------------
+# TextParagraph
+# ---------------------------------------------------------------------------
+
+
+class TextParagraph:
+    """Represents text paragraphs as multiline text object.
+
+    This class provides compatibility with Aspose.PDF for Python via .NET's
+    TextParagraph API. It allows grouping text lines with common positioning
+    and formatting.
+
+    Attributes
+    ----------
+    position : Position or None
+        The position of the paragraph on the page.
+
+    Constructors
+    ----------
+    TextParagraph()
+        Create an empty paragraph.
+    """
+
+    def __init__(self) -> None:
+        """Initialize a TextParagraph.
+
+        Creates an empty paragraph with no lines and no position.
+        """
+        self._lines: list[Any] = []
+        self._position: Position | None = None
+
+    def append_line(self, line: Any, line_spacing: float | None = None, text_state: Any | None = None) -> None:
+        """Append a text line to the paragraph.
+
+        Args:
+            line: Either a string containing the text, or a TextFragment object.
+            line_spacing: Optional spacing to apply after this line.
+            text_state: Optional TextState for formatting the line.
+
+        Raises:
+            TypeError: If line is not a string or TextFragment.
+        """
+        if isinstance(line, str):
+            fragment = TextFragment(text=line)
+            # Set rect based on paragraph position if available
+            if self._position is not None:
+                fragment.rectangle = (self._position.x, self._position.y, self._position.x + 100, self._position.y + 20)
+            if text_state is not None:
+                fragment.text_state = text_state
+            self._lines.append((fragment, line_spacing))
+        elif isinstance(line, TextFragment):
+            # Set rect on fragment if it has none and paragraph has position
+            if self._position is not None and line.rect is None:
+                line.rectangle = (self._position.x, self._position.y, self._position.x + 100, self._position.y + 20)
+            if text_state is not None:
+                line.text_state = text_state
+            self._lines.append((line, line_spacing))
+        else:
+            raise TypeError(f"line must be a string or TextFragment, got {type(line).__name__}")
+
+    @property
+    def position(self) -> Position | None:
+        """Get or set position of the paragraph.
+
+        Returns the current position as a Position object, or None if not set.
+        When setting, the position applies to all lines added after this call.
+        """
+        return self._position
+
+    @position.setter
+    def position(self, value: Position | None) -> None:
+        """Set position of the paragraph.
+
+        Args:
+            value: A Position object with x and y coordinates, or None to clear.
+
+        Raises:
+            TypeError: If value is not a Position or None.
+        """
+        if value is not None and not isinstance(value, Position):
+            raise TypeError(f"position must be a Position or None, got {type(value).__name__}")
+        self._position = value
 
 
 # Font repository support

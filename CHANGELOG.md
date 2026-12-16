@@ -9,6 +9,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add `TextParagraph` class to `aspose_pdf.text`.** Added `TextParagraph` class with constructor `TextParagraph()`, `append_line()` method (accepting string lines with optional line_spacing and text_state parameters, or TextFragment objects), and `position` property. Also added `TextBuilder.append_paragraph()` method. This enables code written for Aspose.PDF for Python via .NET (e.g., `par = ap.text.TextParagraph()`, `par.append_line(text_fragment)`, `text_builder.append_paragraph(par)`) to run unchanged.
+
 - **Add `Form.fill_field()` method to `aspose_pdf.facades.Form`.** Added `fill_field(field_name, field_value)` method to the `Form` facade class in `aspose_pdf.facades`. This method fills form fields with values, matching Aspose.PDF for Python via .NET's API. Code written for Aspose.PDF for Python via .NET (e.g., `pdf_form.fill_field("name", "John Doe")`) can now run unchanged. Existing code using `Form` continues to work unchanged.
 
 - **Add `Form.fill_field()` method to `aspose_pdf.forms.Form`.** Added `fill_field(field_name, field_value)` method to the library's `Form` class in `aspose_pdf.forms`. This method fills form fields by writing directly to the PDF's field values, matching Aspose.PDF for Python via .NET's API. The method raises `TypeError` for invalid argument types and `KeyError` for non-existent fields. Code written for Aspose.PDF for Python via .NET can now fill form fields through the library's form API. Existing code using `document.form` continues to work unchanged.

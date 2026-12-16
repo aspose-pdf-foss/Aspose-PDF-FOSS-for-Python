@@ -163,3 +163,131 @@ class MockPage:
 def mock_page() -> MockPage:
     """Provide a mock page for testing."""
     return MockPage()
+
+
+# ---------------------------------------------------------------------------
+# TextParagraph tests
+# ---------------------------------------------------------------------------
+
+
+class TestTextParagraph:
+    """Tests for the TextParagraph class."""
+
+    def test_text_paragraph_constructor(self) -> None:
+        """TextParagraph() creates an instance."""
+        from aspose_pdf.text import TextParagraph
+        par = TextParagraph()
+        assert par.position is None
+        assert par._lines == []
+
+    def test_append_line_with_string(self, mock_page) -> None:
+        """append_line(string) adds a text line."""
+        from aspose_pdf.text import TextParagraph
+        par = TextParagraph()
+        par.append_line("Hello, world!")
+        assert len(par._lines) == 1
+
+    def test_append_line_with_text_fragment(self, mock_page) -> None:
+        """append_line(text_fragment) adds a text fragment."""
+        from aspose_pdf.text import TextFragment, TextParagraph
+        fragment = TextFragment(text="Hello, world!", rect=(100.0, 600.0, 200.0, 620.0))
+        par = TextParagraph()
+        par.append_line(fragment)
+        assert len(par._lines) == 1
+
+    def test_append_line_with_string_and_line_spacing(self, mock_page) -> None:
+        """append_line(string, line_spacing) adds a line with spacing."""
+        from aspose_pdf.text import TextParagraph
+        par = TextParagraph()
+        par.append_line("Hello", 5.0)
+        assert len(par._lines) == 1
+        _line, spacing = par._lines[0]
+        assert spacing == 5.0
+
+    def test_append_line_with_string_and_text_state(self, mock_page) -> None:
+        """append_line(string, text_state) adds a line with formatting."""
+        from aspose_pdf.text import TextParagraph, TextState
+        par = TextParagraph()
+        state = TextState()
+        state.font_size = 14.0
+        par.append_line("Hello", text_state=state)
+        assert len(par._lines) == 1
+
+    def test_append_line_with_string_text_state_and_line_spacing(self, mock_page) -> None:
+        """append_line(string, text_state, line_spacing) adds a line with all params."""
+        from aspose_pdf.text import TextParagraph, TextState
+        par = TextParagraph()
+        state = TextState()
+        state.font_size = 14.0
+        par.append_line("Hello", text_state=state, line_spacing=5.0)
+        assert len(par._lines) == 1
+
+    def test_append_line_with_invalid_type_raises(self) -> None:
+        """append_line(invalid_type) raises TypeError."""
+        from aspose_pdf.text import TextParagraph
+        par = TextParagraph()
+        with pytest.raises(TypeError, match="line must be a string or TextFragment"):
+            par.append_line(123)
+
+    def test_position_property(self) -> None:
+        """position property can be set and read."""
+        from aspose_pdf.text import Position, TextParagraph
+        par = TextParagraph()
+        assert par.position is None
+        pos = Position(100.0, 600.0)
+        par.position = pos
+        assert par.position is pos
+
+    def test_position_setter_with_invalid_type_raises(self) -> None:
+        """position setter with invalid type raises TypeError."""
+        from aspose_pdf.text import TextParagraph
+        par = TextParagraph()
+        with pytest.raises(TypeError, match="position must be a Position or None"):
+            par.position = "invalid"
+
+    def test_append_text_with_none_paragraph_raises(self, mock_page) -> None:
+        """TextBuilder.append_paragraph(None) raises TypeError."""
+        from aspose_pdf.text import TextBuilder
+        builder = TextBuilder(mock_page)
+        with pytest.raises(TypeError, match="paragraph cannot be None"):
+            builder.append_paragraph(None)
+
+    def test_append_text_with_invalid_type_raises(self, mock_page) -> None:
+        """TextBuilder.append_paragraph(invalid_type) raises TypeError."""
+        from aspose_pdf.text import TextBuilder
+        builder = TextBuilder(mock_page)
+        with pytest.raises(TypeError, match="Expected TextParagraph"):
+            builder.append_paragraph("not a paragraph")
+
+    def test_append_paragraph_single_line(self, mock_page) -> None:
+        """append_paragraph(single_line_paragraph) renders the line."""
+        from aspose_pdf.text import TextBuilder, TextFragment, TextParagraph
+        fragment = TextFragment(text="Hello, world!", rect=(100.0, 600.0, 200.0, 620.0))
+        fragment.text_state.font_size = 12.0
+        fragment.text_state.font_name = "Helvetica"
+        par = TextParagraph()
+        par.append_line(fragment)
+        builder = TextBuilder(mock_page)
+        builder.append_paragraph(par)
+        assert len(mock_page.add_text_calls) == 1
+        call = mock_page.add_text_calls[0]
+        assert call["text"] == "Hello, world!"
+        assert call["x"] == 100.0
+        assert call["y"] == 600.0
+        assert call["font_size"] == 12.0
+
+    def test_append_paragraph_multiple_lines(self, mock_page) -> None:
+        """append_paragraph(multi_line_paragraph) renders all lines."""
+        from aspose_pdf.text import TextBuilder, TextFragment, TextParagraph
+        fragment1 = TextFragment(text="First", rect=(10.0, 20.0, 50.0, 30.0))
+        fragment1.text_state.font_size = 10.0
+        fragment2 = TextFragment(text="Second", rect=(30.0, 40.0, 80.0, 50.0))
+        fragment2.text_state.font_size = 11.0
+        par = TextParagraph()
+        par.append_line(fragment1)
+        par.append_line(fragment2)
+        builder = TextBuilder(mock_page)
+        builder.append_paragraph(par)
+        assert len(mock_page.add_text_calls) == 2
+        assert mock_page.add_text_calls[0]["text"] == "First"
+        assert mock_page.add_text_calls[1]["text"] == "Second"
