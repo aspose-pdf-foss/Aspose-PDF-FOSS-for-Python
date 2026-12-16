@@ -275,6 +275,7 @@ class TextState:
         font_style: int = FontStyles.REGULAR,
         word_spacing: float = 0.0,
         font: FontDescriptor | None = None,
+        _owner: Any = None,
     ) -> None:
         """Initialize a TextState instance.
 
@@ -291,12 +292,17 @@ class TextState:
             font: A :class:`FontDescriptor` representing the font to use.
                 Setting this also updates :attr:`font_name` from
                 ``font.name``.
+            _owner: Internal parameter for stamp text_state. If provided,
+                font_name, font_size, color, and font properties delegate to
+                the owner's attributes.
         """
         self.superscript: bool = superscript
         self.subscript: bool = subscript
-        self.font_name: str | None = font_name
-        self.font_size: float | None = font_size
-        self.color: tuple[float, float, float] | None = color
+        self._owner: Any = _owner
+        # Initialize private backing fields for properties that may delegate to owner
+        object.__setattr__(self, '_font_name', font_name)
+        object.__setattr__(self, '_font_size', font_size)
+        object.__setattr__(self, '_color', color)
         self._foreground_color: Color | None = foreground_color
         # Sync color tuple from foreground_color for library compatibility
         # Only sync if foreground_color is set and color was not explicitly provided
@@ -309,6 +315,112 @@ class TextState:
         self._font: FontDescriptor | None = None
         if font is not None:
             self.font = font
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        """Set attribute, optionally delegating to owner for syncable attributes."""
+        # Check if _owner exists (it may not during __init__)
+        try:
+            owner = object.__getattribute__(self, '_owner')
+        except AttributeError:
+            # _owner not set yet, use normal setattr
+            object.__setattr__(self, name, value)
+            return
+        # If _owner is set, delegate font_name, font_size, color, font to owner
+        if owner is not None and name in ('font_name', 'font_size', 'color', 'font'):
+            # Use object.__setattr__ on owner to avoid infinite recursion
+            object.__setattr__(owner, name, value)
+        object.__setattr__(self, name, value)
+
+    @property
+    def font_name(self) -> str | None:
+        """Get or set font name of the text.
+
+        When _owner is set (used by TextStamp.text_state), this property
+        reads from/writes to the owner's font_name attribute for synchronization.
+        """
+        owner = object.__getattribute__(self, '_owner')
+        if owner is not None:
+            return getattr(owner, 'font_name', None)
+        return object.__getattribute__(self, '_font_name')
+
+    @font_name.setter
+    def font_name(self, value: str | None) -> None:
+        owner = object.__getattribute__(self, '_owner')
+        if owner is not None:
+            setattr(owner, 'font_name', value)
+        object.__setattr__(self, '_font_name', value)
+
+    @property
+    def font_size(self) -> float | None:
+        """Get or set font size of the text.
+
+        When _owner is set (used by TextStamp.text_state), this property
+        reads from/writes to the owner's font_size attribute for synchronization.
+        """
+        owner = object.__getattribute__(self, '_owner')
+        if owner is not None:
+            return getattr(owner, 'font_size', None)
+        return object.__getattribute__(self, '_font_size')
+
+    @font_size.setter
+    def font_size(self, value: float | None) -> None:
+        owner = object.__getattribute__(self, '_owner')
+        if owner is not None:
+            setattr(owner, 'font_size', value)
+        object.__setattr__(self, '_font_size', value)
+
+    @property
+    def color(self) -> tuple[float, float, float] | None:
+        """Get or set color of the text as (r, g, b) with values 0..1.
+
+        When _owner is set (used by TextStamp.text_state), this property
+        reads from/writes to the owner's color attribute for synchronization.
+        """
+        owner = object.__getattribute__(self, '_owner')
+        if owner is not None:
+            return getattr(owner, 'color', None)
+        return object.__getattribute__(self, '_color')
+
+    @color.setter
+    def color(self, value: tuple[float, float, float] | None) -> None:
+        owner = object.__getattribute__(self, '_owner')
+        if owner is not None:
+            setattr(owner, 'color', value)
+        object.__setattr__(self, '_color', value)
+
+    @property
+    def font(self) -> FontDescriptor | None:
+        """Get or set font of the text.
+
+        When _owner is set (used by TextStamp.text_state), this property
+        reads from/writes to the owner's font attribute for synchronization.
+        """
+        owner = object.__getattribute__(self, '_owner')
+        if owner is not None:
+            return getattr(owner, 'font', None)
+        return object.__getattribute__(self, '_font')
+
+    @font.setter
+    def font(self, value: FontDescriptor) -> None:
+        """Set font with a :class:`FontDescriptor`.
+
+        When _owner is set, this also updates the owner's font and font_name.
+        """
+        owner = object.__getattribute__(self, '_owner')
+        if value is None:
+            raise TypeError("font cannot be None")
+        if not isinstance(value, FontDescriptor):
+            raise TypeError(f"font must be a FontDescriptor, got {type(value).__name__}")
+
+        if owner is not None:
+            # Update owner's font and sync font_name
+            setattr(owner, 'font', value)
+            setattr(owner, 'font_name', value.name)
+
+        # Store the font
+        object.__setattr__(self, '_font', value)
+        # Sync font_name for compatibility
+        object.__setattr__(self, '_font_name', value.name)
 
     @property
     def font_style(self) -> int:

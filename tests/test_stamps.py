@@ -1148,3 +1148,141 @@ def test_image_stamp_fit_to_box_with_none_height_only():
     result = stamp.fit_to_box(100.0, 100.0)
     # Height derived as 80 * 100/200 = 40.0, fits in box
     assert result == (80.0, 40.0)
+
+
+# --- text_state property -----------------------------------------------------
+
+
+def test_text_stamp_text_state_returns_text_state():
+    """TextStamp.text_state returns a TextState object."""
+    stamp = TextStamp("Hello", font_size=12, font_name="Helvetica")
+    state = stamp.text_state
+
+    assert state.font_name == "Helvetica"
+    assert state.font_size == 12
+    assert state.font is None
+
+
+def test_text_stamp_text_state_syncs_back_to_stamp():
+    """Modifying TextState attributes updates the stamp."""
+    stamp = TextStamp("Hello", font_size=12, font_name="Helvetica")
+    state = stamp.text_state
+
+    state.font_name = "Arial"
+    state.font_size = 14.0
+    state.color = (1.0, 0.0, 0.0)
+
+    assert stamp.font_name == "Arial"
+    assert stamp.font_size == 14.0
+    assert stamp.color == (1.0, 0.0, 0.0)
+
+
+def test_text_stamp_text_state_font_descriptor():
+    """TextState.font can be set with FontDescriptor."""
+    import aspose_pdf as ap
+
+    stamp = TextStamp("Hello", font_size=12)
+    state = stamp.text_state
+
+    # Get a standard font descriptor (Helvetica is always available)
+    font = ap.text.FontRepository.find_font("Helvetica")
+    state.font = font
+
+    assert state.font == font
+    assert stamp.font_name == "Helvetica"  # Syncs font_name from descriptor
+
+
+def test_text_stamp_text_state_rise():
+    """TextState.rise can be modified (rise is on TextState, not TextStamp)."""
+    stamp = TextStamp("Hello", font_size=12)
+    state = stamp.text_state
+
+    state.rise = 5.0
+
+    assert state.rise == 5.0
+
+
+def test_text_stamp_text_state_superscript_subscript():
+    """TextState.superscript and subscript can be modified."""
+    stamp = TextStamp("Hello", font_size=12)
+    state = stamp.text_state
+
+    state.superscript = True
+    state.subscript = True
+
+    assert state.superscript is True
+    assert state.subscript is True
+
+
+def test_text_stamp_text_state_word_spacing():
+    """TextState.word_spacing can be modified (word_spacing is on TextState)."""
+    stamp = TextStamp("Hello", font_size=12)
+    state = stamp.text_state
+
+    state.word_spacing = 2.0
+
+    assert state.word_spacing == 2.0
+
+
+def test_text_stamp_text_state_font_style():
+    """TextState.font_style can be modified."""
+    import aspose_pdf as ap
+
+    stamp = TextStamp("Hello", font_size=12)
+    state = stamp.text_state
+
+    state.font_style = ap.text.FontStyles.BOLD
+
+    assert state.font_style == ap.text.FontStyles.BOLD
+
+
+def test_text_stamp_text_state_foreground_color_alias():
+    """TextState.foreground_color is an alias for color."""
+    import aspose_pdf as ap
+
+    stamp = TextStamp("Hello", font_size=12)
+    state = stamp.text_state
+
+    # foreground_color expects a Color object, not a tuple
+    state.foreground_color = ap.Color.blue_violet
+
+    assert state.foreground_color is not None
+    assert state.color == ap.Color.blue_violet.components
+    assert stamp.color == ap.Color.blue_violet.components
+
+
+def test_page_number_stamp_inherits_text_state():
+    """PageNumberStamp inherits text_state from TextStamp."""
+    stamp = PageNumberStamp("{page}", font_size=12, font_name="Helvetica")
+    state = stamp.text_state
+
+    state.font_name = "Times"
+    state.font_size = 16.0
+
+    assert stamp.font_name == "Times"
+    assert stamp.font_size == 16.0
+
+
+def test_text_state_property_returns_same_instance():
+    """text_state returns the same cached instance on each access."""
+    stamp = TextStamp("Hello", font_size=12)
+    state1 = stamp.text_state
+    state2 = stamp.text_state
+
+    assert state1 is state2
+
+
+def test_text_state_syncs_immediately_on_modification():
+    """Modifications to text_state are immediately visible on stamp."""
+    stamp = TextStamp("Hello", font_size=12, font_name="Helvetica")
+    state = stamp.text_state
+
+    # Modify font_name through text_state
+    state.font_name = "Arial"
+
+    # Read font_name directly from stamp - should be synced
+    assert stamp.font_name == "Arial"
+
+    # Get a new reference to text_state - should have the same value
+    state2 = stamp.text_state
+    assert state2.font_name == "Arial"

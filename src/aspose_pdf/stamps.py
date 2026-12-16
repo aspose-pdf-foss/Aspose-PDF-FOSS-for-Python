@@ -253,6 +253,45 @@ class TextStamp(Stamp):
     def _text(self, page_index: int, page_count: int) -> str:
         return str(self.value)
 
+    @property
+    def text_state(self) -> Any:
+        """Get text properties of the stamp.
+
+        Returns a TextState object that reflects the current text settings
+        of the stamp. Modifying attributes on the returned TextState object
+        updates the stamp's text properties.
+
+        This property is provided for compatibility with Aspose.PDF for
+        Python via .NET where TextStamp.text_state is declared as
+        public TextState TextState { get; }.
+
+        Example:
+            >>> stamp = TextStamp("Hello", font_size=12)
+            >>> state = stamp.text_state
+            >>> state.font_name = "Arial"
+            >>> state.font_size = 14.0
+            >>> stamp.font_name == "Arial"
+            True
+
+        Note: The same TextState instance is returned on each access,
+        allowing multiple modifications to accumulate before the state
+        is applied to the stamp.
+        """
+        from aspose_pdf.text import TextState
+
+        # Use cached TextState if available, otherwise create a new one
+        state = getattr(self, '_text_state', None)
+        if state is None:
+            state = TextState(
+                font_name=self.font_name,
+                font_size=self.font_size,
+                color=self.color,
+                font=self.font,
+                _owner=self,
+            )
+            self._text_state = state
+        return state
+
     def _text_for_page(self, pdf: Any, page_index: int) -> str:
         """Resolve text with document context before measuring or encoding it."""
         return self._text(page_index, len(pdf.pages))

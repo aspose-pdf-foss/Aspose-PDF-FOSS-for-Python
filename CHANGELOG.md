@@ -9,11 +9,14 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add `TextStamp.text_state` property.** Added `text_state` property to `TextStamp` and `PageNumberStamp` classes. The property returns a `TextState` object that reflects the stamp's text settings and allows modifications to sync back to the stamp. This matches Aspose.PDF for Python via .NET where `TextStamp.text_state` is declared as `public TextState TextState { get; }`. Code written for Aspose.PDF for Python via .NET (e.g., `page_number_stamp.text_state.font = ap.text.FontRepository.find_font("Arial")`) can now run unchanged. Existing code using stamp's direct attributes continues to work unchanged.
 - **Add 138 system-defined colors to `Color` class.** Added all 138 system-defined color properties matching Aspose.PDF for Python via .NET's API, such as `Color.red`, `Color.blue`, `Color.black`, `Color.white`, etc. Each property returns a `Color` instance with the correct RGB values for the named color. Code written for Aspose.PDF for Python via .NET (e.g., `ap.Color.red`) can now run unchanged. Existing code using `Color` continues to work unchanged. The 138 colors are defined in a single table for maintainability.
 
 - **Add `TextState.foreground_color` property.** Added `foreground_color` property to `TextState` class. The property gets or sets a :class:`~aspose_pdf.color.Color` representing the foreground color of text. This enables code written for Aspose.PDF for Python via .NET (e.g., `text_state.foreground_color = ap.Color.red`) to run unchanged. Existing code using `TextState` continues to work unchanged. The `foreground_color` parameter is keyword-only to preserve the existing positional argument signature.
 
 - **BREAKING CHANGE: `TextState.__init__` signature.** The `foreground_color` parameter is now keyword-only (marked with `*`). Code that passes `foreground_color` as a positional argument will now raise TypeError. Update your code to use `TextState(foreground_color=Color.red)` instead of `TextState(..., Color.red)`. Existing code using keyword arguments continues to work unchanged.
+
+- **Add `_owner` parameter to `TextState.__init__`.** Added optional `_owner` parameter to `TextState.__init__` for internal delegation. When `_owner` is set (used by `TextStamp.text_state`), modifications to `font_name`, `font_size`, `color`, and `font` properties delegate to the owner's attributes. This enables `TextStamp.text_state.font = ...` to sync back to the stamp. The parameter is backward-compatible and defaults to `None`. Existing code using `TextState()` continues to work unchanged.
 
 - **Add `HtmlSaveOptions` class to top-level module.** Added `HtmlSaveOptions` to the public `aspose_pdf` module. Code written for Aspose.PDF for Python via .NET (e.g., `save_options = ap.HtmlSaveOptions()`) can now access the class at the top level. Existing code using `aspose_pdf.html.HtmlSaveOptions` continues to work unchanged.
 
