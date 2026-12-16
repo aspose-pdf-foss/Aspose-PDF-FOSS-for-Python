@@ -49,6 +49,90 @@ for _lower, _upper in [
 ]:
     setattr(FieldType, _lower, getattr(FieldType, _upper))
 
+
+
+class CryptoAlgorithm:
+    """Represents the type of cryptographic algorithm used in encryption/decryption.
+
+    Values:
+        RC4x40: RC4 with key length 40.
+        RC4x128: RC4 with key length 128.
+        AESx128: AES with key length 128.
+        AESx256: AES with key length 256.
+        Custom: The custom encryption algorithm.
+    """
+
+    RC4x40 = "RC4-40"
+    RC4x128 = "RC4"
+    AESx128 = "AES-128"
+    AESx256 = "AES-256"
+    Custom = "Custom"
+
+
+class DocumentPrivilege:
+    """Represents the privileges for accessing a PDF file.
+
+    There are 4 ways using this class:
+    1. Using predefined privilege directly.
+    2. Based on a predefined privilege and change some specific permissions.
+    3. Based on a predefined privilege and change some specific Adobe Professional permissions.
+    4. Build from scratch.
+
+    Attributes:
+        allow_all: All permissions allowed.
+        forbid_all: All permissions forbidden except screen readers (can be enabled via allow_screen_readers).
+        allow_screen_readers: Whether screen readers are allowed (for forbid_all privilege).
+    """
+
+    def __init__(self, _is_allow_all: bool = False) -> None:
+        """Initialize a DocumentPrivilege.
+
+        Args:
+            _is_allow_all: Internal flag to mark allow_all privileges.
+        """
+        self._is_allow_all: bool = _is_allow_all
+        self._allow_screen_readers: bool = False
+
+    @property
+    def allow_screen_readers(self) -> bool:
+        """Whether screen readers are allowed for accessibility."""
+        return self._allow_screen_readers
+
+    @allow_screen_readers.setter
+    def allow_screen_readers(self, value: bool) -> None:
+        """Set whether screen readers are allowed."""
+        self._allow_screen_readers = bool(value)
+
+    def _get_permissions(self) -> Permissions:
+        """Convert this privilege to a Permissions object."""
+        # allow_all grants all permissions
+        if self._is_allow_all:
+            return Permissions.all()
+        # forbid_all with screen readers enabled: only accessibility
+        if self._allow_screen_readers:
+            # deny all except accessibility
+            return Permissions.denying("print", "modify", "copy", "annotate", "fill_forms", "assemble", "print_high_resolution")
+        # forbid_all without screen readers: no permissions
+        return Permissions.none()
+
+    @classmethod
+    def _allow_all_privilege(cls) -> DocumentPrivilege:
+        """Create a DocumentPrivilege with all permissions allowed."""
+        instance = cls(_is_allow_all=True)
+        return instance
+
+    @classmethod
+    def _forbid_all_privilege(cls) -> DocumentPrivilege:
+        """Create a DocumentPrivilege with all permissions forbidden."""
+        return cls()
+
+
+#: All permissions allowed.
+DocumentPrivilege.allow_all = DocumentPrivilege._allow_all_privilege()
+
+#: All permissions forbidden (except screen readers can be enabled).
+DocumentPrivilege.forbid_all = DocumentPrivilege._forbid_all_privilege()
+
 logger = logging.getLogger(__name__)
 
 

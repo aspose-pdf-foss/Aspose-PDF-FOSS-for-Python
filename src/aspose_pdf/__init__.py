@@ -44,6 +44,8 @@ from .exceptions import (
     UnsupportedFeatureException,
 )
 from .facades import (
+    CryptoAlgorithm,
+    DocumentPrivilege,
     FormEditor,
     PdfAnnotationEditor,
     PdfBookmarkEditor,
@@ -245,6 +247,7 @@ __all__ = [
     "Color",
     "ComboBoxField",
     "ContentChange",
+    "CryptoAlgorithm",
     "DataSource",
     "Destination",
     "Direction",
@@ -252,6 +255,7 @@ __all__ = [
     "Document",
     "DocumentComparison",
     "DocumentFont",
+    "DocumentPrivilege",
     "DuplexMode",
     "EmbeddedFileCollection",
     "ExtractedBlock",

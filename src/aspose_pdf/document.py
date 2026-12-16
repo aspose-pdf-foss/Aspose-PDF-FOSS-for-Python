@@ -11088,9 +11088,9 @@ class Document:
         self,
         user_password: str,
         owner_password: str | None = None,
-        *,
-        permissions: int = -4,
+        permissions: int | Permissions | Any = -4,
         algorithm: str = "AES-256",
+        encrypt_metadata: bool = True,
     ) -> Document:
         """Encrypt the PDF document with the standard security handler.
 
@@ -11101,7 +11101,7 @@ class Document:
         owner_password : str, optional
             Password required to change security settings.  Defaults to the
             user password if omitted.
-        permissions : int or Permissions
+        permissions : int, Permissions, or DocumentPrivilege
             What a reader may then do, as a ``/P`` word (ISO 32000-1 Table 22).
             A raw signed integer still works; build one by name with
             :class:`~aspose_pdf.permissions.Permissions` --
@@ -11110,6 +11110,8 @@ class Document:
             keeps the reserved bits as the standard requires, where ORing the
             bit values together by hand clears them. Defaults to
             :meth:`Permissions.all` (``-4``), every permission granted.
+            A :class:`~aspose_pdf.facades.DocumentPrivilege` instance is also
+            accepted.
         algorithm : str
             ``"AES-256"`` (the default, ``/V 5 /R 6``), ``"AES-128"``
             (``/V 4 /R 4``, AESV2), ``"RC4"`` (128-bit, ``/V 2 /R 3``), or
@@ -11118,6 +11120,12 @@ class Document:
             prefer a default AES-256 document. An unrecognised name raises
             :class:`~aspose_pdf.exceptions.PdfSecurityException` rather than
             quietly encrypting with a different cipher.
+        encrypt_metadata : bool
+            This parameter is currently accepted for API compatibility with
+            Aspose.PDF for Python via .NET but has no effect. The underlying
+            engine does not yet support metadata encryption. This parameter
+            may be removed in a future version. For now, metadata encryption
+            behavior matches the engine's default.
 
         Raises
         ------
@@ -11127,7 +11135,14 @@ class Document:
         self._ensure_not_disposed()
         if self._engine_pdf is None:
             raise AsposePdfException("No document loaded")
+        from aspose_pdf.facades import CryptoAlgorithm, DocumentPrivilege
+
+        if isinstance(permissions, DocumentPrivilege):
+            permissions = permissions._get_permissions()
         permissions = int(Permissions.of(permissions))
+        # Convert CryptoAlgorithm enum to string if needed
+        if isinstance(algorithm, CryptoAlgorithm):
+            algorithm = algorithm.value
         self._engine_pdf.encrypt(
             user_password,
             owner_password or user_password,
