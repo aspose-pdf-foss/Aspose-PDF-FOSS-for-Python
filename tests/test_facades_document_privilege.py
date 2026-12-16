@@ -1,5 +1,6 @@
 """Tests for DocumentPrivilege and CryptoAlgorithm classes."""
 
+import pytest
 
 from aspose_pdf.document import Document as AsposeDocument
 from aspose_pdf.facades import CryptoAlgorithm, DocumentPrivilege
@@ -172,6 +173,175 @@ class TestEncryptWithDocumentPrivilege:
         doc2 = AsposeDocument(str(output), "ownerpassword")
         # Should have all permissions (Permissions.all() = -4)
         assert int(doc2.permissions) == -4
+
+
+class TestDocumentPrivilegePermissionProperties:
+    """Tests for DocumentPrivilege permission properties based on actual document permissions."""
+
+    def test_from_permissions_allows_print(self) -> None:
+        """allow_print reflects the wrapped permissions."""
+        from aspose_pdf.permissions import Permissions
+        perms = Permissions.denying("print")
+        priv = DocumentPrivilege.from_permissions(perms)
+        assert priv.allow_print is False
+
+    def test_from_permissions_denies_copy(self) -> None:
+        """allow_copy reflects the wrapped permissions."""
+        from aspose_pdf.permissions import Permissions
+        perms = Permissions.denying("copy")
+        priv = DocumentPrivilege.from_permissions(perms)
+        assert priv.allow_copy is False
+
+    def test_from_permissions_denies_modify(self) -> None:
+        """allow_modify_contents reflects the wrapped permissions."""
+        from aspose_pdf.permissions import Permissions
+        perms = Permissions.denying("modify")
+        priv = DocumentPrivilege.from_permissions(perms)
+        assert priv.allow_modify_contents is False
+
+    def test_from_permissions_allows_assembly(self) -> None:
+        """allow_assembly reflects the wrapped permissions."""
+        from aspose_pdf.permissions import Permissions
+        perms = Permissions.denying("assemble")
+        priv = DocumentPrivilege.from_permissions(perms)
+        assert priv.allow_assembly is False
+
+    def test_from_permissions_allows_screen_readers(self) -> None:
+        """allow_screen_readers reflects the wrapped permissions."""
+        from aspose_pdf.permissions import Permissions
+        perms = Permissions.denying("accessibility")
+        priv = DocumentPrivilege.from_permissions(perms)
+        assert priv.allow_screen_readers is False
+
+    def test_from_permissions_with_allow_all(self) -> None:
+        """allow_print is True when permissions are from allow_all."""
+        from aspose_pdf.permissions import Permissions
+        priv = DocumentPrivilege.from_permissions(Permissions.all())
+        assert priv.allow_print is True
+        assert priv.allow_copy is True
+        assert priv.allow_modify_contents is True
+        assert priv.allow_assembly is True
+
+    def test_from_permissions_with_allow_degraded_printing(self) -> None:
+        """allow_degraded_printing reflects the wrapped permissions."""
+        from aspose_pdf.permissions import Permissions
+        perms = Permissions.denying("print")
+        priv = DocumentPrivilege.from_permissions(perms)
+        assert priv.allow_degraded_printing is False
+
+
+class TestPdfFileInfoGetDocumentPrivilege:
+    """Tests for PdfFileInfo.get_document_privilege()."""
+
+    def test_get_document_privilege_returns_document_privilege(self, tmp_path) -> None:
+        """get_document_privilege returns a DocumentPrivilege instance."""
+        from aspose_pdf.facades import PdfFileInfo
+        from aspose_pdf.permissions import Permissions
+
+        doc = AsposeDocument()
+        doc.pages.add()
+        doc.encrypt("user", "owner", Permissions.denying("copy"))
+        output = tmp_path / "encrypted.pdf"
+        doc.save(str(output))
+
+        pdf_info = PdfFileInfo(str(output), "owner")
+        privileges = pdf_info.get_document_privilege()
+
+        assert isinstance(privileges, DocumentPrivilege)
+
+    def test_get_document_privilege_denied_permissions(self, tmp_path) -> None:
+        """get_document_privilege reflects denied permissions."""
+        from aspose_pdf.facades import PdfFileInfo
+        from aspose_pdf.permissions import Permissions
+
+        doc = AsposeDocument()
+        doc.pages.add()
+        doc.encrypt("user", "owner", Permissions.denying("copy", "modify"))
+        output = tmp_path / "encrypted.pdf"
+        doc.save(str(output))
+
+        pdf_info = PdfFileInfo(str(output), "owner")
+        privileges = pdf_info.get_document_privilege()
+
+        assert privileges.allow_copy is False
+        assert privileges.allow_modify_contents is False
+
+    def test_get_document_privilege_allowed_permissions(self, tmp_path) -> None:
+        """get_document_privilege reflects allowed permissions."""
+        from aspose_pdf.facades import PdfFileInfo
+        from aspose_pdf.permissions import Permissions
+
+        doc = AsposeDocument()
+        doc.pages.add()
+        doc.encrypt("user", "owner", Permissions.denying("copy"))
+        output = tmp_path / "encrypted.pdf"
+        doc.save(str(output))
+
+        pdf_info = PdfFileInfo(str(output), "owner")
+        privileges = pdf_info.get_document_privilege()
+
+        # print and assembly should be allowed
+        assert privileges.allow_print is True
+        assert privileges.allow_assembly is True
+
+    def test_get_document_privilege_unencrypted(self, tmp_path) -> None:
+        """get_document_privilege returns all permissions for unencrypted document."""
+        from aspose_pdf.facades import PdfFileInfo
+
+        doc = AsposeDocument()
+        doc.pages.add()
+        output = tmp_path / "unencrypted.pdf"
+        doc.save(str(output))
+
+        pdf_info = PdfFileInfo(str(output))
+        privileges = pdf_info.get_document_privilege()
+
+        # Unencrypted documents have all permissions
+        assert privileges.allow_print is True
+        assert privileges.allow_copy is True
+        assert privileges.allow_modify_contents is True
+        assert privileges.allow_assembly is True
+
+    def test_get_document_privilege_disposed_raises(self, tmp_path) -> None:
+        """get_document_privilege raises when facade is disposed."""
+        from aspose_pdf.exceptions import AsposePdfException
+        from aspose_pdf.facades import PdfFileInfo
+
+        doc = AsposeDocument()
+        doc.pages.add()
+        output = tmp_path / "test.pdf"
+        doc.save(str(output))
+
+        pdf_info = PdfFileInfo(str(output))
+        pdf_info.dispose()
+
+        with pytest.raises(AsposePdfException):
+            pdf_info.get_document_privilege()
+
+
+class TestDocumentPrivilegeAliases:
+    """Tests for DocumentPrivilege alias properties."""
+
+    def test_degraded_printing_alias(self) -> None:
+        """degraded_printing is an alias for allow_degraded_printing."""
+        from aspose_pdf.permissions import Permissions
+        perms = Permissions.denying("print")
+        priv = DocumentPrivilege.from_permissions(perms)
+        assert priv.degraded_printing == priv.allow_degraded_printing
+
+    def test_print_alias(self) -> None:
+        """print is an alias for allow_print."""
+        from aspose_pdf.permissions import Permissions
+        perms = Permissions.denying("print")
+        priv = DocumentPrivilege.from_permissions(perms)
+        assert priv.print == priv.allow_print
+
+    def test_copy_alias(self) -> None:
+        """copy is an alias for allow_copy."""
+        from aspose_pdf.permissions import Permissions
+        perms = Permissions.denying("copy")
+        priv = DocumentPrivilege.from_permissions(perms)
+        assert priv.copy == priv.allow_copy
 
 
 class TestSmokeImports:

@@ -84,36 +84,139 @@ class DocumentPrivilege:
         allow_screen_readers: Whether screen readers are allowed (for forbid_all privilege).
     """
 
-    def __init__(self, _is_allow_all: bool = False) -> None:
+    def __init__(
+        self, _is_allow_all: bool = False, *, permissions: Permissions | None = None
+    ) -> None:
         """Initialize a DocumentPrivilege.
 
         Args:
             _is_allow_all: Internal flag to mark allow_all privileges.
+            permissions: Optional Permissions object to wrap. If provided, the
+                permission properties will reflect the actual permissions from
+                a PDF document. Must be passed as a keyword argument.
         """
         self._is_allow_all: bool = _is_allow_all
         self._allow_screen_readers: bool = False
+        self._permissions: Permissions | None = permissions
+
+    @classmethod
+    def from_permissions(cls, permissions: Permissions) -> DocumentPrivilege:
+        """Create a DocumentPrivilege from actual document permissions.
+
+        Args:
+            permissions: The Permissions object from a PDF document.
+
+        Returns:
+            A DocumentPrivilege instance wrapping the given permissions.
+        """
+        return cls(permissions=permissions)
 
     @property
     def allow_screen_readers(self) -> bool:
         """Whether screen readers are allowed for accessibility."""
+        if self._permissions is not None:
+            return self._permissions.can_extract_for_accessibility
         return self._allow_screen_readers
 
     @allow_screen_readers.setter
     def allow_screen_readers(self, value: bool) -> None:
         """Set whether screen readers are allowed."""
+        if self._permissions is not None:
+            raise AttributeError("Cannot set allow_screen_readers on a DocumentPrivilege with actual document permissions")
         self._allow_screen_readers = bool(value)
 
     def _get_permissions(self) -> Permissions:
         """Convert this privilege to a Permissions object."""
-        # allow_all grants all permissions
+        if self._permissions is not None:
+            return self._permissions
         if self._is_allow_all:
             return Permissions.all()
-        # forbid_all with screen readers enabled: only accessibility
         if self._allow_screen_readers:
-            # deny all except accessibility
             return Permissions.denying("print", "modify", "copy", "annotate", "fill_forms", "assemble", "print_high_resolution")
-        # forbid_all without screen readers: no permissions
         return Permissions.none()
+
+    @property
+    def allow_print(self) -> bool:
+        """Whether printing is allowed."""
+        if self._permissions is not None:
+            return self._permissions.can_print
+        if self._is_allow_all:
+            return True
+        return False
+
+    @property
+    def allow_degraded_printing(self) -> bool:
+        """Whether degraded printing is allowed."""
+        if self._permissions is not None:
+            return self._permissions.can_print
+        if self._is_allow_all:
+            return True
+        return False
+
+    @property
+    def allow_copy(self) -> bool:
+        """Whether copying or extracting content is allowed."""
+        if self._permissions is not None:
+            return self._permissions.can_copy
+        if self._is_allow_all:
+            return True
+        return False
+
+    @property
+    def allow_modify_contents(self) -> bool:
+        """Whether modifying document contents is allowed."""
+        if self._permissions is not None:
+            return self._permissions.can_modify
+        if self._is_allow_all:
+            return True
+        return False
+
+    @property
+    def allow_modify_annotations(self) -> bool:
+        """Whether modifying annotations is allowed."""
+        if self._permissions is not None:
+            return self._permissions.can_annotate
+        if self._is_allow_all:
+            return True
+        return False
+
+    @property
+    def allow_fill_in(self) -> bool:
+        """Whether filling in form fields is allowed."""
+        if self._permissions is not None:
+            return self._permissions.can_fill_forms
+        if self._is_allow_all:
+            return True
+        return False
+
+    @property
+    def allow_assembly(self) -> bool:
+        """Whether document assembly is allowed."""
+        if self._permissions is not None:
+            return self._permissions.can_assemble
+        if self._is_allow_all:
+            return True
+        return False
+
+    @property
+    def degraded_printing(self) -> bool:
+        """Alias for allow_degraded_printing."""
+        return self.allow_degraded_printing
+
+    @property
+    def print(self) -> bool:
+        """Alias for allow_print."""
+        return self.allow_print
+
+    @property
+    def copy(self) -> bool:
+        """Alias for allow_copy."""
+        return self.allow_copy
+
+    @property
+    def modify_contents(self) -> bool:
+        """Alias for allow_modify_contents."""
+        return self.allow_modify_contents
 
     @classmethod
     def _allow_all_privilege(cls) -> DocumentPrivilege:
@@ -2598,6 +2701,16 @@ class PdfFileInfo(_BoundFacade):
     def get_page_box(self, page_number: int, boundary: str = "MediaBox"):
         """One of a page's five boxes, as ``(x0, y0, x1, y1)``."""
         return self.document._page_at(self._page_index(page_number)).get_box(boundary)
+
+    def get_document_privilege(self) -> DocumentPrivilege:
+        """Get the PDF document privilege settings.
+
+        Returns:
+            A DocumentPrivilege object with the document's actual permissions.
+        """
+        self._ensure_not_disposed()
+        permissions = self.document.permissions
+        return DocumentPrivilege(permissions=permissions)
 
 
 def _info_property(key: str) -> property:
