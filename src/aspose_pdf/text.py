@@ -38,6 +38,7 @@ if TYPE_CHECKING:
 __all__ = [
     "FontRepository",
     "FontStyles",
+    "Position",
     "RegexResult",
     "TextAbsorber",
     "TextExtractionOptions",
@@ -644,6 +645,50 @@ class TextPosition:
         return self.x == other.x and self.y == other.y
 
 
+class Position:
+    """Position of a text fragment on a PDF page.
+
+    Represents a position object for text placement.
+    This class is provided for compatibility with Aspose.PDF for Python via .NET.
+
+    Attributes
+    ----------
+    x : float
+        The X coordinate of the text position.
+    y : float
+        The Y coordinate of the text position.
+    """
+
+    def __init__(self, x_indent: float, y_indent: float) -> None:
+        """Initialize a position.
+
+        Args:
+            x_indent: The X coordinate of the text position.
+            y_indent: The Y coordinate of the text position.
+
+        Raises:
+            TypeError: If x_indent or y_indent is not a number.
+        """
+        if not isinstance(x_indent, (int, float)):
+            raise TypeError(f"x_indent must be a number, got {type(x_indent).__name__}")
+        if isinstance(x_indent, bool):
+            raise TypeError(f"x_indent must be a number, got {type(x_indent).__name__}")
+        if not isinstance(y_indent, (int, float)):
+            raise TypeError(f"y_indent must be a number, got {type(y_indent).__name__}")
+        if isinstance(y_indent, bool):
+            raise TypeError(f"y_indent must be a number, got {type(y_indent).__name__}")
+        self.x: float = float(x_indent)
+        self.y: float = float(y_indent)
+
+    def __repr__(self) -> str:
+        return f"Position(x={self.x}, y={self.y})"
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Position):
+            return NotImplemented
+        return self.x == other.x and self.y == other.y
+
+
 @dataclass
 class TextFragment:
     """A text fragment found inside a PDF page.
@@ -969,15 +1014,15 @@ class TextFragment:
         return TextPosition(self.rect[0], self.rect[1])
 
     @position.setter
-    def position(self, value: TextPosition | None) -> None:
+    def position(self, value: TextPosition | Position | None) -> None:
         """Set text position for the text represented by this TextFragment.
 
         Updates the fragment's rectangle to place the text at the specified
         position while maintaining the current width and height.
 
         Args:
-            value: A :class:`TextPosition` object with the new coordinates, or
-                ``None`` to clear the position.
+            value: A :class:`TextPosition` or :class:`Position` object with the
+                new coordinates, or ``None`` to clear the position.
 
         This property is provided for compatibility with Aspose.PDF for Python
         via .NET.

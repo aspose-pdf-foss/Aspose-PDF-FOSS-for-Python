@@ -172,8 +172,10 @@ from .tables import BorderInfo, BorderSide, Cell, Row, Table, TableBroken
 from .tagged import StructureElement, TaggedContent
 from .text import (
     FontStyles,
+    Position,
     TextHighlightResult,
     TextMarkupResult,
+    TextPosition,
     TextSearchMatch,
     TextState,
     TextWord,
@@ -362,6 +364,7 @@ __all__ = [
     "PolyLineAnnotation",
     "PolygonAnnotation",
     "PopupAnnotation",
+    "Position",
     "PrintScaling",
     "PushButtonField",
     "RadioButtonField",
@@ -402,6 +405,7 @@ __all__ = [
     "TextLayoutOptions",
     "TextList",
     "TextMarkupResult",
+    "TextPosition",
     "TextSearchMatch",
     "TextStamp",
     "TextState",

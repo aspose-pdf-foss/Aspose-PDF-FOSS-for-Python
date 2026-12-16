@@ -27,6 +27,7 @@ import aspose_pdf.text
 from aspose_pdf.geometry import Rectangle
 from aspose_pdf.text import (
     FontStyles,
+    Position,
     TextAbsorber,
     TextFragment,
     TextFragmentAbsorber,
@@ -479,6 +480,80 @@ class TestTextPosition:
         assert pos1 == pos2
         assert pos1 != pos3
         assert pos1 != "not a position"
+
+
+# ---------------------------------------------------------------------------
+# Position (Aspose.PDF for Python via .NET compatibility)
+# ---------------------------------------------------------------------------
+
+
+class TestPosition:
+    """Test Position class for Aspose.PDF for Python via .NET compatibility."""
+
+    def test_position_importable_from_text_module(self):
+        """Position can be imported from aspose_pdf.text."""
+        assert Position is not None
+
+    def test_position_importable_from_main_module(self):
+        """Position can be imported from aspose_pdf."""
+        from aspose_pdf import Position
+        assert Position is not None
+
+    def test_creation_with_xy(self):
+        """Position can be created with x_indent and y_indent coordinates."""
+        pos = aspose_pdf.text.Position(100.0, 200.0)
+        assert pos.x == 100.0
+        assert pos.y == 200.0
+
+    def test_creation_with_integers(self):
+        """Position accepts integer coordinates and converts to float."""
+        pos = aspose_pdf.text.Position(100, 200)
+        assert pos.x == 100.0
+        assert pos.y == 200.0
+
+    def test_creation_with_mixed_types(self):
+        """Position accepts mixed int/float coordinates."""
+        pos = aspose_pdf.text.Position(100, 200.5)
+        assert pos.x == 100.0
+        assert pos.y == 200.5
+
+    def test_repr(self):
+        """Position has a useful repr."""
+        pos = aspose_pdf.text.Position(100.0, 200.0)
+        assert "Position" in repr(pos)
+        assert "100.0" in repr(pos)
+        assert "200.0" in repr(pos)
+
+    def test_equality(self):
+        """Position supports equality comparison."""
+        pos1 = aspose_pdf.text.Position(100.0, 200.0)
+        pos2 = aspose_pdf.text.Position(100.0, 200.0)
+        pos3 = aspose_pdf.text.Position(150.0, 250.0)
+        assert pos1 == pos2
+        assert pos1 != pos3
+        assert pos1 != "not a position"
+
+    def test_creation_with_bool_raises_typeerror(self):
+        """Position raises TypeError when given boolean coordinates."""
+        with pytest.raises(TypeError, match=r"x_indent must be a number"):
+            aspose_pdf.text.Position(True, 200.0)
+        with pytest.raises(TypeError, match=r"y_indent must be a number"):
+            aspose_pdf.text.Position(100.0, False)
+
+    def test_creation_with_invalid_type_raises_typeerror(self):
+        """Position raises TypeError when given non-numeric coordinates."""
+        with pytest.raises(TypeError, match=r"x_indent must be a number"):
+            aspose_pdf.text.Position("100", 200.0)
+        with pytest.raises(TypeError, match=r"y_indent must be a number"):
+            aspose_pdf.text.Position(100.0, "200")
+
+    def test_position_setter_accepts_position_object(self):
+        """TextFragment.position setter accepts Position object."""
+        frag = aspose_pdf.text.TextFragment(page_index=1, text="hello", start=0, rect=(10.0, 20.0, 30.0, 40.0))
+        frag.position = aspose_pdf.text.Position(100.0, 200.0)
+        assert frag.rect is not None
+        assert frag.rect[0] == 100.0
+        assert frag.rect[1] == 200.0
 
 
 # ---------------------------------------------------------------------------
