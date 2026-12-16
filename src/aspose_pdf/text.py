@@ -41,6 +41,7 @@ __all__ = [
     "Position",
     "RegexResult",
     "TextAbsorber",
+    "TextBuilder",
     "TextExtractionOptions",
     "TextFormattingMode",
     "TextFragment",
@@ -81,6 +82,167 @@ class TextExtractionOptions:
     
     def __init__(self, text_formatting_mode: str = TextFormattingMode.Flatten):
         self.text_formatting_mode = text_formatting_mode
+
+
+# ---------------------------------------------------------------------------
+# TextBuilder
+# ---------------------------------------------------------------------------
+
+
+class TextBuilder:
+    """Appends text objects to a PDF page.
+
+    This class provides compatibility with Aspose.PDF for Python via .NET's
+    TextBuilder API. It allows appending text fragments to a page using the
+    fragment's position and text state for rendering.
+
+    Attributes:
+        page: The page to which text fragments will be appended.
+
+    Constructors:
+        TextBuilder(page) - Create a builder for the given page.
+        TextBuilder(page, operator_collection) - Create a builder with an operator collection (reserved for future use).
+    """
+
+    def __init__(self, page: Any, operator_collection: Any | None = None) -> None:
+        """Initialize a TextBuilder.
+
+        Args:
+            page: The page object to which text will be appended. Must have
+                an add_text method for rendering text.
+            operator_collection: Not supported by this library implementation.
+                Must be ``None``.
+
+        Raises:
+            TypeError: If page is None or operator_collection is not None.
+        """
+        if page is None:
+            raise TypeError("page cannot be None")
+        if operator_collection is not None:
+            raise TypeError(
+                "operator_collection is not supported by this library implementation"
+            )
+        self.page: Any = page
+        self.operator_collection: Any | None = operator_collection
+
+    def append_text(self, text_fragment_or_fragments: Any | list[Any] | tuple[Any, ...]) -> None:
+        """Append a text fragment or fragments to the PDF page.
+
+        Args:
+            text_fragment_or_fragments: Either a single TextFragment or a
+                collection (list or tuple) of TextFragment objects.
+
+        Raises:
+            TypeError: If the argument is not a TextFragment, list, or tuple.
+        """
+        if isinstance(text_fragment_or_fragments, (list, tuple)):
+            for fragment in text_fragment_or_fragments:
+                self._append_single_fragment(fragment)
+        else:
+            self._append_single_fragment(text_fragment_or_fragments)
+
+    def _append_single_fragment(self, fragment: Any) -> None:
+        """Append a single TextFragment to the page.
+
+        Args:
+            fragment: A TextFragment object with text, position, and text_state.
+
+        Raises:
+            TypeError: If fragment is not a TextFragment.
+        """
+        if fragment is None:
+            raise TypeError("text_fragment cannot be None")
+
+        from aspose_pdf.text import TextFragment
+
+        if not isinstance(fragment, TextFragment):
+            raise TypeError(
+                f"Expected TextFragment, got {type(fragment).__name__}"
+            )
+
+        text = fragment.text
+        if not text:
+            return
+
+        position = self._get_position_from_fragment(fragment)
+        if position is None:
+            return
+
+        x = position.x
+        y = position.y
+
+        text_state = fragment.text_state
+        if text_state is None:
+            text_state = TextState()
+
+        font_size = text_state.font_size if text_state.font_size is not None else 12.0
+        font_name = text_state.font_name if text_state.font_name is not None else "Helvetica"
+
+        if text_state.font is not None:
+            font = text_state.font
+        else:
+            font = None
+
+        color = self._get_color_for_fragment(text_state)
+
+        self.page.add_text(
+            text=text,
+            x=x,
+            y=y,
+            font_size=font_size,
+            font_name=font_name,
+            font=font,
+            color=color,
+        )
+
+    def _get_position_from_fragment(self, fragment: Any) -> Any | None:
+        """Get position from a TextFragment.
+
+        Args:
+            fragment: A TextFragment object.
+
+        Returns:
+            TextPosition or Position object, or None if not available.
+        """
+        position = getattr(fragment, "position", None)
+        if position is not None:
+            return position
+
+        rect = getattr(fragment, "rect", None)
+        if rect is not None and len(rect) >= 2:
+            from aspose_pdf.text import Position
+            return Position(rect[0], rect[1])
+
+        return None
+
+    def _get_color_for_fragment(self, text_state: Any) -> Any:
+        """Get color from TextState.
+
+        Args:
+            text_state: A TextState object.
+
+        Returns:
+            A Color object or tuple of color components.
+        """
+        color = getattr(text_state, "color", None)
+        if color is not None:
+            return color
+
+        foreground_color = getattr(text_state, "foreground_color", None)
+        if foreground_color is not None:
+            from aspose_pdf.color import Color
+            if isinstance(foreground_color, Color):
+                return foreground_color.components
+            return foreground_color
+
+        background_color = getattr(text_state, "background_color", None)
+        if background_color is not None:
+            from aspose_pdf.color import Color
+            if isinstance(background_color, Color):
+                return background_color.components
+            return background_color
+
+        return (0.0, 0.0, 0.0)
 
 
 # Font repository support
