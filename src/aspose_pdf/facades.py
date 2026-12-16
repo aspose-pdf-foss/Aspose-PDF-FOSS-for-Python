@@ -4174,7 +4174,7 @@ class FormEditor(_BoundFacade):
 class Form(_BoundFacade):
     """Class representing Acro form object.
 
-    Provides methods to read form field names and values from a PDF document.
+    Provides methods to read and write form field names and values from a PDF document.
 
     The constructor accepts an optional source, which can be a file path,
     bytes, a stream, or an open Document:
@@ -4189,12 +4189,15 @@ class Form(_BoundFacade):
         form.bind_pdf("PdfForm.pdf")
         field_names = form.field_names
         value = form.get_field("Field1")
+        form.fill_field("Field1", "New Value")
 
     The following members are implemented for compatibility with
     Aspose.PDF for Python via .NET:
 
     - ``field_names``: Gets list of field names on the form.
     - ``get_field(field_name)``: Returns the field's value as a string.
+    - ``fill_field(field_name, field_value)``: Fills a field with a value.
+    - ``fill_fields(field_names, field_values, output)``: Fills multiple fields.
     """
 
     _what = "Form"
@@ -4354,6 +4357,171 @@ class Form(_BoundFacade):
             # For multi-select values, join with comma
             return ", ".join(str(v) for v in value)
         return str(value)
+
+
+    def fill_field(self, field_name: str, field_value: Any) -> bool:
+        """Fills the field with a valid value according to a fully qualified field name.
+
+        Before filling the fields, every field's names and its corresponding valid values must be known.
+        Both the field names and values are case sensitive.
+
+        Parameters
+        ----------
+        field_name : str
+            The fully qualified name of the field to fill.
+        field_value : Any
+            The value to set for the field. The type depends on the field type:
+            - Text fields: string
+            - Checkbox fields: boolean, "Yes"/"No", "1"/"0", "On"/"Off"
+            - Radio button fields: integer index or string value
+            - List box/Combo box fields: string or list of strings for multi-select
+
+        Returns
+        -------
+        bool
+            ``True`` if the field was successfully filled, ``False`` otherwise.
+
+        Raises
+        ------
+        AsposePdfException
+            If the facade is disposed or no document is bound.
+
+        Examples
+        --------
+        Fill text fields::
+
+            form = Form("form.pdf")
+            form.fill_field("name", "John Doe")
+            form.fill_field("address", "123 Main St")
+
+        Fill checkbox::
+
+            form.fill_field("subscribe", "Yes")
+
+        Fill radio button by index::
+
+            form.fill_field("gender", 0)  # Select first option
+
+        Fill list box::
+
+            form.fill_field("colors", "Red")
+        """
+        self._ensure_not_disposed()
+        self._operation_start()
+
+        if not isinstance(field_name, str):
+            return self._operation_fail(
+                TypeError(f"field_name must be a string, got {type(field_name).__name__}")
+            )
+
+        if self._document is None:
+            return self._operation_fail(
+                AsposePdfException("No document is bound; call bind_pdf first")
+            )
+
+        try:
+            engine = self._document._engine_pdf
+            if engine is None:
+                return self._operation_fail(
+                    AsposePdfException("No document engine available")
+                )
+
+            # Get the field to validate it exists and get its type
+            fields = engine.get_form_fields()
+            if field_name not in fields:
+                return self._operation_fail(
+                    KeyError(f"Field '{field_name}' not found")
+                )
+
+            # Use the engine's set_field_value method to fill the field
+            engine.set_field_value(field_name, field_value)
+            return True
+
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+        except (TypeError, PdfValidationException) as exc:
+            return self._operation_fail(exc)
+        except Exception as exc:
+            return self._operation_fail(exc)
+
+    def fill_fields(self, field_names: Sequence[str], field_values: Sequence[Any]) -> bool:
+        """Fills multiple fields with values.
+
+        This method fills multiple fields efficiently by using a pre-built field map
+        for O(1) lookup of each field.
+
+        Parameters
+        ----------
+        field_names : Sequence[str]
+            A sequence of field names to fill.
+        field_values : Sequence[Any]
+            A sequence of values corresponding to the field names.
+
+        Returns
+        -------
+        bool
+            ``True`` if all fields were successfully filled, ``False`` otherwise.
+
+        Raises
+        ------
+        AsposePdfException
+            If the facade is disposed or no document is bound.
+        TypeError
+            If field_names or field_values is not a sequence.
+        ValueError
+            If field_names and field_values have different lengths.
+
+        Examples
+        --------
+        Fill multiple text fields::
+
+            form = Form("form.pdf")
+            form.fill_fields(["name", "address"], ["John Doe", "123 Main St"])
+
+        Fill checkbox and text field::
+
+            form.fill_fields(["name", "subscribe"], ["John Doe", True])
+        """
+        self._ensure_not_disposed()
+        self._operation_start()
+
+        if not isinstance(field_names, (list, tuple)):
+            return self._operation_fail(
+                TypeError(f"field_names must be a sequence, got {type(field_names).__name__}")
+            )
+
+        if not isinstance(field_values, (list, tuple)):
+            return self._operation_fail(
+                TypeError(f"field_values must be a sequence, got {type(field_values).__name__}")
+            )
+
+        if len(field_names) != len(field_values):
+            return self._operation_fail(
+                ValueError(f"field_names and field_values must have the same length, got {len(field_names)} and {len(field_values)}")
+            )
+
+        try:
+            engine = self._document._engine_pdf
+            if engine is None:
+                return self._operation_fail(
+                    AsposePdfException("No document engine available")
+                )
+
+            # Build field map for efficient lookups
+            field_map = engine._build_field_map()
+
+            # Fill each field using the field map
+            for name, value in zip(field_names, field_values):
+                engine.set_field_value(name, value, field_map)
+
+            return True
+
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+        except (TypeError, PdfValidationException) as exc:
+            return self._operation_fail(exc)
+        except Exception as exc:
+            return self._operation_fail(exc)
 
 
 # Compatibility aliases for .NET-style lowercase field type names

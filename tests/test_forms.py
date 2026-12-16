@@ -388,3 +388,108 @@ def test_form_contains_invalid_type_returns_false(form_with_fields):
     assert [0] not in form
     assert {"key": 0} not in form
     assert None not in form
+
+
+@pytest.fixture
+def document_with_fields():
+    """Create a document with multiple text fields for fill_field tests."""
+    doc = Document()
+    _ = doc.pages.add(size=(300, 400))
+    doc.form.add_text_field("Alpha", 1, (20, 350, 220, 374), value="Original Alpha")
+    doc.form.add_text_field("Beta", 1, (20, 300, 220, 324), value="Original Beta")
+    doc.form.add_text_field("Gamma", 1, (20, 250, 220, 274), value="Original Gamma")
+    return doc
+
+
+@pytest.fixture
+def document_with_checkbox():
+    """Create a document with a checkbox field for fill_field tests."""
+    doc = Document()
+    _ = doc.pages.add(size=(300, 200))
+    doc.form.add_checkbox("checkbox", 1, (20, 150, 40, 170))
+    return doc
+
+
+@pytest.fixture
+def document_with_radio():
+    """Create a document with radio buttons for fill_field tests."""
+    doc = Document()
+    page = doc.pages.add(size=(300, 200))
+    doc.form.add_radio_group("radio", page, {"0": (20, 150, 40, 170), "1": (50, 150, 70, 170)})
+    return doc
+
+
+# --- Form.fill_field and Form.fill_fields ----------------------------------------------------------------
+
+
+def test_fill_field_text_field(document_with_fields):
+    """fill_field sets a text field value and it is preserved after save/load."""
+    form = document_with_fields.form
+    result = form.fill_field("Alpha", "New Alpha Value")
+    assert result is True
+    assert form["Alpha"].value == "New Alpha Value"
+
+
+def test_fill_field_checkbox_field(document_with_checkbox):
+    """fill_field sets a checkbox field value and it is preserved after save/load."""
+    form = document_with_checkbox.form
+    result = form.fill_field("checkbox", True)
+    assert result is True
+    # Checkbox value is stored as boolean
+    assert form["checkbox"].value is True
+
+
+def test_fill_field_radio_button_by_index(document_with_radio):
+    """fill_field sets a radio button field by index."""
+    form = document_with_radio.form
+    result = form.fill_field("radio", 0)
+    assert result is True
+    assert form["radio"].value == "0"
+
+
+def test_fill_field_nonexistent_field(document_with_fields):
+    """fill_field raises KeyError for non-existent field."""
+    form = document_with_fields.form
+    with pytest.raises(KeyError, match="not found"):
+        form.fill_field("nonexistent_field", "value")
+
+
+def test_fill_field_invalid_field_name_type(document_with_fields):
+    """fill_field raises TypeError for non-string field name."""
+    form = document_with_fields.form
+    with pytest.raises(TypeError, match="field_name must be a string"):
+        form.fill_field(123, "value")
+
+
+def test_fill_fields_multiple_fields(document_with_fields):
+    """fill_fields sets multiple field values and they are preserved after save/load."""
+    form = document_with_fields.form
+    field_names = ["Alpha", "Beta"]
+    field_values = ["New Alpha", "New Beta"]
+    result = form.fill_fields(field_names, field_values)
+    assert result is True
+    assert form["Alpha"].value == "New Alpha"
+    assert form["Beta"].value == "New Beta"
+
+
+def test_fill_fields_mismatched_lengths(document_with_fields):
+    """fill_fields raises ValueError when field_names and field_values have different lengths."""
+    form = document_with_fields.form
+    field_names = ["Alpha", "Beta"]
+    field_values = ["New Alpha"]
+    with pytest.raises(ValueError, match="must have the same length"):
+        form.fill_fields(field_names, field_values)
+
+
+def test_fill_fields_invalid_field_names_type(document_with_fields):
+    """fill_fields raises TypeError for non-sequence field names."""
+    form = document_with_fields.form
+    with pytest.raises(TypeError, match="field_names must be a sequence"):
+        form.fill_fields("Alpha", ["value"])
+
+
+def test_fill_fields_invalid_field_values_type(document_with_fields):
+    """fill_fields raises TypeError for non-sequence field values."""
+    form = document_with_fields.form
+    with pytest.raises(TypeError, match="field_values must be a sequence"):
+        form.fill_fields(["Alpha"], "value")

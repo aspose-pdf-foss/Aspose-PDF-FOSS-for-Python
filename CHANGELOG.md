@@ -9,6 +9,10 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add `Form.fill_field()` method to `aspose_pdf.facades.Form`.** Added `fill_field(field_name, field_value)` method to the `Form` facade class in `aspose_pdf.facades`. This method fills form fields with values, matching Aspose.PDF for Python via .NET's API. Code written for Aspose.PDF for Python via .NET (e.g., `pdf_form.fill_field("name", "John Doe")`) can now run unchanged. Existing code using `Form` continues to work unchanged.
+
+- **Add `Form.fill_field()` method to `aspose_pdf.forms.Form`.** Added `fill_field(field_name, field_value)` method to the library's `Form` class in `aspose_pdf.forms`. This method fills form fields by writing directly to the PDF's field values, matching Aspose.PDF for Python via .NET's API. The method raises `TypeError` for invalid argument types and `KeyError` for non-existent fields. Code written for Aspose.PDF for Python via .NET can now fill form fields through the library's form API. Existing code using `document.form` continues to work unchanged.
+
 - **Add `TableAbsorber` class for extracting tables from PDF pages.** Added `TableAbsorber` class to `aspose_pdf.text` module and exposed at top-level `aspose_pdf`. Constructor supports `TableAbsorber()` and `TableAbsorber(text_search_options=None)` with the latter raising `TypeError` when not None (text search options not yet supported). Added `visit(page)` method to extract tables from a page using the layout analyzer, and `table_list` property returning the list of `ExtractedTable` objects found. This enables code written for Aspose.PDF for Python via .NET (e.g., `ap.text.TableAbsorber()` or `ap.TableAbsorber()`) to run unchanged.
 
 - **Add `ImagePlacementAbsorber` class to top-level module.** Added `ImagePlacementAbsorber` to the public `aspose_pdf` module. Code written for Aspose.PDF for Python via .NET (e.g., `ap.ImagePlacementAbsorber()`) can now run unchanged. The class was already available at `aspose_pdf.images.ImagePlacementAbsorber`; this change exposes it at the package root for API compatibility.

@@ -2362,6 +2362,132 @@ class Form:
         self._document._ensure_not_disposed()
         return validate_form_fields(self._document._engine_pdf, fields, strict=strict)
 
+    def fill_field(self, field_name: str, field_value: Any) -> bool:
+        """Fills the field with a valid value according to a fully qualified field name.
+
+        Before filling the fields, every field's names and its corresponding valid values must be known.
+        Both the field names and values are case sensitive.
+
+        Parameters
+        ----------
+        field_name : str
+            The fully qualified name of the field to fill.
+        field_value : Any
+            The value to set for the field. The type depends on the field type:
+            - Text fields: string
+            - Checkbox fields: boolean, "Yes"/"No", "1"/"0", "On"/"Off"
+            - Radio button fields: integer index or string value
+            - List box/Combo box fields: string or list of strings for multi-select
+
+        Returns
+        -------
+        bool
+            ``True`` if the field was successfully filled, ``False`` otherwise.
+
+        Raises
+        ------
+        PdfValidationException
+            If the field name is invalid or the value is not valid for the field type.
+        KeyError
+            If the field does not exist.
+
+        Examples
+        --------
+        Fill text fields::
+
+            form = document.form
+            form.fill_field("name", "John Doe")
+            form.fill_field("address", "123 Main St")
+
+        Fill checkbox::
+
+            form.fill_field("subscribe", "Yes")
+
+        Fill radio button by index::
+
+            form.fill_field("gender", 0)  # Select first option
+
+        Fill list box::
+
+            form.fill_field("colors", "Red")
+        """
+        self._document._ensure_not_disposed()
+
+        if not isinstance(field_name, str):
+            raise TypeError(f"field_name must be a string, got {type(field_name).__name__}")
+
+        if field_name not in self._fields:
+            raise KeyError(f"Field '{field_name}' not found")
+
+        # Use the engine's set_field_value method to fill the field
+        self._document._engine_pdf.set_field_value(field_name, field_value)
+
+        # Reload fields to update the field value
+        self._load_fields()
+        return True
+
+    def fill_fields(self, field_names: Sequence[str], field_values: Sequence[Any]) -> bool:
+        """Fills multiple fields with values.
+
+        This method fills multiple fields efficiently by using a pre-built field map
+        for O(1) lookup of each field.
+
+        Parameters
+        ----------
+        field_names : Sequence[str]
+            A sequence of field names to fill.
+        field_values : Sequence[Any]
+            A sequence of values corresponding to the field names.
+
+        Returns
+        -------
+        bool
+            ``True`` if all fields were successfully filled, ``False`` otherwise.
+
+        Raises
+        ------
+        PdfValidationException
+            If a field name is invalid or a value is not valid for the field type.
+        KeyError
+            If a field does not exist.
+        TypeError
+            If field_names or field_values is not a sequence.
+        ValueError
+            If field_names and field_values have different lengths.
+
+        Examples
+        --------
+        Fill multiple text fields::
+
+            form = document.form
+            form.fill_fields(["name", "address"], ["John Doe", "123 Main St"])
+
+        Fill checkbox and text field::
+
+            form.fill_fields(["name", "subscribe"], ["John Doe", True])
+        """
+        self._document._ensure_not_disposed()
+
+        if not isinstance(field_names, (list, tuple)):
+            raise TypeError(f"field_names must be a sequence, got {type(field_names).__name__}")
+
+        if not isinstance(field_values, (list, tuple)):
+            raise TypeError(f"field_values must be a sequence, got {type(field_values).__name__}")
+
+        if len(field_names) != len(field_values):
+            raise ValueError(f"field_names and field_values must have the same length, got {len(field_names)} and {len(field_values)}")
+
+        # Build field map for efficient lookups
+        field_map = self._document._engine_pdf._build_field_map()
+
+        # Fill each field using the field map
+        for name, value in zip(field_names, field_values):
+            self._document._engine_pdf.set_field_value(name, value, field_map)
+
+        # Reload fields to update all field values
+        self._load_fields()
+        return True
+
 
 class UnsignedContent:
     """Represents a collection of unsigned content elements in a PDF document.
