@@ -9,6 +9,7 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add `ImagePlacementAbsorber` class to top-level module.** Added `ImagePlacementAbsorber` to the public `aspose_pdf` module. Code written for Aspose.PDF for Python via .NET (e.g., `ap.ImagePlacementAbsorber()`) can now run unchanged. The class was already available at `aspose_pdf.images.ImagePlacementAbsorber`; this change exposes it at the package root for API compatibility.
 - **Add `PdfFileInfo.get_document_privilege()` method.** Added `get_document_privilege()` method to `PdfFileInfo` class. Returns a `DocumentPrivilege` object with the document's actual permissions (e.g., `privileges.allow_print`, `privileges.allow_degraded_printing`, `privileges.allow_copy`, `privileges.allow_modify_contents`, etc.). This enables code written for Aspose.PDF for Python via .NET (e.g., `pdf_metadata.get_document_privilege()`) to run unchanged.
 
 - **Add permission properties to `DocumentPrivilege`.** Added `allow_print`, `allow_degraded_printing`, `allow_copy`, `allow_modify_contents` properties to `DocumentPrivilege`. Added alias properties (`print`, `degraded_printing`, `copy`, `modify_contents`) for .NET compatibility.

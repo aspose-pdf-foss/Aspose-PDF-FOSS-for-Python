@@ -15,8 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from aspose_pdf import Document, PdfExtractor
-from aspose_pdf.images import ImagePlacementAbsorber
+from aspose_pdf import Document, ImagePlacementAbsorber, PdfExtractor
+from aspose_pdf.images import ImagePlacementAbsorber as ImagePlacementAbsorberInternal
 
 FIXTURES = Path(__file__).parent
 
@@ -206,3 +206,20 @@ def _raw_pdf(objects: dict[int, bytes], root: int = 1) -> bytes:
         f"trailer\n<< /Size {top} /Root {root} 0 R >>\nstartxref\n{xref}\n%%EOF\n"
     ).encode()
     return bytes(out)
+
+
+def test_image_placement_absorber_is_available_at_package_root() -> None:
+    """Verify ImagePlacementAbsorber is accessible from aspose_pdf top-level module."""
+    assert hasattr(Document, "__module__")
+    from aspose_pdf import ImagePlacementAbsorber as TopLevelAbsorber
+
+    assert TopLevelAbsorber is ImagePlacementAbsorberInternal
+    absorber = TopLevelAbsorber()
+    assert absorber.image_placements == []
+
+
+def test_image_placement_absorber_in_all() -> None:
+    """Verify ImagePlacementAbsorber is listed in aspose_pdf.__all__."""
+    import aspose_pdf
+
+    assert "ImagePlacementAbsorber" in aspose_pdf.__all__

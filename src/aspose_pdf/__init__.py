@@ -89,7 +89,7 @@ from .forms import (
 )
 from .html import HtmlSaveOptions
 from .image_resolution import ImageResolutionIssue
-from .images import Image
+from .images import Image, ImagePlacementAbsorber
 from .interactive import (
     Action,
     Destination,
@@ -297,6 +297,7 @@ __all__ = [
     "HorizontalAlignment",
     "HtmlSaveOptions",
     "Image",
+    "ImagePlacementAbsorber",
     "ImageResolutionIssue",
     "ImageStamp",
     "InkAnnotation",
