@@ -290,6 +290,7 @@ class GraphicsPath:
 
         The arc is drawn within the bounding box ``(x, y, width, height)``.
         Angles are in degrees, measured clockwise from the 3 o'clock position.
+        The arc is approximated using cubic Bézier curves (PDF has no native arc operator).
 
         Args:
             x: X-coordinate of the left side of the bounding box.
@@ -312,23 +313,85 @@ class GraphicsPath:
         if w <= 0 or h <= 0:
             raise PdfValidationException("An arc needs a width and a height above zero.")
 
+        # Handle degenerate case: zero sweep angle produces no visible arc
+        if abs(sw) < 1e-10:
+            return self
+
         rx, ry = w / 2.0, h / 2.0
         cx, cy = left + rx, bottom + ry
 
+        # Normalize sweep_angle to (-360, 360) before full-ellipse check
+        # For angles >= 360, we draw full ellipses for each 360° and the remainder
+        sweep_angle_norm = sw
+
+        # Count full ellipses and handle them
+        if sweep_angle_norm >= 360.0:
+            num_full = int(sweep_angle_norm // 360.0)
+            sweep_angle_norm = sweep_angle_norm % 360.0
+            for _ in range(num_full):
+                self.ellipse(left, bottom, w, h)
+            if abs(sweep_angle_norm) < 1e-10:
+                return self
+        elif sweep_angle_norm <= -360.0:
+            num_full = int(abs(sweep_angle_norm) // 360.0)
+            sweep_angle_norm = sweep_angle_norm % 360.0
+            for _ in range(num_full):
+                self.ellipse(left, bottom, w, h)
+            if abs(sweep_angle_norm) < 1e-10:
+                return self
+
         # Convert from degrees to radians
         start_rad = math.radians(sa)
-        sweep_rad = math.radians(sw)
+        sweep_rad = math.radians(sweep_angle_norm)
 
-        # Calculate start and end points
+        # Handle full ellipse (360 degrees) - this case happens when normalized value is 360
+        if abs(sweep_angle_norm) >= 360 - 1e-10:
+            # Draw a full ellipse
+            self.ellipse(left, bottom, w, h)
+            return self
+
+        # PDF arcs are typically clockwise from 3 o'clock
+        sweep = sweep_rad
+        num_segments = max(1, int(abs(sweep) / (math.pi / 2.0) + 0.5))
+
+        # Approximate arc using multiple cubic Bézier segments (max 90° each)
+        angle_per_segment = sweep / num_segments
+
+        # Calculate start point
         start_x = cx + rx * math.cos(start_rad)
         start_y = cy + ry * math.sin(start_rad)
-        end_x = cx + rx * math.cos(start_rad + sweep_rad)
-        end_y = cy + ry * math.sin(start_rad + sweep_rad)
 
-        # For a full ellipse approximation, we'd need more complex logic
-        # For now, use a simple line approximation
         self.move_to(start_x, start_y)
-        self.line_to(end_x, end_y)
+
+        # Generate cubic Bézier segments to approximate the arc
+        for i in range(num_segments):
+            angle0 = start_rad + i * angle_per_segment
+            angle1 = start_rad + (i + 1) * angle_per_segment
+
+            # End point of this segment
+            x_end = cx + rx * math.cos(angle1)
+            y_end = cy + ry * math.sin(angle1)
+
+            # Control points for cubic Bézier approximation
+            # Using the formula: K = 4/3 * tan(Δα/4) for each quadrant
+            # For a circular arc: control points are offset from start/end points
+            cos0, sin0 = math.cos(angle0), math.sin(angle0)
+            cos1, sin1 = math.cos(angle1), math.sin(angle1)
+
+            # Calculate control points
+            # First control point: starts from start point, goes toward the arc
+            # Second control point: comes from the arc direction to the end point
+            k = (4.0 / 3.0) * math.tan(angle_per_segment / 4.0)
+
+            # For an ellipse, we need to account for different rx and ry
+            # The control points are offset along the tangent directions
+            x_ctrl1 = cx + rx * (cos0 - k * sin0)
+            y_ctrl1 = cy + ry * (sin0 + k * cos0)
+            x_ctrl2 = cx + rx * (cos1 + k * sin1)
+            y_ctrl2 = cy + ry * (sin1 - k * cos1)
+
+            self.curve_to(x_ctrl1, y_ctrl1, x_ctrl2, y_ctrl2, x_end, y_end)
+
         return self
 
     def _points(

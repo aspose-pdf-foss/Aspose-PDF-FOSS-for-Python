@@ -134,6 +134,48 @@ def test_a_circle_is_the_ellipse_in_its_bounding_box():
     )
 
 
+def test_an_arc_uses_cubic_bezier_curves_not_a_line():
+    # PDF has no arc operator; arcs should be approximated with cubic Bézier curves.
+    # A semi-circle (180°) should use at least one curve operator.
+    _, page = _page()
+    page.draw_path(
+        GraphicsPath().move_to(100, 100).add_arc(100, 100, 100, 100, 0, 180),
+        stroke_color=(0, 0, 0),
+    )
+    content = _content(page)
+    # Should contain cubic Bezier curve operator 'c', not just line 'l'
+    assert " c " in content or content.count(" c") > 0
+
+
+def test_an_arc_quarter_circle_uses_one_curve():
+    # A 90° arc should be approximated by one cubic Bézier curve
+    path = GraphicsPath().add_arc(100, 100, 100, 100, 0, 90)
+    # move + 1 curve = 2 segments
+    assert len(path) == 2
+
+
+def test_an_arc_half_circle_uses_two_curves():
+    # A 180° arc should be approximated by at least two cubic Bézier curves
+    path = GraphicsPath().add_arc(100, 100, 100, 100, 0, 180)
+    # move + at least 2 curves = at least 3 segments
+    assert len(path) >= 3
+
+
+def test_an_arc_three_quarter_circle_uses_two_curves():
+    # A 270° arc should be approximated by at least two cubic Bézier curves
+    path = GraphicsPath().add_arc(100, 100, 100, 100, 0, 270)
+    # move + at least 2 curves = at least 3 segments
+    assert len(path) >= 3
+
+
+def test_an_arc_full_circle_uses_ellipse_logic():
+    # A 360° arc should produce the same result as an ellipse
+    path_arc = GraphicsPath().add_arc(100, 100, 100, 100, 0, 360)
+    path_ellipse = GraphicsPath().ellipse(100, 100, 100, 100)
+    # Both should have the same number of segments (move + 4 curves + close)
+    assert len(path_arc) == len(path_ellipse) == 6
+
+
 def test_an_empty_path_cannot_be_drawn():
     _, page = _page()
     with pytest.raises(PdfValidationException, match="no segments"):
