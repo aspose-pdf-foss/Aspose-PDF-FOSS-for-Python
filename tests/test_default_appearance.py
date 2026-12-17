@@ -51,6 +51,15 @@ class TestDefaultAppearance:
         assert da.font_size is None
         assert da.text_color is None
 
+    def test_constructor_rejects_mock_font_like(self):
+        """Constructor rejects objects with name/font_type but not FontDescriptor."""
+        class MockFontLike:
+            name = "InvalidFont"
+            font_type = "Unknown"
+
+        with pytest.raises(TypeError, match="font must be a string or FontDescriptor"):
+            DefaultAppearance(MockFontLike(), 10, Color.black.to_rgb())
+
     def test_font_name_getter_setter(self):
         """font_name getter and setter work correctly."""
         da = DefaultAppearance()

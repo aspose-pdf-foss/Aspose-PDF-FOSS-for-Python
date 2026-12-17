@@ -158,19 +158,11 @@ class DefaultAppearance:
         # Check type of arg1
         if isinstance(arg1, str):
             self._font_name = arg1
-        elif TYPE_CHECKING:
+        else:
+            # Import FontDescriptor for runtime isinstance check
             from aspose_pdf.font_registry import FontDescriptor
 
             if isinstance(arg1, FontDescriptor):
-                self._font_name = arg1.name
-            else:
-                raise TypeError(
-                    f"font must be a string or FontDescriptor, got {type(arg1).__name__}"
-                )
-        else:
-            # At runtime, check if it looks like a FontDescriptor
-            # by checking for the 'name' attribute
-            if hasattr(arg1, "name") and hasattr(arg1, "font_type"):
                 self._font_name = arg1.name
             else:
                 raise TypeError(
