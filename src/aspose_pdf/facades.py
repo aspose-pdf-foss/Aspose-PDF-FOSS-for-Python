@@ -490,6 +490,38 @@ class _BoundFacade:
         return [self._page_index(number) for number in page_numbers]
 
 
+class FormattedText:
+    """Represents formatted text with text content.
+
+    This class provides compatibility with Aspose.PDF for Python via .NET.
+    It stores text content for use with PdfFileStamp.add_header and
+    PdfFileStamp.add_footer.
+
+    Constructor:
+        FormattedText(text): Creates a FormattedText object with the specified text.
+
+    The text argument is the only one supported. Other constructor overloads
+    declared by Aspose.PDF for Python via .NET are not implemented and raise
+    TypeError when called.
+    """
+
+    def __init__(self, text: str) -> None:
+        """Initialize a FormattedText object with the specified text.
+
+        Args:
+            text: The text content to format. Must be a string.
+
+        Raises:
+            TypeError: If text is not a string or if additional arguments are provided.
+        """
+        if not isinstance(text, str):
+            raise TypeError(
+                "text argument must be a string, got "
+                f"{type(text).__name__}"
+            )
+        self._text: str = text
+
+
 class PdfExtractor:
     """Simple PDF text and image extractor.
 
@@ -3293,30 +3325,64 @@ class PdfFileStamp(_BoundFacade):
 
     def add_header(
         self,
-        text: str,
-        *,
+        text: str | FormattedText,
         font_size: float = 10.0,
         margin: float = 18.0,
         page_numbers: Any = None,
         **options: Any,
     ) -> bool:
-        """Put *text* along the top of the pages named."""
+        """Put *text* along the top of the pages named.
+
+        Overloads:
+            add_header(text)
+            add_header(text, font_size)
+            add_header(text, font_size, margin)
+            add_header(text, font_size, margin, page_numbers)
+
+        Args:
+            text: The header text as a string, or a FormattedText object.
+            font_size: Font size in points. Defaults to 10.0.
+            margin: Margin from top edge in points. Defaults to 18.0.
+            page_numbers: Pages to stamp, or ``None`` for all pages.
+            **options: Additional stamp options.
+        """
+        if isinstance(text, FormattedText):
+            text_value = text._text
+        else:
+            text_value = text
         return self._running_text(
-            text, "Top", font_size, margin, page_numbers, options
+            text_value, "Top", font_size, margin, page_numbers, options
         )
 
     def add_footer(
         self,
-        text: str,
-        *,
+        text: str | FormattedText,
         font_size: float = 10.0,
         margin: float = 18.0,
         page_numbers: Any = None,
         **options: Any,
     ) -> bool:
-        """Put *text* along the bottom of the pages named."""
+        """Put *text* along the bottom of the pages named.
+
+        Overloads:
+            add_footer(text)
+            add_footer(text, font_size)
+            add_footer(text, font_size, margin)
+            add_footer(text, font_size, margin, page_numbers)
+
+        Args:
+            text: The footer text as a string, or a FormattedText object.
+            font_size: Font size in points. Defaults to 10.0.
+            margin: Margin from bottom edge in points. Defaults to 18.0.
+            page_numbers: Pages to stamp, or ``None`` for all pages.
+            **options: Additional stamp options.
+        """
+        if isinstance(text, FormattedText):
+            text_value = text._text
+        else:
+            text_value = text
         return self._running_text(
-            text, "Bottom", font_size, margin, page_numbers, options
+            text_value, "Bottom", font_size, margin, page_numbers, options
         )
 
     def add_page_number(

@@ -24,6 +24,7 @@ import pytest
 from aspose_pdf import (
     Color,
     Document,
+    FormattedText,
     PageSize,
     PdfAnnotationEditor,
     PdfBookmarkEditor,
@@ -603,6 +604,44 @@ def test_a_stamp_on_a_page_that_is_not_there_is_a_failure():
     facade.bind_pdf(io.BytesIO(_document(1)))
     assert facade.add_stamp(TextStamp("X"), [7]) is False
     assert "outside this document" in str(facade.last_exception)
+
+
+# ---------------------------------------------------------------------------
+# FormattedText
+# ---------------------------------------------------------------------------
+
+
+def test_formatted_text_is_created_with_text():
+    text = FormattedText("Sample Header")
+    assert text._text == "Sample Header"
+
+
+def test_formatted_text_rejects_non_string_text():
+    with pytest.raises(TypeError, match="text argument must be a string"):
+        FormattedText(123)
+
+
+def test_formatted_text_rejects_additional_arguments():
+    with pytest.raises(TypeError, match="takes 2 positional arguments but 3 were given"):
+        FormattedText("text", "color")
+
+
+def test_a_header_with_formatted_text():
+    facade = PdfFileStamp()
+    facade.bind_pdf(io.BytesIO(_document(2)))
+    assert facade.add_header(FormattedText("ACME CORP"), 20) is True
+    reloaded = Document(io.BytesIO(_saved(facade)))
+    first = reloaded.pages[1].extract_text()
+    assert "ACME CORP" in first
+
+
+def test_a_footer_with_formatted_text():
+    facade = PdfFileStamp()
+    facade.bind_pdf(io.BytesIO(_document(2)))
+    assert facade.add_footer(FormattedText("Confidential"), 20) is True
+    reloaded = Document(io.BytesIO(_saved(facade)))
+    last = reloaded.pages[2].extract_text()
+    assert "Confidential" in last
 
 
 # ---------------------------------------------------------------------------

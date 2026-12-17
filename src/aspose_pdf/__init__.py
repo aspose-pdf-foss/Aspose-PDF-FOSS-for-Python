@@ -46,6 +46,7 @@ from .exceptions import (
 from .facades import (
     CryptoAlgorithm,
     DocumentPrivilege,
+    FormattedText,
     FormEditor,
     PdfAnnotationEditor,
     PdfBookmarkEditor,
@@ -290,6 +291,7 @@ __all__ = [
     "FormFillerOptions",
     "FormType",
     "FormValidationIssue",
+    "FormattedText",
     "FreeTextAnnotation",
     "GoToAction",
     "GoToRAction",
