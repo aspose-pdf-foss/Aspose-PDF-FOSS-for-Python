@@ -22,6 +22,7 @@ from pathlib import Path
 import pytest
 
 from aspose_pdf import (
+    Color,
     Document,
     PageSize,
     PdfAnnotationEditor,
@@ -935,3 +936,141 @@ def test_pdf_content_editor_borrowed_document_not_disposed():
     # Document should still be open after editor close
     assert document.page_count == 2
     document.dispose()
+
+
+def test_create_rubber_stamp_returns_stamp_annotation():
+    """create_rubber_stamp creates a StampAnnotation with correct properties."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    annotation = editor.create_rubber_stamp(
+        1,
+        (120, 450, 180, 60),
+        "Approved",
+        "Approved by reviewer",
+        Color.green,
+    )
+
+    assert type(annotation).__name__ == "StampAnnotation"
+    assert annotation.icon == "Approved"
+    assert annotation.contents == "Approved by reviewer"
+    # Interior color should be a tuple of 3 components (RGB)
+    assert len(annotation.interior_color) == 3
+    assert annotation.interior_color[0] == 0.0  # Red
+    assert 0.5 <= annotation.interior_color[1] <= 0.51  # Green (approximately 0.502)
+    assert annotation.interior_color[2] == 0.0  # Blue
+    editor.close()
+
+
+def test_create_rubber_stamp_with_aspose_rectangle():
+    """create_rubber_stamp works with aspose.pydrawing Rectangle objects."""
+    from aspose_pdf.geometry import Rectangle
+
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    rect = Rectangle(120, 450, 60, 150)
+    annotation = editor.create_rubber_stamp(
+        1,
+        rect,
+        "Approved",
+        "Approved by reviewer",
+        Color.green,
+    )
+
+    assert type(annotation).__name__ == "StampAnnotation"
+    assert annotation.icon == "Approved"
+    assert annotation.contents == "Approved by reviewer"
+    # Interior color should be set
+    assert len(annotation.interior_color) == 3
+    editor.close()
+
+
+def test_create_rubber_stamp_color_inheritance():
+    """StampAnnotation.color inherits Annotation.color for border color (/C)."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    annotation = editor.create_rubber_stamp(
+        1,
+        (120, 450, 180, 60),
+        "Approved",
+        "Approved by reviewer",
+        Color.green,
+    )
+
+    # The inherited color property should still work for border color (/C)
+    # Setting color should not raise an error
+    annotation.color = (1.0, 0.0, 0.0)  # Red border
+    assert len(annotation.color) == 3
+    assert annotation.color[0] == 1.0  # Red component
+    editor.close()
+
+
+def test_create_rubber_stamp_without_color():
+    """create_rubber_stamp works without color argument."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    annotation = editor.create_rubber_stamp(
+        1,
+        (100, 400, 200, 70),
+        "Draft",
+        "Draft stamp for testing",
+    )
+
+    assert type(annotation).__name__ == "StampAnnotation"
+    assert annotation.icon == "Draft"
+    assert annotation.contents == "Draft stamp for testing"
+    # Color should be empty (default) when not specified
+    assert annotation.interior_color == ()
+    editor.close()
+
+
+def test_create_rubber_stamp_multiple_pages():
+    """create_rubber_stamp works on different pages."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(3)))
+
+    # Add stamps to different pages
+    ann1 = editor.create_rubber_stamp(1, (100, 400, 180, 60), "Approved", "Page 1", Color.red)
+    ann2 = editor.create_rubber_stamp(2, (100, 400, 180, 60), "Approved", "Page 2", Color.green)
+    ann3 = editor.create_rubber_stamp(3, (100, 400, 180, 60), "Approved", "Page 3", Color.blue)
+
+    assert ann1.icon == "Approved"
+    assert ann2.icon == "Approved"
+    assert ann3.icon == "Approved"
+    editor.close()
+
+
+def test_create_rubber_stamp_round_trip():
+    """Stamp annotation survives save/load round trip."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    editor.create_rubber_stamp(
+        1,
+        (120, 450, 180, 60),
+        "Approved",
+        "Approved by reviewer",
+        Color.green,
+    )
+
+    output = io.BytesIO()
+    assert editor.save(output) is True
+    output.seek(0)
+
+    # Reload and verify
+    with Document(output) as doc:
+        page = doc.pages[1]
+        assert len(page.annotations) == 1
+        saved_annot = page.annotations[0]
+        assert saved_annot.subtype == "Stamp"
+        assert saved_annot.icon == "Approved"
+        assert saved_annot.contents == "Approved by reviewer"
+        # Color should be preserved (check within tolerance for float comparison)
+        color = saved_annot.interior_color
+        assert len(color) == 3
+        assert color[0] == 0.0  # Red
+        assert 0.5 <= color[1] <= 0.51  # Green (approximately 0.502)
+        assert color[2] == 0.0  # Blue

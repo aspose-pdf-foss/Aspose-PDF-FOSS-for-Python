@@ -1656,12 +1656,35 @@ class TextAnnotation(MarkupAnnotation):
 
 
 class StampAnnotation(MarkupAnnotation):
-    """A rubber stamp (``Stamp``)."""
+    """A rubber stamp (``Stamp``).
+
+    Rubber stamps are markup annotations that appear as printable
+    iconographic marks (e.g., "Approved", "Draft"). Use :attr:`icon` to set
+    the stamp type and :attr:`interior_color` to set the fill color of the
+    stamp icon. The :attr:`color` property (inherited from :class:`Annotation`)
+    controls the border outline, while :attr:`interior_color` controls the
+    fill. Both accept 1, 3, or 4 component color values (grey, RGB, CMYK).
+    """
 
     __slots__ = ()
 
     icon = _name_property(
         "Name", "Which stamp it is (``/Name``), e.g. ``Approved`` or ``Draft``."
+    )
+
+    interior_color = _color_property(
+        "IC",
+        """The stamp's interior color (``/IC``), empty when unset.
+
+        This is the fill color of the rubber stamp icon. One, three or four
+        components -- grey, RGB or CMYK -- and it is read the way every other
+        colour in the package is: a ``"#rrggbb"`` string, 0..1 or 0..255
+        components, or an :class:`~aspose_pdf.color.Color`. ``None`` removes
+        the entry, which leaves a viewer to choose.
+
+        Note: The border color (``/C``) is inherited from :class:`Annotation`
+        as :attr:`color`.
+        """,
     )
 
 

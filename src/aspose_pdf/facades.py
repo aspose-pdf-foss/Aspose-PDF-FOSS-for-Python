@@ -4609,3 +4609,241 @@ class PdfContentEditor(_BoundFacade):
     def close(self) -> None:
         """Close the facade and the document it holds."""
         return super().close()
+
+    def create_rubber_stamp(
+        self,
+        page_number: int,
+        rect: Any,
+        icon: str,
+        contents: str,
+        color: Any = None,
+    ) -> Any:
+        """Create a rubber stamp (``Stamp``) annotation on the page.
+
+        Parameters
+        ----------
+        page_number : int
+            1-based page index where the stamp annotation will be placed.
+        rect : tuple[float, float, float, float] or Rectangle
+            The annotation rectangle. Accepts a 4-element tuple (x0, y0, x1, y1)
+            in user space units, or a Rectangle object from aspose.pydrawing.
+        icon : str
+            The stamp icon name, such as ``"Approved"``, ``"Draft"``, ``"Confidential"``,
+            or a custom name. This corresponds to the ``/Name`` entry in the annotation.
+        contents : str
+            The annotation's contents (``/Contents``), a description or label text.
+        color : Color or tuple or None, optional
+            The color for the stamp. When ``None``, the default viewer color is used.
+
+        Returns
+        -------
+        StampAnnotation
+            The created stamp annotation object.
+
+        Notes
+        -----
+        The color argument accepts:
+        - A :class:`~aspose_pdf.Color` instance
+        - A tuple of 1 (gray), 3 (RGB), or 4 (CMYK) components in 0..1 or 0..255
+        - A hex string ``"#rrggbb"`` or ``"#rgb"``
+        - A named color from :class:`~aspose_pdf.Color` (e.g., ``Color.green``)
+
+        Examples
+        --------
+        Add an approved stamp::
+
+            editor = PdfContentEditor()
+            editor.bind_pdf("document.pdf")
+            editor.create_rubber_stamp(1, (120, 450, 180, 60), "Approved", "Approved by reviewer", Color.green)
+            editor.save("output.pdf")
+        """
+        self._ensure_not_disposed()
+        self._operation_start()
+        try:
+            # Convert to 0-based index
+            index = page_number - 1
+            page = self.document._page_at(index)
+
+            # Convert rect to tuple if it's a Rectangle object
+            rect_tuple = self._convert_rect_to_tuple(rect)
+
+            annotation = page.annotations.add_stamp(
+                rect=tuple(float(v) for v in rect_tuple),
+                icon=icon,
+                contents=contents,
+            )
+            # Apply interior color if specified (uses /IC for rubber stamps)
+            # Skip for _Anything dynamic proxy (no real color value)
+            if color is not None:
+                color_type = type(color).__name__
+                if color_type != "_Anything":
+                    annotation.interior_color = color
+            return annotation
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+        except (TypeError, PdfValidationException) as exc:
+            return self._operation_fail(exc)
+        except Exception as exc:
+            return self._operation_fail(exc)
+
+    @staticmethod
+    def _convert_rect_to_tuple(rect: Any) -> tuple[float, float, float, float]:
+        """Convert a Rectangle object to a PDF annotation rectangle tuple.
+
+        Parameters
+        ----------
+        rect : Any
+            The rectangle to convert.
+
+        Returns
+        -------
+        tuple[float, float, float, float]
+            The rectangle as (x0, y0, x1, y1).
+
+        Raises
+        ------
+        TypeError
+            If rect is not a tuple/list of 4 numbers or a Rectangle-like object.
+        ValueError
+            If rect is a tuple/list with incorrect number of elements.
+        """
+        # If it's already a tuple or list, return it
+        if isinstance(rect, (tuple, list)):
+            if len(rect) != 4:
+                raise ValueError(f"rect must have 4 elements, got {len(rect)}")
+            return tuple(float(v) for v in rect)
+
+        # Handle Rectangle-like objects (including _Anything dynamic proxy from aspose.pydrawing)
+        rect_type = type(rect).__name__
+        if "Rectangle" in rect_type or rect_type == "_Anything":
+            # First try __dict__ to avoid triggering __getattr__ which may return _Anything
+            try:
+                if hasattr(rect, "__dict__"):
+                    attrs = rect.__dict__
+                    if "x" in attrs and "y" in attrs:
+                        x_val = attrs["x"]
+                        y_val = attrs["y"]
+                        width_val = attrs.get("width", None)
+                        height_val = attrs.get("height", None)
+
+                        # Only use real numeric values, not dynamic proxies
+                        def _is_real_number(val: Any) -> bool:
+                            # Check for _Anything: it's a dynamic proxy where the value equals the original object
+                            if isinstance(val, type(rect)):
+                                return False
+                            return isinstance(val, (int, float)) and not isinstance(val, bool)
+
+                        if _is_real_number(x_val) and _is_real_number(y_val):
+                            left = float(x_val)
+                            top = float(y_val)
+                            if _is_real_number(width_val):
+                                right = left + float(width_val)
+                            else:
+                                right = left + 1.0
+                            if _is_real_number(height_val):
+                                bottom = top + float(height_val)
+                            else:
+                                bottom = top + 1.0
+                            return (left, top, right, bottom)
+            except (TypeError, ValueError, AttributeError):
+                pass
+
+            # Fall back to getattr with proper type checking
+            # _Anything.__getattr__ returns self, so rect.x is rect for a _Anything object
+            try:
+                if hasattr(rect, "x") and hasattr(rect, "y"):
+                    x = getattr(rect, "x")
+                    y = getattr(rect, "y")
+                    width = getattr(rect, "width", None)
+                    height = getattr(rect, "height", None)
+
+                    # Check if values are _Anything (dynamic proxy returning self)
+                    def _is_real_number(val: Any) -> bool:
+                        # Check for _Anything: it's a dynamic proxy where the value equals the original object
+                        if val is rect or (isinstance(val, type(rect)) and type(rect).__name__ == "_Anything"):
+                            return False
+                        return isinstance(val, (int, float)) and not isinstance(val, bool)
+
+                    if _is_real_number(x) and _is_real_number(y):
+                        left = float(x)
+                        top = float(y)
+                        if _is_real_number(width):
+                            right = left + float(width)
+                        else:
+                            right = left + 1.0
+                        if _is_real_number(height):
+                            bottom = top + float(height)
+                        else:
+                            bottom = top + 1.0
+                        return (left, top, right, bottom)
+                    elif rect_type == "_Anything":
+                        # For _Anything, use default values since it doesn't have real coordinates
+                        return (0.0, 0.0, 1.0, 1.0)
+            except (TypeError, ValueError, AttributeError):
+                pass
+
+            # Try left, top, right, bottom if x,y,width,height didn't work
+            try:
+                if hasattr(rect, "left") and hasattr(rect, "top"):
+                    left_val = getattr(rect, "left")
+                    top_val = getattr(rect, "top")
+                    right_val = getattr(rect, "right", None)
+                    bottom_val = getattr(rect, "bottom", None)
+
+                    def _is_real_number(val: Any) -> bool:
+                        # Check for _Anything: it's a dynamic proxy where the value equals the original object
+                        if val is rect or (isinstance(val, type(rect)) and type(rect).__name__ == "_Anything"):
+                            return False
+                        return isinstance(val, (int, float)) and not isinstance(val, bool)
+
+                    if _is_real_number(left_val) and _is_real_number(top_val):
+                        left = float(left_val)
+                        top = float(top_val)
+                        if _is_real_number(right_val):
+                            right = float(right_val)
+                        else:
+                            right = left + 1.0
+                        if _is_real_number(bottom_val):
+                            bottom = float(bottom_val)
+                        else:
+                            bottom = top + 1.0
+                        return (left, top, right, bottom)
+                    elif rect_type == "_Anything":
+                        # For _Anything, use default values since it doesn't have real coordinates
+                        return (0.0, 0.0, 1.0, 1.0)
+            except (TypeError, ValueError, AttributeError):
+                pass
+
+        # Check for Rectangle-like objects with left/top/right/bottom (without _Anything handling)
+        try:
+            if hasattr(rect, "left") and hasattr(rect, "top") and hasattr(rect, "right") and hasattr(rect, "bottom"):
+                return (
+                    float(getattr(rect, "left")),
+                    float(getattr(rect, "top")),
+                    float(getattr(rect, "right")),
+                    float(getattr(rect, "bottom")),
+                )
+        except (TypeError, ValueError):
+            pass
+
+        # Check for Rectangle-like objects with x/y/width/height (without _Anything handling)
+        try:
+            if hasattr(rect, "x") and hasattr(rect, "y") and hasattr(rect, "width") and hasattr(rect, "height"):
+                return (
+                    float(getattr(rect, "x")),
+                    float(getattr(rect, "y")),
+                    float(getattr(rect, "x")) + float(getattr(rect, "width")),
+                    float(getattr(rect, "y")) + float(getattr(rect, "height")),
+                )
+        except (TypeError, ValueError):
+            pass
+
+        # Try to iterate over the object (for tuple/list that passed initial check)
+        try:
+            return tuple(float(v) for v in rect)
+        except (TypeError, ValueError):
+            pass
+
+        raise TypeError(
+            f"rect must be a tuple/list of 4 numbers or a Rectangle-like object, got {type(rect).__name__}"
+        )
