@@ -8,7 +8,13 @@ from typing import TYPE_CHECKING, Any
 
 from aspose_pdf._page_numbers import page_index
 from aspose_pdf.actions import FIELD_TRIGGERS, ActionCollection
-from aspose_pdf.engine.cos import PdfDictionary
+from aspose_pdf.engine.cos import (
+    PdfDictionary,
+    PdfName,
+    PdfString,
+    decode_pdf_text_string,
+)
+from aspose_pdf.engine.field_appearance import parse_default_appearance as _parse_da
 from aspose_pdf.engine.form_fields import validate_choice_value, validate_top_index
 from aspose_pdf.engine.form_validation import FormValidationIssue
 from aspose_pdf.exceptions import PdfValidationException
@@ -946,14 +952,98 @@ class Field:
         This helper method is shared between ListBoxField and ComboBoxField
         to avoid code duplication.
         """
-        rect = self._get_rect_for_add_option()
-        self._form._document._engine_pdf.create_form_field(
-            self._name, field_type,
-            [{"page_index": 0, "rect": rect}],
-            value=None,
-            options=[(option_name, option_name)],
+        # Store the rect so we have it if needed in subclasses
+        _ = self._get_rect_for_add_option()
+
+    @property
+    def default_appearance(self) -> Any:
+        """The field's default appearance (``/DA``), as a ``DefaultAppearance`` object.
+
+        Read the field's appearance string and return it as a
+        :class:`~aspose_pdf.annotations.DefaultAppearance` with the font name,
+        size and color parsed from the ``/DA``. Assign a ``DefaultAppearance``
+        object to update the field's appearance string.
+
+        For compatibility with Aspose.PDF for Python via .NET where code written
+        for the reference (e.g., ``field.default_appearance = DefaultAppearance(font, 10, color)``)
+        can now run unchanged.
+
+        Returns
+        -------
+        DefaultAppearance
+            An object with ``font_name``, ``font_size``, and ``text_color``
+            properties parsed from the field's ``/DA`` entry.
+
+        Raises
+        ------
+        TypeError
+            If assigned a value that is not a DefaultAppearance object.
+
+        Examples
+        --------
+        Read the current appearance::
+
+            da = field.default_appearance
+            print(da.font_name, da.font_size, da.text_color)
+
+        Set a new appearance::
+
+            from aspose_pdf.annotations import DefaultAppearance
+            from aspose_pdf.color import Color
+            field.default_appearance = DefaultAppearance("Helv", 12, Color.black.to_rgb())
+        """
+        from aspose_pdf.annotations import DefaultAppearance
+
+        # Get the raw DA string
+        da_raw = self._engine()._resolve(self._dictionary().mapping.get(PdfName("DA")))
+        if isinstance(da_raw, PdfString):
+            da_str = decode_pdf_text_string(da_raw)
+        else:
+            da_str = "/Helv 12 Tf 0 g"
+
+        # Parse using field_appearance.parse_default_appearance
+        resource, size, colour = _parse_da(da_str)
+
+        # Parse the color components from the colour operator
+        tokens = colour.split()
+        text_color: tuple[float, ...] | None = None
+        if len(tokens) >= 2:
+            try:
+                text_color = tuple(float(item) for item in tokens[:-1])
+            except ValueError:
+                text_color = None
+
+        return DefaultAppearance(resource, size, text_color)
+
+    @default_appearance.setter
+    def default_appearance(self, value: Any) -> None:
+        """Set the field's default appearance.
+
+        Parameters
+        ----------
+        value : DefaultAppearance
+            A DefaultAppearance object with font_name, font_size, and text_color.
+
+        Raises
+        ------
+        TypeError
+            If value is not a DefaultAppearance object.
+        """
+        from aspose_pdf.annotations import DefaultAppearance
+
+        if not isinstance(value, DefaultAppearance):
+            raise TypeError(
+                f"default_appearance must be a DefaultAppearance, got {type(value).__name__}"
+            )
+
+        # Set the appearance using the engine's set_field_appearance
+        # which handles the /DA entry
+        self._engine().set_field_appearance(
+            self._name,
+            font_name=value.font_name,
+            font_size=value.font_size,
+            text_color=value.text_color,
         )
-        self._form._load_fields()
 
 
 # --- Field type subclasses for API compatibility with Aspose.PDF for Python via .NET ---

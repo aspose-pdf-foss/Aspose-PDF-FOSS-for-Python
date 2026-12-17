@@ -16285,6 +16285,7 @@ class SimplePdf:
         rotation: Any = _UNSET,
         text_color: Any = _UNSET,
         font_size: Any = _UNSET,
+        font_name: Any = _UNSET,
     ) -> None:
         """Set how a field's widgets look: ``/MK``, ``/BS``, ``/R`` and ``/DA``.
 
@@ -16331,8 +16332,8 @@ class SimplePdf:
                     mk.mapping[PdfName("R")] = PdfNumber(degrees % 360)
             if border_width is not _UNSET or border_style is not _UNSET:
                 self._set_widget_border(widget, border_width, border_style)
-        if text_color is not _UNSET or font_size is not _UNSET:
-            self._set_field_default_appearance(field, text_color, font_size)
+        if text_color is not _UNSET or font_size is not _UNSET or font_name is not _UNSET:
+            self._set_field_default_appearance(field, text_color, font_size, font_name)
 
     def _set_widget_border(
         self, widget: PdfDictionary, width: Any, style: Any
@@ -16362,7 +16363,7 @@ class SimplePdf:
             widget.mapping.pop(PdfName("BS"), None)
 
     def _set_field_default_appearance(
-        self, field: PdfDictionary, text_color: Any, font_size: Any
+        self, field: PdfDictionary, text_color: Any, font_size: Any, font_name: Any = _UNSET
     ) -> None:
         """Rewrite a field's ``/DA``, keeping the part that was not asked about."""
         from .content_authoring import color_operator
@@ -16374,6 +16375,12 @@ class SimplePdf:
         )
         resource, size, _color = parse_default_appearance(text or "/Helv 12 Tf 0 g")
         resource = resource or "Helv"
+        # Update font name if provided
+        if font_name is not _UNSET:
+            if font_name is None:
+                resource = "Helv"
+            else:
+                resource = str(font_name)
         if font_size is not _UNSET:
             if font_size is None:
                 size = 0.0

@@ -380,6 +380,36 @@ class Color:
             f"{self.color_space if components else 'a gradient'}."
         )
 
+    def to_rgb(self) -> tuple[float, float, float]:
+        """Return the colour as an RGB 3-tuple of channel values (0..1).
+
+        For RGB colours, returns the components directly.
+        For grey colours, replicates the grey level across all three channels.
+        For CMYK colours, converts to RGB using the library's internal conversion.
+
+        Raises :class:`~aspose_pdf.exceptions.PdfValidationException` if the colour
+        is a gradient (pattern color space).
+
+        Returns:
+            A 3-tuple ``(r, g, b)`` with each component in the range 0..1.
+        """
+        if self.pattern_color_space is not None:
+            from aspose_pdf.exceptions import PdfValidationException
+
+            raise PdfValidationException(
+                "A gradient (pattern) colour has no RGB equivalent."
+            )
+        components = self._components
+        if len(components) == 3:
+            return components
+        if len(components) == 1:
+            return (components[0], components[0], components[0])
+        # CMYK: convert to RGB
+        from aspose_pdf.engine.graphics_absorb import _cmyk_rgb
+
+        c, m, y, k = components
+        return _cmyk_rgb(c, m, y, k)
+
     def to_gray(self) -> Color:
         """Return a DeviceGray color whose gray level matches the luminance of this color.
 

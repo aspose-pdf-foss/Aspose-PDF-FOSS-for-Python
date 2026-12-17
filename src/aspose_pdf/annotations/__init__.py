@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     import datetime as _datetime
 
     from aspose_pdf.attachments import FileSpecification
+    from aspose_pdf.font_registry import FontDescriptor
     from aspose_pdf.pages import Page
 
 __all__ = [
@@ -35,6 +36,7 @@ __all__ = [
     "AnnotationFlags",
     "AnnotationType",
     "CircleAnnotation",
+    "DefaultAppearance",
     "EmbeddedFileCollection",
     "FileAttachmentAnnotation",
     "FreeTextAnnotation",
@@ -56,6 +58,214 @@ __all__ = [
     "UnderlineAnnotation",
     "quad_from_rect",
 ]
+
+
+class DefaultAppearance:
+    """Describes default appearance of field (font, text size and color).
+
+    This class provides a representation of the appearance stream's
+    font, size, and color settings for form fields and free-text annotations.
+    It matches the API of Aspose.PDF for Python via .NET.
+
+    Constructors
+    ----------
+    DefaultAppearance()
+        Creates a new DefaultAppearance with default (None) values.
+    DefaultAppearance(font_name, font_size, text_color)
+        Creates a new DefaultAppearance with a font name string.
+    DefaultAppearance(font, font_size, text_color)
+        Creates a new DefaultAppearance with a FontDescriptor object.
+
+    Parameters
+    ----------
+    font_name : str, optional
+        The resource name of the font (e.g., "Helv" for Helvetica).
+        Used when the first constructor argument is a string.
+    font : FontDescriptor, optional
+        A font descriptor object. Used when the first constructor argument
+        is a FontDescriptor.
+    font_size : float, optional
+        The font size in points.
+    text_color : Color or tuple
+        The text color. Can be a Color object or an RGB tuple.
+
+    Examples
+    --------
+    Using a font name::
+
+        da = DefaultAppearance("Helv", 12, Color.black.to_rgb())
+
+    Using a FontDescriptor::
+
+        font = FontRepository.find_font("Arial")
+        da = DefaultAppearance(font, 10, Color.black.to_rgb())
+
+    Notes
+    -----
+    This class stores the values provided to its constructor. It does not
+    validate the font name or font size at construction time. Validation
+    occurs when the values are used by other parts of the library.
+    """
+
+    __slots__ = ("_font_name", "_font_size", "_text_color")
+
+    def __init__(
+        self,
+        arg1: str | FontDescriptor | None = None,
+        font_size: float | None = None,
+        text_color: Any | None = None,
+    ):
+        """Initialize DefaultAppearance.
+
+        This constructor supports two signatures for compatibility with
+        Aspose.PDF for Python via .NET:
+
+        - ``DefaultAppearance(font_name, font_size, text_color)`` where
+          ``font_name`` is a string
+        - ``DefaultAppearance(font, font_size, text_color)`` where ``font``
+          is a FontDescriptor
+
+        The single-argument form ``DefaultAppearance()`` creates a default
+        instance with all values set to None.
+
+        Parameters
+        ----------
+        arg1 : str or FontDescriptor, optional
+            Either a font name string or a FontDescriptor object.
+            If None, creates a default instance.
+        font_size : float, optional
+            The font size in points. Required when arg1 is provided.
+        text_color : Color or tuple, optional
+            The text color. Required when arg1 is provided.
+
+        Raises
+        ------
+        TypeError
+            If arg1 is not a string, FontDescriptor, or None.
+        TypeError
+            If font_size is not a number when provided.
+        """
+        if arg1 is None:
+            # Default constructor: DefaultAppearance()
+            self._font_name = None
+            self._font_size = None
+            self._text_color = None
+            return
+
+        # Constructor with arguments: DefaultAppearance(font, font_size, text_color)
+        # or DefaultAppearance(font_name, font_size, text_color)
+
+        # Check type of arg1
+        if isinstance(arg1, str):
+            self._font_name = arg1
+        elif TYPE_CHECKING:
+            from aspose_pdf.font_registry import FontDescriptor
+
+            if isinstance(arg1, FontDescriptor):
+                self._font_name = arg1.name
+            else:
+                raise TypeError(
+                    f"font must be a string or FontDescriptor, got {type(arg1).__name__}"
+                )
+        else:
+            # At runtime, check if it looks like a FontDescriptor
+            # by checking for the 'name' attribute
+            if hasattr(arg1, "name") and hasattr(arg1, "font_type"):
+                self._font_name = arg1.name
+            else:
+                raise TypeError(
+                    f"font must be a string or FontDescriptor, got {type(arg1).__name__}"
+                )
+
+        # Validate font_size
+        if font_size is None:
+            raise TypeError("font_size is required when font is provided")
+
+        if isinstance(font_size, bool) or not isinstance(font_size, (int, float)):
+            raise TypeError("font_size must be a number")
+
+        self._font_size = float(font_size)
+
+        # Store text_color (can be Color object or tuple)
+        self._text_color = text_color
+
+    @property
+    def font_name(self) -> str | None:
+        """The font resource name (e.g., "Helv" for Helvetica).
+
+        Returns the stored font name as a string, or None if not set.
+
+        For FontDescriptor arguments passed to the constructor, this
+        returns the descriptor's ``name`` property.
+        """
+        return self._font_name
+
+    @font_name.setter
+    def font_name(self, value: str | None) -> None:
+        """Set the font resource name.
+
+        Parameters
+        ----------
+        value : str or None
+            The font resource name, or None to clear.
+
+        Raises
+        ------
+        TypeError
+            If value is not a string or None.
+        """
+        if value is not None and not isinstance(value, str):
+            raise TypeError(f"font_name must be a string or None, got {type(value).__name__}")
+        self._font_name = value
+
+    @property
+    def font_size(self) -> float | None:
+        """The font size in points.
+
+        Returns the stored font size, or None if not set.
+        """
+        return self._font_size
+
+    @font_size.setter
+    def font_size(self, value: float | None) -> None:
+        """Set the font size.
+
+        Parameters
+        ----------
+        value : float or None
+            The font size in points, or None to clear.
+
+        Raises
+        ------
+        TypeError
+            If value is not a number or None.
+        """
+        if value is None:
+            self._font_size = None
+            return
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise TypeError(f"font_size must be a number, got {type(value).__name__}")
+        self._font_size = float(value)
+
+    @property
+    def text_color(self) -> Any | None:
+        """The text color.
+
+        Returns the stored color value, which may be a Color object,
+        an RGB tuple, or None if not set.
+        """
+        return self._text_color
+
+    @text_color.setter
+    def text_color(self, value: Any | None) -> None:
+        """Set the text color.
+
+        Parameters
+        ----------
+        value : Color or tuple or None
+            The color value, or None to clear.
+        """
+        self._text_color = value
 
 
 class AnnotationFlags(IntFlag):
