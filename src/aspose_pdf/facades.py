@@ -81,7 +81,11 @@ class DocumentPrivilege:
     Attributes:
         allow_all: All permissions allowed.
         forbid_all: All permissions forbidden except screen readers (can be enabled via allow_screen_readers).
-        allow_screen_readers: Whether screen readers are allowed (for forbid_all privilege).
+        allow_screen_readers: Whether screen readers are allowed (for forbid_all privilege). Settable.
+        allow_print: Whether printing is allowed. Settable.
+        allow_degraded_printing: Whether degraded printing is allowed. Settable (same as allow_print).
+        allow_copy: Whether copying or extracting content is allowed. Settable.
+        allow_modify_contents: Whether modifying document contents is allowed. Settable.
     """
 
     def __init__(
@@ -98,6 +102,7 @@ class DocumentPrivilege:
         self._is_allow_all: bool = _is_allow_all
         self._allow_screen_readers: bool = False
         self._permissions: Permissions | None = permissions
+        self._permission_overrides: dict[str, bool] | None = None
 
     @classmethod
     def from_permissions(cls, permissions: Permissions) -> DocumentPrivilege:
@@ -129,53 +134,112 @@ class DocumentPrivilege:
         """Convert this privilege to a Permissions object."""
         if self._permissions is not None:
             return self._permissions
+
+        # Start with base permissions based on _is_allow_all and _allow_screen_readers
         if self._is_allow_all:
-            return Permissions.all()
-        if self._allow_screen_readers:
-            return Permissions.denying("print", "modify", "copy", "annotate", "fill_forms", "assemble", "print_high_resolution")
-        return Permissions.none()
+            base = Permissions.all()
+        elif self._allow_screen_readers:
+            base = Permissions.denying("print", "modify", "copy", "annotate", "fill_forms", "assemble", "print_high_resolution")
+        else:
+            base = Permissions.none()
+
+        # Apply any permission overrides
+        if self._permission_overrides is not None:
+            for perm_name, value in self._permission_overrides.items():
+                if value:
+                    base = base.with_(perm_name)
+                else:
+                    base = base.without(perm_name)
+
+        return base
 
     @property
     def allow_print(self) -> bool:
         """Whether printing is allowed."""
         if self._permissions is not None:
             return self._permissions.can_print
+        if self._permission_overrides is not None and "print" in self._permission_overrides:
+            return self._permission_overrides["print"]
         if self._is_allow_all:
             return True
         return False
+
+    @allow_print.setter
+    def allow_print(self, value: bool) -> None:
+        """Set whether printing is allowed."""
+        if self._permissions is not None:
+            raise AttributeError("Cannot set allow_print on a DocumentPrivilege with actual document permissions")
+        if self._permission_overrides is None:
+            self._permission_overrides = {}
+        self._permission_overrides["print"] = bool(value)
 
     @property
     def allow_degraded_printing(self) -> bool:
         """Whether degraded printing is allowed."""
         if self._permissions is not None:
             return self._permissions.can_print
+        if self._permission_overrides is not None and "print" in self._permission_overrides:
+            return self._permission_overrides["print"]
         if self._is_allow_all:
             return True
         return False
+
+    @allow_degraded_printing.setter
+    def allow_degraded_printing(self, value: bool) -> None:
+        """Set whether degraded printing is allowed."""
+        if self._permissions is not None:
+            raise AttributeError("Cannot set allow_degraded_printing on a DocumentPrivilege with actual document permissions")
+        if self._permission_overrides is None:
+            self._permission_overrides = {}
+        self._permission_overrides["print"] = bool(value)
 
     @property
     def allow_copy(self) -> bool:
         """Whether copying or extracting content is allowed."""
         if self._permissions is not None:
             return self._permissions.can_copy
+        if self._permission_overrides is not None and "copy" in self._permission_overrides:
+            return self._permission_overrides["copy"]
         if self._is_allow_all:
             return True
         return False
+
+    @allow_copy.setter
+    def allow_copy(self, value: bool) -> None:
+        """Set whether copying or extracting content is allowed."""
+        if self._permissions is not None:
+            raise AttributeError("Cannot set allow_copy on a DocumentPrivilege with actual document permissions")
+        if self._permission_overrides is None:
+            self._permission_overrides = {}
+        self._permission_overrides["copy"] = bool(value)
 
     @property
     def allow_modify_contents(self) -> bool:
         """Whether modifying document contents is allowed."""
         if self._permissions is not None:
             return self._permissions.can_modify
+        if self._permission_overrides is not None and "modify" in self._permission_overrides:
+            return self._permission_overrides["modify"]
         if self._is_allow_all:
             return True
         return False
+
+    @allow_modify_contents.setter
+    def allow_modify_contents(self, value: bool) -> None:
+        """Set whether modifying document contents is allowed."""
+        if self._permissions is not None:
+            raise AttributeError("Cannot set allow_modify_contents on a DocumentPrivilege with actual document permissions")
+        if self._permission_overrides is None:
+            self._permission_overrides = {}
+        self._permission_overrides["modify"] = bool(value)
 
     @property
     def allow_modify_annotations(self) -> bool:
         """Whether modifying annotations is allowed."""
         if self._permissions is not None:
             return self._permissions.can_annotate
+        if self._permission_overrides is not None and "annotate" in self._permission_overrides:
+            return self._permission_overrides["annotate"]
         if self._is_allow_all:
             return True
         return False
@@ -185,6 +249,8 @@ class DocumentPrivilege:
         """Whether filling in form fields is allowed."""
         if self._permissions is not None:
             return self._permissions.can_fill_forms
+        if self._permission_overrides is not None and "fill_forms" in self._permission_overrides:
+            return self._permission_overrides["fill_forms"]
         if self._is_allow_all:
             return True
         return False
@@ -194,6 +260,8 @@ class DocumentPrivilege:
         """Whether document assembly is allowed."""
         if self._permissions is not None:
             return self._permissions.can_assemble
+        if self._permission_overrides is not None and "assemble" in self._permission_overrides:
+            return self._permission_overrides["assemble"]
         if self._is_allow_all:
             return True
         return False
@@ -203,20 +271,40 @@ class DocumentPrivilege:
         """Alias for allow_degraded_printing."""
         return self.allow_degraded_printing
 
+    @degraded_printing.setter
+    def degraded_printing(self, value: bool) -> None:
+        """Alias for allow_degraded_printing."""
+        self.allow_degraded_printing = value
+
     @property
     def print(self) -> bool:
         """Alias for allow_print."""
         return self.allow_print
+
+    @print.setter
+    def print(self, value: bool) -> None:
+        """Alias for allow_print."""
+        self.allow_print = value
 
     @property
     def copy(self) -> bool:
         """Alias for allow_copy."""
         return self.allow_copy
 
+    @copy.setter
+    def copy(self, value: bool) -> None:
+        """Alias for allow_copy."""
+        self.allow_copy = value
+
     @property
     def modify_contents(self) -> bool:
         """Alias for allow_modify_contents."""
         return self.allow_modify_contents
+
+    @modify_contents.setter
+    def modify_contents(self, value: bool) -> None:
+        """Alias for allow_modify_contents."""
+        self.allow_modify_contents = value
 
     @classmethod
     def _allow_all_privilege(cls) -> DocumentPrivilege:

@@ -362,3 +362,93 @@ class TestSmokeImports:
         from aspose_pdf import CryptoAlgorithm, DocumentPrivilege
         assert CryptoAlgorithm is not None
         assert DocumentPrivilege is not None
+
+
+class TestDocumentPrivilegeSetters:
+    """Tests for DocumentPrivilege permission setters."""
+
+    def test_allow_print_setter(self) -> None:
+        """allow_print can be set to True or False."""
+        priv = DocumentPrivilege()
+        priv.allow_print = True
+        assert priv.allow_print is True
+        priv.allow_print = False
+        assert priv.allow_print is False
+
+    def test_allow_copy_setter(self) -> None:
+        """allow_copy can be set to True or False."""
+        priv = DocumentPrivilege()
+        priv.allow_copy = True
+        assert priv.allow_copy is True
+        priv.allow_copy = False
+        assert priv.allow_copy is False
+
+    def test_allow_modify_contents_setter(self) -> None:
+        """allow_modify_contents can be set to True or False."""
+        priv = DocumentPrivilege()
+        priv.allow_modify_contents = True
+        assert priv.allow_modify_contents is True
+        priv.allow_modify_contents = False
+        assert priv.allow_modify_contents is False
+
+    def test_allow_degraded_printing_setter(self) -> None:
+        """allow_degraded_printing can be set (same as allow_print)."""
+        priv = DocumentPrivilege()
+        priv.allow_degraded_printing = True
+        assert priv.allow_degraded_printing is True
+        assert priv.allow_print is True  # They share the same underlying flag
+        priv.allow_degraded_printing = False
+        assert priv.allow_degraded_printing is False
+
+    def test_screen_readers_setter_with_permission_overrides(self) -> None:
+        """Setting allow_screen_readers doesn't clear permission overrides."""
+        priv = DocumentPrivilege()
+        priv.allow_print = True
+        priv.allow_copy = False
+        # This should work - allow_screen_readers is already settable
+        priv.allow_screen_readers = True
+        assert priv.allow_screen_readers is True
+        # When screen readers are enabled AND there are overrides, overrides take precedence
+        perms = priv._get_permissions()
+        # print is overridden to True, so it should be True even with screen_readers mode
+        assert perms.can_print is True
+
+    def test_setters_apply_to_get_permissions(self) -> None:
+        """Permission changes affect what _get_permissions() returns."""
+        priv = DocumentPrivilege()
+        priv.allow_print = True
+        priv.allow_copy = False
+        priv.allow_modify_contents = True
+
+        perms = priv._get_permissions()
+        assert perms.can_print is True
+        assert perms.can_copy is False
+        assert perms.can_modify is True
+
+    def test_multiple_permissions_setter(self) -> None:
+        """Multiple permission setters can be combined."""
+        priv = DocumentPrivilege()
+        priv.allow_print = True
+        priv.allow_copy = True
+        priv.allow_modify_contents = True
+
+        perms = priv._get_permissions()
+        # All permissions should be allowed
+        assert perms.can_print is True
+        assert perms.can_copy is True
+        assert perms.can_modify is True
+
+    def test_alias_setters_work(self) -> None:
+        """Aliases like print, copy, modify_contents can be set."""
+        priv = DocumentPrivilege()
+        priv.print = True
+        assert priv.print is True
+        assert priv.allow_print is True
+
+        priv.copy = False
+        assert priv.copy is False
+        assert priv.allow_copy is False
+
+        priv.modify_contents = True
+        assert priv.modify_contents is True
+        assert priv.allow_modify_contents is True
