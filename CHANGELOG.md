@@ -305,6 +305,7 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Added missing `generated_document`, `generated_pdfa`, and `generated_forms` aliases in `aspose_pdf/__init__.py` that were documented in the README but not implemented. These aliases provide backward compatibility for code that imports from the documented public API surface.
 - `DefaultAppearance.__init__` now raises `TypeError` when the first argument is not a string, `FontDescriptor`, or `None`. Previously, any object with `name` and `font_type` attributes (like a mock object) was silently accepted, leading to incorrect font names and potentially corrupt appearance streams. Now only actual `FontDescriptor` instances are accepted, matching the documented and typed API contract.
 - `_ParagraphsCollection.add()` now accepts `TextFragment` objects in addition to `Graph` objects, matching Aspose.PDF for Python via .NET's API where code written for the reference that calls `page.paragraphs.add(text_fragment)` now runs on the library. The method extracts the text, position, and formatting from the fragment and renders it using `Page.add_text()`. Position is extracted from `fragment.position` first, then falls back to `fragment.rect` if position is not available. Default values are used when properties are not set: Helvetica font, 12.0 pt font size, black color. This is a behavior extension: existing code adding `Graph` objects continues to work unchanged, and the change only affects code that explicitly adds `TextFragment` objects to `page.paragraphs`.
 

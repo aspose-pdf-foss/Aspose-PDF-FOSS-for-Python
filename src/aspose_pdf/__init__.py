@@ -227,6 +227,11 @@ from .xmp import (
     serialize as serialize_xmp,
 )
 
+# Generated compatibility aliases
+generated_document = Document
+generated_pdfa = PdfAValidateOptions
+generated_forms = UnsignedContent
+
 __all__ = [
     "AF_RELATIONSHIPS",
     "L2R",
@@ -442,6 +447,9 @@ __all__ = [
     "XmpProperty",
     "XmpStruct",
     "__version__",
+    "generated_document",
+    "generated_forms",
+    "generated_pdfa",
     "parse_page_range",
     "parse_xmp",
     "quad_from_rect",
