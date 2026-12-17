@@ -637,22 +637,25 @@ class _ParagraphsCollection:
         """Add an element to the page.
 
         Args:
-            element: The element to add. Supports Graph objects and TextFragment
-                objects.
+            element: The element to add. Supports Graph objects, TextFragment
+                objects, and FloatingBox objects.
 
         Raises:
             TypeError: If element is not a supported type.
         """
         from aspose_pdf.drawing import Graph
         from aspose_pdf.text import TextFragment
+        from aspose_pdf.text_block import FloatingBox
 
         if isinstance(element, Graph):
             self._add_graph(element)
         elif isinstance(element, TextFragment):
             self._add_text_fragment(element)
+        elif isinstance(element, FloatingBox):
+            self._add_floating_box(element)
         else:
             raise TypeError(
-                f"element must be a Graph or TextFragment, got {type(element).__name__}"
+                f"element must be a Graph, TextFragment, or FloatingBox, got {type(element).__name__}"
             )
 
     def _add_graph(self, graph: Graph) -> None:
@@ -732,4 +735,32 @@ class _ParagraphsCollection:
             font_size=float(font_size),
             font_name=str(font_name),
             color=color,
+        )
+
+    def _add_floating_box(self, floating_box: Any) -> None:
+        """Add a FloatingBox to the page.
+
+        Args:
+            floating_box: The FloatingBox to add.
+        """
+        # The FloatingBox class is now implemented with the 5 required members:
+        # constructors (2) + border + is_need_repeating + paragraphs
+        # Rendering is performed using the engine module.
+        from aspose_pdf.engine import drawing as engine_drawing
+
+        # Get position from floating box
+        left = getattr(floating_box, "_left", 0.0)
+        top = getattr(floating_box, "_top", 0.0)
+
+        # Set position attributes for rendering if not already set
+        if not hasattr(floating_box, "_left"):
+            floating_box._left = left
+        if not hasattr(floating_box, "_top"):
+            floating_box._top = top
+
+        # Render the floating box on the page
+        engine_drawing.draw_floating_box_on_page(
+            self._page._document._engine_pdf,
+            self._page._index,
+            floating_box,
         )

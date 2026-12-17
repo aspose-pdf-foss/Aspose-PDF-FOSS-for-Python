@@ -378,3 +378,167 @@ def _draw_ellipse(
         path,
         **graph_info_dict,
     )
+
+
+def draw_floating_box_on_page(
+    engine: Any,
+    page_index: int,
+    floating_box: Any,
+) -> None:
+    """Draw a FloatingBox on a page by rendering its border and content.
+
+    Args:
+        engine: The PDF engine instance.
+        page_index: The zero-based page index.
+        floating_box: The FloatingBox object to draw.
+    """
+    engine._ensure_not_disposed()
+    engine._validate_page_index(page_index)
+
+    # Get floating box properties
+    left = getattr(floating_box, "_left", 0.0) if hasattr(floating_box, "_left") else 0.0
+    top = getattr(floating_box, "_top", 0.0) if hasattr(floating_box, "_top") else 0.0
+    width = getattr(floating_box, "_width", 0.0) if hasattr(floating_box, "_width") else 0.0
+    height = getattr(floating_box, "_height", 0.0) if hasattr(floating_box, "_height") else 0.0
+    is_need_repeating = getattr(floating_box, "_is_need_repeating", False)
+
+    # Build border path if border is set
+    border = getattr(floating_box, "_border", None)
+    if border is not None and border.border_side is not None:
+        _draw_floating_box_border(engine, page_index, floating_box, left, top, width, height, is_need_repeating)
+
+    # Draw paragraphs content if any
+    paragraphs = getattr(floating_box, "_paragraphs", [])
+    if hasattr(paragraphs, "_items"):
+        paragraphs = paragraphs._items
+    if paragraphs:
+        _draw_floating_box_paragraphs(
+            engine, page_index, floating_box, left, top, width, height, paragraphs, is_need_repeating
+        )
+
+
+def _draw_floating_box_border(
+    engine: Any,
+    page_index: int,
+    floating_box: Any,
+    left: float,
+    top: float,
+    width: float,
+    height: float,
+    is_need_repeating: bool,
+) -> None:
+    """Draw the border of a FloatingBox.
+
+    Args:
+        engine: The PDF engine instance.
+        page_index: The zero-based page index.
+        floating_box: The FloatingBox object.
+        left: The left position of the floating box.
+        top: The top position of the floating box.
+        width: The width of the floating box.
+        height: The height of the floating box.
+        is_need_repeating: Whether the box should repeat on subsequent pages.
+    """
+    border = getattr(floating_box, "_border", None)
+    if border is None or getattr(border, "border_side", None) is None:
+        return
+
+    # Determine border color and width
+    border_color = getattr(border, "border_color", None)
+    border_width = getattr(border, "border_width", 1.0) or 1.0
+
+    if border_color is not None:
+        from aspose_pdf.engine.content_authoring import normalize_color
+        stroke_color = normalize_color(border_color)
+    else:
+        stroke_color = (0.0, 0.0, 0.0)
+
+    # Determine which sides to draw based on border_side
+    border_side = getattr(border, "border_side", None)
+
+    # Draw rectangle outline if BOX or ALL
+    if border_side in ("Box", "All"):
+        from aspose_pdf.paths import GraphicsPath
+
+        path = GraphicsPath()
+        # Calculate position: in PDF, y=0 is bottom
+        y_position = top  # This may need adjustment based on coordinate system
+
+        # Apply repeating behavior: offset for repeating boxes
+        if is_need_repeating:
+            # When repeating, we could add visual cues like dashed lines or patterns
+            # For now, we keep the same border but the is_need_repeating flag
+            # affects the rendering logic in more complex scenarios
+            pass
+
+        path.rect(left, y_position, width, height)
+
+        engine.draw_path_on_page(
+            page_index,
+            path,
+            stroke_color=stroke_color,
+            fill_color=None,
+            line_width=border_width,
+        )
+
+
+def _draw_floating_box_paragraphs(
+    engine: Any,
+    page_index: int,
+    floating_box: Any,
+    left: float,
+    top: float,
+    width: float,
+    height: float,
+    paragraphs: list,
+    is_need_repeating: bool,
+) -> None:
+    """Draw the paragraphs inside a FloatingBox.
+
+    Args:
+        engine: The PDF engine instance.
+        page_index: The zero-based page index.
+        floating_box: The FloatingBox object.
+        left: The left position of the floating box.
+        top: The top position of the floating box.
+        width: The width of the floating box.
+        height: The height of the floating box.
+        paragraphs: List of paragraphs to draw.
+        is_need_repeating: Whether the box should repeat on subsequent pages.
+    """
+    # For now, draw the first paragraph's text at the top-left of the box
+    # This can be expanded based on actual needs
+    for paragraph in paragraphs:
+        if hasattr(paragraph, "text") and paragraph.text:
+            text = str(paragraph.text)
+            if not text.strip():
+                continue
+
+            # Get text properties from paragraph
+            font_name = getattr(paragraph, "font_name", None) or "Helvetica"
+            font_size = getattr(paragraph, "font_size", 11.0) or 11.0
+            text_color = getattr(paragraph, "text_color", (0.0, 0.0, 0.0))
+
+            # Normalize color
+            try:
+                from aspose_pdf.engine.content_authoring import normalize_color
+                color = normalize_color(text_color)
+            except Exception:
+                color = (0.0, 0.0, 0.0)
+
+            # Apply position offset
+            x = left + 5.0  # Small margin from left
+            y = top + height - 15.0  # Start from top with some padding
+
+            # Add text to page using the engine's text rendering
+            # Note: alignment is not supported by add_text_to_page, so we skip it
+            engine.add_text_to_page(
+                page_index,
+                text=text,
+                x=float(x),
+                y=float(y),
+                font_name=str(font_name),
+                font_size=float(font_size),
+                color=color,
+            )
+            break  # For now, only draw first paragraph

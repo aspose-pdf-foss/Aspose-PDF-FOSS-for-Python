@@ -185,7 +185,7 @@ from .text import (
     TextState,
     TextWord,
 )
-from .text_block import Paragraph, TextBlock
+from .text_block import FloatingBox, Paragraph, TextBlock
 from .text_comparison import PageTextComparison
 from .text_layout import TextLayoutOptions
 from .validation import (
@@ -278,6 +278,7 @@ __all__ = [
     "FitHDestination",
     "FitRDestination",
     "FitVDestination",
+    "FloatingBox",
     "FolderFontSource",
     "FontDescriptor",
     "FontEmbeddingException",

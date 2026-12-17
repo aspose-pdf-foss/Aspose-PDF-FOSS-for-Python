@@ -809,3 +809,121 @@ def test_a_block_and_a_table_can_share_a_page():
     text = page.extract_text()
     assert "introduction" in text and "Widget" in text
     document.close()
+
+
+# ---------------------------------------------------------------------------
+# FloatingBox tests
+# ---------------------------------------------------------------------------
+class TestFloatingBox:
+    def test_constructor_no_args(self):
+        from aspose_pdf import FloatingBox
+
+        fb = FloatingBox()
+        assert fb.border is None
+        assert fb.is_need_repeating is False
+        assert hasattr(fb.paragraphs, "add")
+        assert len(fb.paragraphs) == 0
+
+    def test_constructor_with_width_and_height(self):
+        from aspose_pdf import FloatingBox
+
+        fb = FloatingBox(100.0, 50.0)
+        assert fb.border is None
+        assert fb.is_need_repeating is False
+        assert hasattr(fb.paragraphs, "add")
+
+    def test_constructor_invalid_width_raises_typeerror(self):
+        from aspose_pdf import FloatingBox
+
+        with pytest.raises(TypeError, match="width"):
+            FloatingBox("invalid", 50.0)
+
+    def test_constructor_invalid_height_raises_typeerror(self):
+        from aspose_pdf import FloatingBox
+
+        with pytest.raises(TypeError, match="height"):
+            FloatingBox(100.0, "invalid")
+
+    def test_constructor_bool_width_raises_typeerror(self):
+        from aspose_pdf import FloatingBox
+
+        with pytest.raises(TypeError, match="width"):
+            FloatingBox(True, 50.0)
+
+    def test_constructor_bool_height_raises_typeerror(self):
+        from aspose_pdf import FloatingBox
+
+        with pytest.raises(TypeError, match="height"):
+            FloatingBox(100.0, False)
+
+    def test_border_property(self):
+        from aspose_pdf import BorderInfo, FloatingBox
+
+        fb = FloatingBox()
+        border = BorderInfo()
+        fb.border = border
+        assert fb.border is border
+
+    def test_border_setter_invalid_type_raises_typeerror(self):
+        from aspose_pdf import FloatingBox
+
+        fb = FloatingBox()
+        with pytest.raises(TypeError, match="border"):
+            fb.border = "not a border"
+
+    def test_border_setter_none(self):
+        from aspose_pdf import BorderInfo, FloatingBox
+
+        fb = FloatingBox()
+        fb.border = BorderInfo()
+        fb.border = None
+        assert fb.border is None
+
+    def test_is_need_repeating_property(self):
+        from aspose_pdf import FloatingBox
+
+        fb = FloatingBox()
+        fb.is_need_repeating = True
+        assert fb.is_need_repeating is True
+
+    def test_is_need_repeating_accepts_any_truthy(self):
+        from aspose_pdf import FloatingBox
+
+        fb = FloatingBox()
+        fb.is_need_repeating = 1
+        assert fb.is_need_repeating is True
+        fb.is_need_repeating = 0
+        assert fb.is_need_repeating is False
+
+    def test_paragraphs_property(self):
+        from aspose_pdf import FloatingBox, Paragraph
+
+        fb = FloatingBox()
+        assert len(fb.paragraphs) == 0
+
+        # Add a paragraph using the add method
+        para = Paragraph("test text")
+        fb.paragraphs.add(para)
+        assert len(fb.paragraphs) == 1
+        assert fb.paragraphs[0] is para
+
+    def test_floating_box_is_exported_from_module(self):
+        import aspose_pdf
+
+        assert hasattr(aspose_pdf, "FloatingBox")
+        assert aspose_pdf.FloatingBox is not None
+
+    def test_can_add_floating_box_to_page_paragraphs(self):
+        from aspose_pdf import BorderInfo, FloatingBox
+
+        document, page = _page()
+        fb = FloatingBox(100, 50)
+        fb.border = BorderInfo()
+        # Add a paragraph to the floating box
+        from aspose_pdf import Paragraph
+        para = Paragraph("Hello, FloatingBox!")
+        fb.paragraphs.add(para)
+
+        # Should not raise - the add method should handle FloatingBox
+        page.paragraphs.add(fb)
+        document.close()

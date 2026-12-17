@@ -36,8 +36,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from aspose_pdf.exceptions import PdfValidationException
+from aspose_pdf.tables import BorderInfo
 
-__all__ = ["Paragraph", "TextBlock"]
+__all__ = ["FloatingBox", "Paragraph", "TextBlock"]
 
 #: How a paragraph's lines sit across the measure. ``justify`` spreads every
 #: line but the last of each hard-break segment; see :mod:`.engine.text_blocks`.
@@ -292,3 +293,115 @@ class TextBlock:
     def is_empty(self) -> bool:
         """Whether there is nothing here that would put a mark on a page."""
         return not any(paragraph.text.strip() for paragraph in self.paragraphs)
+
+
+class _FloatingBoxParagraphsCollection:
+    """Collection of paragraph-like elements for a FloatingBox.
+
+    This class provides an add() method for adding paragraphs to a FloatingBox,
+    matching Aspose.PDF for Python via .NET's API where box.paragraphs.add(...) is used.
+    """
+
+    __slots__ = ("_items", "_owner")
+
+    def __init__(self, owner: FloatingBox) -> None:
+        self._items: list[Any] = []
+        self._owner = owner
+
+    def add(self, item: Any) -> None:
+        """Add a paragraph or text fragment to the floating box.
+
+        Args:
+            item: The Paragraph, TextFragment, or other paragraph-like object to add.
+        """
+        self._items.append(item)
+
+    def __len__(self) -> int:
+        return len(self._items)
+
+    def __iter__(self):
+        return iter(self._items)
+
+    def __getitem__(self, index):
+        return self._items[index]
+
+    def __setitem__(self, index, value):
+        self._items[index] = value
+
+    def __delitem__(self, index):
+        del self._items[index]
+
+
+class FloatingBox:
+    """A floating box container for paragraph-like content.
+
+    This class provides compatibility with Aspose.PDF for Python via .NET's
+    FloatingBox API. It is a container that can hold paragraphs and be added
+    to a page.
+
+    Attributes:
+        border: BorderInfo object for the box border.
+        is_need_repeating: Boolean indicating if the box should repeat.
+        paragraphs: Collection of paragraphs in the box.
+    """
+
+    def __init__(self, width: float | None = None, height: float | None = None) -> None:
+        """Initialize a FloatingBox.
+
+        Supports both Aspose.PDF for Python via .NET API and library-internal API:
+        - Aspose.NET: FloatingBox(width, height)
+        - Library: FloatingBox() (no-arg) or FloatingBox(width, height)
+
+        Args:
+            width: The width of the floating box (optional).
+            height: The height of the floating box (optional).
+
+        Raises:
+            TypeError: If width or height is not a number when provided.
+        """
+
+        # Store dimensions
+        if width is not None:
+            if isinstance(width, bool) or not isinstance(width, (int, float)):
+                raise TypeError("width must be a number")
+            self._width = float(width)
+        else:
+            self._width = 0.0
+
+        if height is not None:
+            if isinstance(height, bool) or not isinstance(height, (int, float)):
+                raise TypeError("height must be a number")
+            self._height = float(height)
+        else:
+            self._height = 0.0
+
+        # Initialize other properties
+        self._border: BorderInfo | None = None
+        self._is_need_repeating: bool = False
+        self._paragraphs: _FloatingBoxParagraphsCollection = _FloatingBoxParagraphsCollection(self)
+
+    @property
+    def border(self) -> BorderInfo | None:
+        """Get or set the border of the floating box."""
+        return self._border
+
+    @border.setter
+    def border(self, value: BorderInfo | None) -> None:
+        if value is not None and not isinstance(value, BorderInfo):
+            raise TypeError(f"border must be a BorderInfo, got {type(value).__name__}")
+        self._border = value
+
+    @property
+    def is_need_repeating(self) -> bool:
+        """Get or set whether the floating box needs repeating."""
+        return self._is_need_repeating
+
+    @is_need_repeating.setter
+    def is_need_repeating(self, value: bool) -> None:
+        # Accept any truthy/falsy value and convert to bool
+        self._is_need_repeating = bool(value)
+
+    @property
+    def paragraphs(self) -> _FloatingBoxParagraphsCollection:
+        """Get the collection of paragraphs in the floating box."""
+        return self._paragraphs
