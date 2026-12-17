@@ -291,6 +291,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `_ParagraphsCollection.add()` now accepts `TextFragment` objects in addition to `Graph` objects, matching Aspose.PDF for Python via .NET's API where code written for the reference that calls `page.paragraphs.add(text_fragment)` now runs on the library. The method extracts the text, position, and formatting from the fragment and renders it using `Page.add_text()`. Position is extracted from `fragment.position` first, then falls back to `fragment.rect` if position is not available. Default values are used when properties are not set: Helvetica font, 12.0 pt font size, black color. This is a behavior extension: existing code adding `Graph` objects continues to work unchanged, and the change only affects code that explicitly adds `TextFragment` objects to `page.paragraphs`.
+
 - `GraphicsPath.add_arc` now draws a proper arc using cubic Bézier curve operators (`c`) instead of a straight line (`l`). The arc is approximated using one or more cubic Bézier segments depending on the sweep angle, matching the documented behavior that the method adds an arc within the specified bounding box.
 
 - `test_page_annotations_have_independent_threads_on_both_halves` no longer shadows the `annotations` import with a loop variable. The loop variable was renamed from `annotations` to `annots` to avoid triggering the Ruff F402 lint error.

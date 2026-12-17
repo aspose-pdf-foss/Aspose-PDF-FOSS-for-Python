@@ -342,3 +342,179 @@ class TestPageParagraphs:
         # Reload and verify
         document2 = Document(buffer)
         assert len(document2.pages) == 1
+
+
+class TestPageParagraphsTextFragment:
+    """Tests for adding TextFragment to page.paragraphs."""
+
+    def test_page_paragraphs_add_text_fragment(self):
+        """Test adding a TextFragment to page.paragraphs."""
+        from aspose_pdf.text import TextFragment
+
+        document = Document()
+        page = document.pages.add()
+        tf = TextFragment("Hello World")
+        page.paragraphs.add(tf)
+        # The text fragment should be added without error
+
+    def test_page_paragraphs_add_text_fragment_with_position(self):
+        """Test adding a TextFragment with position to page.paragraphs."""
+        from aspose_pdf.text import Position, TextFragment
+
+        document = Document()
+        page = document.pages.add()
+        tf = TextFragment("Hello at position")
+        tf.rectangle = (100, 100, 200, 120)
+        tf.position = Position(150, 150)
+        page.paragraphs.add(tf)
+
+    def test_page_paragraphs_add_text_fragment_with_rect(self):
+        """Test adding a TextFragment with rect (without position) to page.paragraphs."""
+        from aspose_pdf.text import TextFragment
+
+        document = Document()
+        page = document.pages.add()
+        tf = TextFragment("Hello with rect")
+        tf.rectangle = (150, 450, 350, 480)
+        page.paragraphs.add(tf)
+
+    def test_page_paragraphs_add_text_fragment_with_text_state(self):
+        """Test adding a TextFragment with custom text_state to page.paragraphs."""
+        from aspose_pdf.text import TextFragment, TextState
+
+        document = Document()
+        page = document.pages.add()
+        tf = TextFragment("Hello styled")
+        state = TextState()
+        state.font_name = "Helvetica"
+        state.font_size = 18.0
+        state.color = (1.0, 0.0, 0.0)  # Red
+        tf.text_state = state
+        page.paragraphs.add(tf)
+
+    def test_page_paragraphs_add_text_fragment_with_defaults(self):
+        """Test adding a TextFragment with no position or text_state uses defaults."""
+        from aspose_pdf.text import TextFragment
+
+        document = Document()
+        page = document.pages.add()
+        tf = TextFragment("Hello with defaults")
+        page.paragraphs.add(tf)
+
+    def test_page_paragraphs_add_text_fragment_empty_text(self):
+        """Test that a TextFragment with empty text is handled gracefully."""
+        from aspose_pdf.text import TextFragment
+
+        document = Document()
+        page = document.pages.add()
+        tf = TextFragment("")
+        page.paragraphs.add(tf)
+
+    def test_page_paragraphs_add_text_fragment_invalid(self):
+        """Test that adding an invalid type raises TypeError."""
+        document = Document()
+        page = document.pages.add()
+        with pytest.raises(TypeError) as exc_info:
+            page.paragraphs.add("not a graph or text fragment")
+        assert "TextFragment" in str(exc_info.value)
+
+    def test_page_paragraphs_add_text_fragment_save_and_load(self):
+        """Test that a document with a text fragment can be saved and loaded."""
+        from aspose_pdf.text import TextFragment
+
+        document = Document()
+        page = document.pages.add()
+        tf = TextFragment("Hello from paragraphs")
+        tf.rectangle = (72, 720, 300, 740)
+        page.paragraphs.add(tf)
+
+        # Save to buffer
+        buffer = io.BytesIO()
+        document.save(buffer)
+        buffer.seek(0)
+
+        # Reload and verify
+        document2 = Document(buffer)
+        assert len(document2.pages) == 1
+
+    def test_text_module_import_independent_of_drawing(self):
+        """Test that importing aspose_pdf.text works independently of drawing module.
+
+        This verifies there is no circular import issue when using the text module
+        without ever calling page.paragraphs.add() with a TextFragment.
+        """
+        # Import text module independently (without importing drawing first)
+        from aspose_pdf.text import Position, TextFragment, TextState
+
+        # Verify basic TextFragment functionality works
+        tf = TextFragment("Test")
+        tf.rectangle = (100, 100, 200, 120)
+        tf.position = Position(150, 150)
+
+        state = TextState()
+        state.font_name = "Helvetica"
+        state.font_size = 14.0
+        state.color = (0.5, 0.5, 0.5)
+        tf.text_state = state
+
+        # Verify the fragment has the expected properties
+        assert tf.text == "Test"
+        assert tf.rectangle is not None
+        assert tf.position is not None
+        assert tf.text_state.font_name == "Helvetica"
+        assert tf.text_state.font_size == 14.0
+
+    def test_page_paragraphs_text_fragment_position_applied(self):
+        """Test that TextFragment position is correctly applied in the rendered PDF."""
+        from aspose_pdf.text import TextFragment
+
+        document = Document()
+        page = document.pages.add()
+        tf = TextFragment("Test")
+        tf.rectangle = (200, 300, 250, 320)
+        page.paragraphs.add(tf)
+
+        buffer = io.BytesIO()
+        document.save(buffer)
+        buffer.seek(0)
+
+        document2 = Document(buffer)
+        page2 = document2.pages[1]
+
+        from aspose_pdf.text import TextFragmentAbsorber
+        absorber = TextFragmentAbsorber()
+        absorber.visit(page2)
+
+        assert len(absorber.text_fragments) == 1
+        frag = absorber.text_fragments[0]
+        assert abs(frag.rectangle[0] - 200) < 5
+        assert abs(frag.rectangle[1] - 300) < 5
+
+    def test_page_paragraphs_text_fragment_font_applied(self):
+        """Test that TextFragment font properties are correctly applied in the rendered PDF."""
+        from aspose_pdf.text import TextFragment, TextState
+
+        document = Document()
+        page = document.pages.add()
+        tf = TextFragment("Styled Text")
+        state = TextState()
+        state.font_name = "Helvetica-Bold"
+        state.font_size = 24.0
+        state.color = (0.0, 1.0, 0.0)
+        tf.text_state = state
+        page.paragraphs.add(tf)
+
+        buffer = io.BytesIO()
+        document.save(buffer)
+        buffer.seek(0)
+
+        document2 = Document(buffer)
+        page2 = document2.pages[1]
+
+        from aspose_pdf.text import TextFragmentAbsorber
+        absorber = TextFragmentAbsorber()
+        absorber.visit(page2)
+
+        assert len(absorber.text_fragments) == 1
+        frag = absorber.text_fragments[0]
+        assert frag.text_state.font_size == 24.0

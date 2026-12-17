@@ -637,18 +637,22 @@ class _ParagraphsCollection:
         """Add an element to the page.
 
         Args:
-            element: The element to add. Currently supports Graph objects.
+            element: The element to add. Supports Graph objects and TextFragment
+                objects.
 
         Raises:
             TypeError: If element is not a supported type.
         """
         from aspose_pdf.drawing import Graph
+        from aspose_pdf.text import TextFragment
 
         if isinstance(element, Graph):
             self._add_graph(element)
+        elif isinstance(element, TextFragment):
+            self._add_text_fragment(element)
         else:
             raise TypeError(
-                f"element must be a Graph, got {type(element).__name__}"
+                f"element must be a Graph or TextFragment, got {type(element).__name__}"
             )
 
     def _add_graph(self, graph: Graph) -> None:
@@ -663,4 +667,69 @@ class _ParagraphsCollection:
             self._page._document._engine_pdf,
             self._page._index,
             graph,
+        )
+
+    def _add_text_fragment(self, fragment: Any) -> None:
+        """Add a TextFragment to the page by rendering its text.
+
+        Args:
+            fragment: The TextFragment to add.
+        """
+        from aspose_pdf.engine.content_authoring import normalize_color
+        from aspose_pdf.text import TextState
+
+        # Get position from fragment using same logic as TextBuilder._get_position_from_fragment
+        x = 72.0  # Default 1 inch from left
+        y = 72.0  # Default 1 inch from bottom
+
+        # Get position from fragment
+        fragment_position = getattr(fragment, "position", None)
+        if fragment_position is not None:
+            x = float(fragment_position.x)
+            y = float(fragment_position.y)
+        else:
+            # Try rectangle as fallback (TextFragment uses 'rectangle' attribute)
+            rect = getattr(fragment, "rectangle", None)
+            if rect is not None and len(rect) >= 2:
+                x = float(rect[0])
+                y = float(rect[1])
+
+        # Get text from fragment
+        text = getattr(fragment, "text", "")
+
+        if not text:
+            return
+
+        # Get font properties from text_state
+        text_state = getattr(fragment, "text_state", None)
+        if text_state is None:
+            text_state = TextState()
+
+        font_name = getattr(text_state, "font_name", None)
+        font_size = getattr(text_state, "font_size", None)
+        color = getattr(text_state, "color", None)
+
+        # Use defaults if properties are not set
+        if font_name is None:
+            font_name = "Helvetica"
+        if font_size is None:
+            font_size = 12.0
+        if color is None:
+            color = (0.0, 0.0, 0.0)  # Black
+
+        # Normalize color to ensure it's in the right format
+        try:
+            color = normalize_color(color)
+        except Exception:
+            # If normalization fails, use black
+            color = (0.0, 0.0, 0.0)
+
+        # Render the text using the page's add_text method
+        self._page.add_text(
+            text=text,
+            x=x,
+            y=y,
+            font_size=float(font_size),
+            font_name=str(font_name),
+            color=color,
         )
