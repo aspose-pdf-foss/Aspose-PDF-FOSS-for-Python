@@ -8,7 +8,8 @@ import pytest
 
 from aspose_pdf.document import Document
 from aspose_pdf.exceptions import PdfSecurityException
-from aspose_pdf.outlines import OutlineCollection, OutlineItem
+from aspose_pdf.interactive import GoToAction
+from aspose_pdf.outlines import OutlineCollection, OutlineItem, OutlineItemCollection
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -490,3 +491,157 @@ def test_outline_item_move_survives_save_reload():
     assert reloaded_root.children[0].title == "Sibling"
     assert len(reloaded_root.children[0].children) == 1
     assert reloaded_root.children[0].children[0].title == "Child"
+
+
+# ===========================================================================
+# OutlineItemCollection
+# ===========================================================================
+
+
+def test_outline_item_collection_has_required_properties():
+    """OutlineItemCollection has title, italic, bold, action properties."""
+    doc = Document()
+    outlines = doc.outlines
+    item = OutlineItemCollection(outlines)
+
+    # Properties exist and have correct types
+    assert hasattr(item, "title")
+    assert hasattr(item, "italic")
+    assert hasattr(item, "bold")
+    assert hasattr(item, "action")
+
+    # Default values
+    assert item.title == ""
+    assert item.italic is False
+    assert item.bold is False
+    assert item.action is None
+
+
+def test_outline_item_collection_title_setter():
+    """OutlineItemCollection.title accepts string values."""
+    doc = Document()
+    outlines = doc.outlines
+    item = OutlineItemCollection(outlines)
+
+    item.title = "Test Title"
+    assert item.title == "Test Title"
+
+
+def test_outline_item_collection_italic_setter():
+    """OutlineItemCollection.italic accepts boolean values."""
+    doc = Document()
+    outlines = doc.outlines
+    item = OutlineItemCollection(outlines)
+
+    item.italic = True
+    assert item.italic is True
+
+    item.italic = False
+    assert item.italic is False
+
+
+def test_outline_item_collection_bold_setter():
+    """OutlineItemCollection.bold accepts boolean values."""
+    doc = Document()
+    outlines = doc.outlines
+    item = OutlineItemCollection(outlines)
+
+    item.bold = True
+    assert item.bold is True
+
+    item.bold = False
+    assert item.bold is False
+
+
+def test_outline_item_collection_action_setter():
+    """OutlineItemCollection.action accepts action objects."""
+    doc = Document()
+    outlines = doc.outlines
+    item = OutlineItemCollection(outlines)
+
+    action = GoToAction(None)
+    item.action = action
+    assert item.action is action
+
+
+def test_outline_item_collection_append_children():
+    """OutlineItemCollection.append adds child items."""
+    doc = Document()
+    outlines = doc.outlines
+    parent = OutlineItemCollection(outlines)
+    child = OutlineItemCollection(outlines)
+
+    parent.append(child)
+    assert len(parent._children) == 1
+    assert parent._children[0] is child
+
+
+def test_outline_item_collection_type_error_on_bad_item():
+    """OutlineItemCollection.append raises TypeError for non-OutlineItemCollection."""
+    doc = Document()
+    outlines = doc.outlines
+    item = OutlineItemCollection(outlines)
+
+    with pytest.raises(TypeError, match="item must be an OutlineItemCollection"):
+        item.append("not an outline item")
+
+
+def test_outline_collection_append_outline_item_collection():
+    """OutlineCollection.append accepts OutlineItemCollection objects."""
+    doc = Document()
+    outlines = doc.outlines
+    outline_item = OutlineItemCollection(outlines)
+    outline_item.title = "Test"
+
+    outlines.append(outline_item)
+    assert len(outlines) == 1
+    assert outlines[0].title == "Test"
+
+
+def test_outline_collection_add_outline_item_collection():
+    """OutlineCollection.add accepts OutlineItemCollection objects."""
+    doc = Document()
+    outlines = doc.outlines
+    outline_item = OutlineItemCollection(outlines)
+    outline_item.title = "Test"
+
+    returned = outlines.add(outline_item)
+    assert len(outlines) == 1
+    assert returned is outlines[0]
+    assert returned.title == "Test"
+
+
+def test_outline_item_collection_nested_children():
+    """Nested OutlineItemCollection objects work correctly."""
+    doc = Document()
+    outlines = doc.outlines
+    parent = OutlineItemCollection(outlines)
+    parent.title = "Parent"
+    child = OutlineItemCollection(outlines)
+    child.title = "Child"
+
+    parent.append(child)
+    outlines.append(parent)
+
+    assert len(outlines) == 1
+    root = outlines[0]
+    assert root.title == "Parent"
+    assert len(root.children) == 1
+    assert root.children[0].title == "Child"
+
+
+def test_outline_item_collection_with_action():
+    """OutlineItemCollection with action works correctly."""
+    doc = Document()
+    doc.pages.add()
+    outlines = doc.outlines
+    outline_item = OutlineItemCollection(outlines)
+    outline_item.title = "Linked"
+    outline_item.action = GoToAction(doc.pages[1])
+
+    outlines.append(outline_item)
+
+    assert len(outlines) == 1
+    item = outlines[0]
+    assert item.title == "Linked"
+    assert item._destination is not None  # action is stored in destination

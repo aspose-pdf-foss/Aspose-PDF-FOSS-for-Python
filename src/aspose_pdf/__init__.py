@@ -140,7 +140,7 @@ from .lowcode import (
     TextExtractorOptions,
 )
 from .optimization import OptimizationOptions
-from .outlines import OutlineCollection, OutlineItem
+from .outlines import OutlineCollection, OutlineItem, OutlineItemCollection
 from .page_labels import NumberingStyle, PageLabel, PageLabelCollection
 from .page_ranges import PageRanges, parse_page_range
 from .page_size import PageSize
@@ -338,6 +338,7 @@ __all__ = [
     "Optimizer",
     "OutlineCollection",
     "OutlineItem",
+    "OutlineItemCollection",
     "Page",
     "PageBoundary",
     "PageCollection",

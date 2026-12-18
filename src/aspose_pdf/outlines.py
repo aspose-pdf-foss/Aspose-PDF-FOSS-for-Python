@@ -262,6 +262,121 @@ class OutlineItem:
         return item
 
 
+class OutlineItemCollection:
+    """A container for creating outline items with properties.
+
+    This class is used to create outline items that can be added to an
+    :class:`OutlineCollection`. It stores the title, styling, and action
+    properties that will be applied to the :class:`OutlineItem` when it is
+    appended to a collection.
+
+    Parameters
+    ----------
+    outlines : OutlineCollection
+        The outline collection this item will be added to.
+
+    Attributes
+    ----------
+    title : str
+        The title for this outline item.
+    italic : bool
+        Whether the title text should be italic.
+    bold : bool
+        Whether the title text should be bold.
+    action : Action
+        The action for this outline item.
+    """
+
+    __slots__ = (
+        "_action",
+        "_bold",
+        "_children",
+        "_italic",
+        "_title",
+    )
+
+    def __init__(self, outlines: OutlineCollection) -> None:
+        self._title: str = ""
+        self._italic: bool = False
+        self._bold: bool = False
+        self._action: object | None = None
+        self._children: list[OutlineItemCollection] = []
+
+    @property
+    def title(self) -> str:
+        """Gets or sets the title for this outline item."""
+        return self._title
+
+    @title.setter
+    def title(self, value: str) -> None:
+        if not isinstance(value, str):
+            raise TypeError("title must be a string")
+        self._title = value
+
+    @property
+    def italic(self) -> bool:
+        """Gets or sets italic flag for the title text of this outline item."""
+        return self._italic
+
+    @italic.setter
+    def italic(self, value: bool) -> None:
+        if not isinstance(value, bool):
+            raise TypeError("italic must be a boolean")
+        self._italic = bool(value)
+
+    @property
+    def bold(self) -> bool:
+        """Gets or sets bold flag for the title text of this outline item."""
+        return self._bold
+
+    @bold.setter
+    def bold(self, value: bool) -> None:
+        if not isinstance(value, bool):
+            raise TypeError("bold must be a boolean")
+        self._bold = bool(value)
+
+    @property
+    def action(self) -> object | None:
+        """Gets or sets the action for this outline item."""
+        return self._action
+
+    @action.setter
+    def action(self, value: object | None) -> None:
+        self._action = value
+
+    def append(self, item: OutlineItemCollection) -> None:
+        """Append an outline item as a child of this item.
+
+        Parameters
+        ----------
+        item : OutlineItemCollection
+            The outline item collection to add as a child.
+
+        Raises
+        ------
+        TypeError
+            If *item* is not an OutlineItemCollection.
+        """
+        if not isinstance(item, OutlineItemCollection):
+            raise TypeError("item must be an OutlineItemCollection")
+        self._children.append(item)
+
+    def _to_outline_item(self) -> OutlineItem:
+        """Convert this OutlineItemCollection to an OutlineItem."""
+        item = OutlineItem(
+            title=self._title,
+            page_index=None,
+            is_bold=self._bold,
+            is_italic=self._italic,
+            destination=self._action,
+        )
+        # Add children
+        for child in self._children:
+            child_item = child._to_outline_item()
+            item.add(child_item)
+        return item
+
+
 class OutlineCollection:
     """Top-level collection of :class:`OutlineItem` bookmarks.
 
@@ -281,12 +396,44 @@ class OutlineCollection:
     # Mutation
     # ------------------------------------------------------------------
 
-    def add(self, item: OutlineItem) -> OutlineItem:
-        """Append *item* to the collection and return it."""
+    def add(self, item: OutlineItem | OutlineItemCollection) -> OutlineItem:
+        """Append *item* to the collection and return it.
+
+        Parameters
+        ----------
+        item : OutlineItem or OutlineItemCollection
+            The item to add. If an OutlineItemCollection, it will be converted
+            to an OutlineItem before adding.
+
+        Raises
+        ------
+        TypeError
+            If *item* is not an OutlineItem or OutlineItemCollection.
+        """
+        if isinstance(item, OutlineItemCollection):
+            item = item._to_outline_item()
         if not isinstance(item, OutlineItem):
-            raise TypeError("item must be an OutlineItem")
+            raise TypeError("item must be an OutlineItem or OutlineItemCollection")
         self._items.append(item)
         return item
+
+    def append(self, item: OutlineItem | OutlineItemCollection) -> None:
+        """Append *item* to the collection.
+
+        This is an alias for :meth:`add` that returns None instead of the added item.
+
+        Parameters
+        ----------
+        item : OutlineItem or OutlineItemCollection
+            The item to add. If an OutlineItemCollection, it will be converted
+            to an OutlineItem before adding.
+
+        Raises
+        ------
+        TypeError
+            If *item* is not an OutlineItem or OutlineItemCollection.
+        """
+        self.add(item)
 
     def remove(self, item: OutlineItem) -> None:
         """Remove *item* from the collection.
