@@ -9,6 +9,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add `create_table_element` method to `TaggedContent`.** Added `create_table_element()` method that creates and returns a new Table structure element. This enables code written for Aspose.PDF for Python via .NET (e.g., `table_element = tagged_content.create_table_element()`) to run without AttributeError.
+
 - **Add `Note` class to `aspose_pdf.text`.** Added `Note` class with constructors `Note()` and `Note(content)`. Also added `foot_note` property to `TextFragment` class that accepts a `Note` object or `None`. This enables code written for Aspose.PDF for Python via .NET (e.g., `text_fragment.foot_note = ap.Note("This is the footnote content.")`) to run without AttributeError. The constructor accepts a content argument but the content is not exposed as a property; that member comes with its own issue.
 
 - **Add `DefaultAppearance` class to `aspose_pdf.annotations`.** Added `DefaultAppearance` class with constructors `DefaultAppearance()`, `DefaultAppearance(font_name, font_size, text_color)`, and `DefaultAppearance(font, font_size, text_color)`. The class stores font resource name, font size, and text color for form field and free-text annotation appearance. This enables code written for Aspose.PDF for Python via .NET (e.g., `textBoxField.default_appearance = ap.annotations.DefaultAppearance(font, 10, ap.Color.black.to_rgb())`) to run without AttributeError. The 3 properties (`font_name`, `font_size`, `text_color`) are implemented as specified in the reference API.

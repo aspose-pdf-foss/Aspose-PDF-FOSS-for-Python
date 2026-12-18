@@ -223,6 +223,14 @@ class TaggedContent:
         """
         return self.add_element("Note")
 
+    def create_table_element(self) -> StructureElement:
+        """Create and return a new Table structure element.
+
+        Returns:
+            A new StructureElement with type "Table".
+        """
+        return self.add_element("Table")
+
 
 class StructureElement:
     """A mutable logical-structure element in a tagged PDF."""

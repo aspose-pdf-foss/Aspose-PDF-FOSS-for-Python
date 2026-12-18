@@ -488,3 +488,16 @@ def test_tagged_content_convenience_methods() -> None:
     assert link.structure_type == "Link"
     assert figure.structure_type == "Figure"
     assert note.structure_type == "Note"
+
+
+def test_tagged_content_create_table_element() -> None:
+    """Test that TaggedContent.create_table_element creates a Table element."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+
+    table = tagged.create_table_element()
+
+    assert isinstance(table, StructureElement)
+    assert table.structure_type == "Table"
+    assert table.parent is None
+    assert table in tagged.root_elements
