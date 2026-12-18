@@ -1116,6 +1116,112 @@ def test_create_rubber_stamp_round_trip():
         assert color[2] == 0.0  # Blue
 
 
+def test_create_rubber_stamp_inverted_y_coordinates():
+    """create_rubber_stamp normalizes rectangles with inverted y coordinates (y0 > y1)."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    # Pass rectangle with y0 > y1 (inverted)
+    invalid_rect = (120, 450, 180, 60)
+    annotation = editor.create_rubber_stamp(
+        1,
+        invalid_rect,
+        "Approved",
+        "Approved by reviewer",
+        Color.green,
+    )
+
+    # The annotation rect should be normalized to have y0 <= y1
+    expected_rect = (120.0, 60.0, 180.0, 450.0)
+    assert len(annotation.rect) == 4
+    assert annotation.rect[0] == expected_rect[0]  # x0
+    assert annotation.rect[1] == expected_rect[1]  # y0 (normalized)
+    assert annotation.rect[2] == expected_rect[2]  # x1
+    assert annotation.rect[3] == expected_rect[3]  # y1 (normalized)
+    assert annotation.rect[1] < annotation.rect[3]  # y0 < y1 after normalization
+    editor.close()
+
+
+def test_create_rubber_stamp_inverted_x_coordinates():
+    """create_rubber_stamp normalizes rectangles with inverted x coordinates (x0 > x1)."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    # Pass rectangle with x0 > x1 (inverted)
+    invalid_rect = (180, 60, 120, 450)
+    annotation = editor.create_rubber_stamp(
+        1,
+        invalid_rect,
+        "Approved",
+        "Approved by reviewer",
+        Color.green,
+    )
+
+    # The annotation rect should be normalized to have x0 <= x1
+    expected_rect = (120.0, 60.0, 180.0, 450.0)
+    assert len(annotation.rect) == 4
+    assert annotation.rect[0] == expected_rect[0]  # x0 (normalized)
+    assert annotation.rect[1] == expected_rect[1]  # y0
+    assert annotation.rect[2] == expected_rect[2]  # x1 (normalized)
+    assert annotation.rect[3] == expected_rect[3]  # y1
+    assert annotation.rect[0] < annotation.rect[2]  # x0 < x1 after normalization
+    editor.close()
+
+
+def test_create_rubber_stamp_inverted_xy_coordinates():
+    """create_rubber_stamp normalizes rectangles with both inverted x and y coordinates."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    # Pass rectangle with both x0 > x1 and y0 > y1
+    invalid_rect = (180, 450, 120, 60)
+    annotation = editor.create_rubber_stamp(
+        1,
+        invalid_rect,
+        "Approved",
+        "Approved by reviewer",
+        Color.green,
+    )
+
+    # The annotation rect should be fully normalized
+    expected_rect = (120.0, 60.0, 180.0, 450.0)
+    assert len(annotation.rect) == 4
+    assert annotation.rect[0] == expected_rect[0]  # x0 (normalized)
+    assert annotation.rect[1] == expected_rect[1]  # y0 (normalized)
+    assert annotation.rect[2] == expected_rect[2]  # x1 (normalized)
+    assert annotation.rect[3] == expected_rect[3]  # y1 (normalized)
+    assert annotation.rect[0] < annotation.rect[2]  # x0 < x1
+    assert annotation.rect[1] < annotation.rect[3]  # y0 < y1
+    editor.close()
+
+
+def test_create_rubber_stamp_inverted_y_with_aspose_rectangle():
+    """create_rubber_stamp normalizes Rectangle objects with negative height."""
+    from aspose_pdf.geometry import Rectangle
+
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    # Create a Rectangle with negative height (inverted y)
+    rect = Rectangle(120, 450, 60, -150)  # x=120, y=450, width=60, height=-150
+    annotation = editor.create_rubber_stamp(
+        1,
+        rect,
+        "Approved",
+        "Approved by reviewer",
+        Color.green,
+    )
+
+    # The annotation rect should be normalized
+    expected_rect = (120.0, 300.0, 180.0, 450.0)  # x0=120, y0=300, x1=180, y1=450
+    assert len(annotation.rect) == 4
+    assert annotation.rect[0] == expected_rect[0]
+    assert annotation.rect[1] == expected_rect[1]
+    assert annotation.rect[2] == expected_rect[2]
+    assert annotation.rect[3] == expected_rect[3]
+    editor.close()
+
+
 # ---------------------------------------------------------------------------
 # LineInfo class
 # ---------------------------------------------------------------------------

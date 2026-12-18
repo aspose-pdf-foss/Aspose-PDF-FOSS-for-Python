@@ -4928,6 +4928,27 @@ class PdfContentEditor(_BoundFacade):
             return self._operation_fail(exc)
 
     @staticmethod
+    def _normalize_rect(rect: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+        """Normalize a rectangle so that x0 <= x1 and y0 <= y1.
+
+        Parameters
+        ----------
+        rect : tuple[float, float, float, float]
+            The rectangle as (x0, y0, x1, y1).
+
+        Returns
+        -------
+        tuple[float, float, float, float]
+            The normalized rectangle where x0 <= x1 and y0 <= y1.
+        """
+        x0, y0, x1, y1 = rect
+        if x0 > x1:
+            x0, x1 = x1, x0
+        if y0 > y1:
+            y0, y1 = y1, y0
+        return (x0, y0, x1, y1)
+
+    @staticmethod
     def _convert_rect_to_tuple(rect: Any) -> tuple[float, float, float, float]:
         """Convert a Rectangle object to a PDF annotation rectangle tuple.
 
@@ -4952,7 +4973,8 @@ class PdfContentEditor(_BoundFacade):
         if isinstance(rect, (tuple, list)):
             if len(rect) != 4:
                 raise ValueError(f"rect must have 4 elements, got {len(rect)}")
-            return tuple(float(v) for v in rect)
+            normalized = tuple(float(v) for v in rect)
+            return PdfContentEditor._normalize_rect(normalized)
 
         # Handle Rectangle-like objects (including _Anything dynamic proxy from aspose.pydrawing)
         rect_type = type(rect).__name__
@@ -4985,7 +5007,8 @@ class PdfContentEditor(_BoundFacade):
                                 bottom = top + float(height_val)
                             else:
                                 bottom = top + 1.0
-                            return (left, top, right, bottom)
+                            result = (left, top, right, bottom)
+                            return PdfContentEditor._normalize_rect(result)
             except (TypeError, ValueError, AttributeError):
                 pass
 
@@ -5016,7 +5039,8 @@ class PdfContentEditor(_BoundFacade):
                             bottom = top + float(height)
                         else:
                             bottom = top + 1.0
-                        return (left, top, right, bottom)
+                        result = (left, top, right, bottom)
+                        return PdfContentEditor._normalize_rect(result)
                     elif rect_type == "_Anything":
                         # For _Anything, use default values since it doesn't have real coordinates
                         return (0.0, 0.0, 1.0, 1.0)
@@ -5048,7 +5072,8 @@ class PdfContentEditor(_BoundFacade):
                             bottom = float(bottom_val)
                         else:
                             bottom = top + 1.0
-                        return (left, top, right, bottom)
+                        result = (left, top, right, bottom)
+                        return PdfContentEditor._normalize_rect(result)
                     elif rect_type == "_Anything":
                         # For _Anything, use default values since it doesn't have real coordinates
                         return (0.0, 0.0, 1.0, 1.0)
@@ -5058,30 +5083,33 @@ class PdfContentEditor(_BoundFacade):
         # Check for Rectangle-like objects with left/top/right/bottom (without _Anything handling)
         try:
             if hasattr(rect, "left") and hasattr(rect, "top") and hasattr(rect, "right") and hasattr(rect, "bottom"):
-                return (
+                result = (
                     float(getattr(rect, "left")),
                     float(getattr(rect, "top")),
                     float(getattr(rect, "right")),
                     float(getattr(rect, "bottom")),
                 )
+                return PdfContentEditor._normalize_rect(result)
         except (TypeError, ValueError):
             pass
 
         # Check for Rectangle-like objects with x/y/width/height (without _Anything handling)
         try:
             if hasattr(rect, "x") and hasattr(rect, "y") and hasattr(rect, "width") and hasattr(rect, "height"):
-                return (
+                result = (
                     float(getattr(rect, "x")),
                     float(getattr(rect, "y")),
                     float(getattr(rect, "x")) + float(getattr(rect, "width")),
                     float(getattr(rect, "y")) + float(getattr(rect, "height")),
                 )
+                return PdfContentEditor._normalize_rect(result)
         except (TypeError, ValueError):
             pass
 
         # Try to iterate over the object (for tuple/list that passed initial check)
         try:
-            return tuple(float(v) for v in rect)
+            normalized = tuple(float(v) for v in rect)
+            return PdfContentEditor._normalize_rect(normalized)
         except (TypeError, ValueError):
             pass
 
