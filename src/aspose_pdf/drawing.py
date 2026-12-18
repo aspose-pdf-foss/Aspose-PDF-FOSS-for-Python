@@ -541,6 +541,9 @@ class Graph:
         self._shapes: ShapesCollection = ShapesCollection(self)
         self._is_change_position: bool = True
         self._z_index: int = 0
+        # Internal: reference to the page this graph is added to (for re-rendering)
+        self._render_page_index: int | None = None
+        self._render_engine: Any = None
 
     @property
     def width(self) -> float:
@@ -659,18 +662,24 @@ class _ParagraphsCollection:
             )
 
     def _add_graph(self, graph: Graph) -> None:
-        """Add a Graph to the page by rendering its shapes.
+        """Add a Graph to the page by storing it for deferred rendering.
+
+        The graph is stored for rendering when the page is saved. This allows
+        shapes to be added to the graph's shapes collection after the graph
+        is added to the page.
 
         Args:
             graph: The Graph to add.
         """
-        from aspose_pdf.engine import drawing as engine_drawing
-
-        engine_drawing.draw_graph_on_page(
-            self._page._document._engine_pdf,
-            self._page._index,
-            graph,
-        )
+        # Store the graph in the engine's deferred graphs for rendering at save time
+        engine = self._page._document._engine_pdf
+        page_index = self._page._index
+        if page_index not in engine._deferred_graphs:
+            engine._deferred_graphs[page_index] = []
+        engine._deferred_graphs[page_index].append(graph)
+        # Mark the graph as needing rendering on this page
+        graph._render_page_index = page_index
+        graph._render_engine = engine
 
     def _add_text_fragment(self, fragment: Any) -> None:
         """Add a TextFragment to the page by rendering its text.
@@ -764,3 +773,24 @@ class _ParagraphsCollection:
             self._page._index,
             floating_box,
         )
+
+    def render_deferred_graphs(self) -> None:
+        """Render all deferred graphs for this page.
+
+        This method is called during save to render graphs that were added
+        to the page without their shapes being fully populated yet.
+        """
+        from aspose_pdf.engine import drawing as engine_drawing
+
+        # Get deferred graphs from the engine for this page index
+        engine = self._page._document._engine_pdf
+        page_index = self._page._index
+        deferred_graphs = engine._deferred_graphs.get(page_index, [])
+
+        # Render each deferred graph
+        for graph in deferred_graphs:
+            engine_drawing.draw_graph_on_page(
+                engine,
+                page_index,
+                graph,
+            )

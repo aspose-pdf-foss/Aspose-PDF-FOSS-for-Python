@@ -343,6 +343,108 @@ class TestPageParagraphs:
         document2 = Document(buffer)
         assert len(document2.pages) == 1
 
+    def test_graph_add_shape_after_adding_to_page(self):
+        """Test that shapes added to a graph after adding to page are rendered.
+
+        This is a regression test for the issue where shapes added to a graph
+        after the graph was added to the page were not rendered in the PDF output.
+        """
+        document = Document()
+        page = document.pages.add()
+        graph = Graph(200, 200)
+        graph.top = 10
+        graph.left = 15
+
+        # Add graph to page first (this is where the bug was - graph was rendered
+        # immediately with empty shapes collection)
+        page.paragraphs.add(graph)
+
+        # Now add a shape to the graph (this should trigger re-rendering)
+        rect = Rectangle(0, 0, 50, 50)
+        rect.graph_info.fill_color = Color.tomato
+        graph.shapes.add(rect)
+
+        # Save to buffer
+        buffer = io.BytesIO()
+        document.save(buffer)
+        buffer.seek(0)
+
+        # Reload and verify the graph with the rectangle is rendered
+        document2 = Document(buffer)
+        page2 = document2.pages[1]
+
+        # The graph should be rendered - we can verify this by checking that
+        # the page content contains the rectangle drawing commands
+        # A filled rectangle with tomato color would have specific content
+        page_content = page2.content.lower()
+
+        # The content should contain drawing commands for the rectangle
+        # "re" is the rectangle operator in PDF
+        # "b" or "f" or "f*" are fill/stroke operators in PDF
+        assert b"re" in page_content, "Rectangle operator 're' not found in page content"
+        assert b" b" in page_content or b" f" in page_content or b" f*" in page_content, "Fill operator not found in page content"
+
+    def test_graph_add_shape_after_adding_to_page_rerender_once(self):
+        """Test that graphs are only rendered once per save (not duplicated on subsequent saves)."""
+        document = Document()
+        page = document.pages.add()
+        graph = Graph(200, 200)
+        graph.top = 10
+        graph.left = 15
+
+        # Add graph to page first
+        page.paragraphs.add(graph)
+
+        # Now add a shape to the graph
+        rect = Rectangle(0, 0, 50, 50)
+        rect.graph_info.fill_color = Color.tomato
+        graph.shapes.add(rect)
+
+        # Save to buffer twice
+        buffer = io.BytesIO()
+        document.save(buffer)
+        buffer.seek(0)
+        first_content = buffer.getvalue()
+
+        buffer2 = io.BytesIO()
+        document.save(buffer2)
+        buffer2.seek(0)
+        second_content = buffer2.getvalue()
+
+        # The content should be the same after multiple saves (no duplication)
+        assert first_content == second_content, "PDF content differs between saves - graphs may be duplicated"
+
+    def test_graph_fill_color_applied(self):
+        """Test that the fill color of a shape is applied in the rendered PDF."""
+        document = Document()
+        page = document.pages.add()
+        graph = Graph(200, 200)
+        graph.top = 10
+        graph.left = 15
+
+        # Add graph to page first
+        page.paragraphs.add(graph)
+
+        # Add a shape with a specific fill color
+        rect = Rectangle(0, 0, 50, 50)
+        rect.graph_info.fill_color = Color.tomato  # RGB: (1, 0.388, 0.278)
+        graph.shapes.add(rect)
+
+        # Save to buffer
+        buffer = io.BytesIO()
+        document.save(buffer)
+        buffer.seek(0)
+
+        # Reload and check that the tomato color is in the content stream
+        document2 = Document(buffer)
+        page2 = document2.pages[1]
+        page_content = page2.content
+
+        # Tomato color in RGB is approximately (1, 0.388, 0.278)
+        # In PDF this would be "1 0.388 0.278 rg" or similar
+        # Check for the red component (1) and the color values
+        assert b"1 0.388" in page_content or b"1 0.38" in page_content or b"1 0.3" in page_content, "Tomato color not found in page content"
+
 
 class TestPageParagraphsTextFragment:
     """Tests for adding TextFragment to page.paragraphs."""

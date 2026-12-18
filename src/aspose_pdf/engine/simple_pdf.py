@@ -1890,6 +1890,10 @@ class SimplePdf:
     # would still be there to read. Same consequence as redaction, different
     # cause, so the two are kept apart rather than one reused for both.
     _sanitized: bool = field(default=False, init=False, repr=False)
+    # Deferred graphs to render at save time. Keys are page indices (0-based),
+    # values are lists of (Graph, needs_rerender) tuples.
+    _deferred_graphs: dict[int, list[Any]] = field(default_factory=dict)
+
     _raw_bytes: bytes | mmap.mmap | None = field(
         default=None, init=False, repr=False
     )

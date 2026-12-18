@@ -7880,6 +7880,7 @@ class Document:
         _require_pdf_save_format(save_format)
 
         self._flush_outlines()
+        self._flush_graphs()
 
         signing = bool(self._pending_signing)
         if signing:
@@ -8779,6 +8780,28 @@ class Document:
                 )
                 if isinstance(catalog, PdfDictionary):
                     catalog.mapping.pop(PdfName("Outlines"), None)
+
+    def _flush_graphs(self) -> None:
+        """Render all deferred graphs on all pages.
+
+        This method is called before save to ensure that graphs added to
+        pages with empty or partially populated shapes collections are
+        rendered with their complete content.
+        """
+        engine = self._engine_pdf
+        if engine is not None and hasattr(engine, "_deferred_graphs"):
+            # Iterate over all pages that have deferred graphs
+            for page_index, graphs in list(engine._deferred_graphs.items()):
+                # Render each graph for this page
+                for graph in graphs:
+                    from aspose_pdf.engine import drawing as engine_drawing
+                    engine_drawing.draw_graph_on_page(
+                        engine,
+                        page_index,
+                        graph,
+                    )
+                # Clear the rendered graphs for this page to prevent re-rendering on subsequent saves
+                engine._deferred_graphs[page_index] = []
 
     @page_api(selections=("pages",), result="mapping")
     def get_content_bounds(
