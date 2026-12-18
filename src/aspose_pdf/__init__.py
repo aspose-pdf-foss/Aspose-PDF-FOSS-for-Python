@@ -28,6 +28,7 @@ from .annotations import (
     UnderlineAnnotation,
     quad_from_rect,
 )
+from .artifacts import BackgroundArtifact
 from .attachments import AF_RELATIONSHIPS, FileSpecification
 from .auto_links import AutoLinkResult
 from .block_extraction import ExtractedBlock
@@ -243,6 +244,7 @@ __all__ = [
     "AnnotationFlags",
     "AnnotationType",
     "AutoLinkResult",
+    "BackgroundArtifact",
     "BorderInfo",
     "BorderSide",
     "BoundsCheckMode",

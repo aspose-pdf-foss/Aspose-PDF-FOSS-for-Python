@@ -14,6 +14,7 @@ from aspose_pdf.annotations import (
     AnnotationType,
     EmbeddedFileCollection,
 )
+from aspose_pdf.artifacts import ArtifactCollection
 from aspose_pdf.color import ColorValue
 from aspose_pdf.drawing import _ParagraphsCollection
 from aspose_pdf.exceptions import AsposePdfException, PdfValidationException
@@ -174,7 +175,7 @@ class Page:
     # taken and quietly lost. These objects are rebuilt on demand -- ``pages[1]``
     # hands back a new one each time -- so an attribute set on a misspelling used
     # to vanish before the next statement, with the document saved unchanged.
-    __slots__ = ("_annotations", "_document", "_index", "_paragraphs")
+    __slots__ = ("_annotations", "_artifacts_collection", "_document", "_index", "_paragraphs")
 
     def __init__(self, document: Document, index: int):
         self._document = document
@@ -229,6 +230,33 @@ class Page:
         if not hasattr(self, "_annotations"):
             self._annotations = AnnotationCollection(self)
         return self._annotations
+
+    @property
+    def _artifacts(self) -> ArtifactCollection:
+        """Get the collection of artifacts on the page (internal use).
+
+        This property provides access to the artifacts collection for
+        internal use. For external code, artifacts should be managed
+        through the page's annotation system.
+        """
+        self._document._ensure_not_disposed()
+        if not hasattr(self, "_artifacts_collection"):
+            self._artifacts_collection = ArtifactCollection(self)
+        return self._artifacts_collection
+
+    @property
+    def artifacts(self) -> ArtifactCollection:
+        """Get the collection of artifacts on the page.
+
+        This property provides access to the artifacts collection for
+        managing artifact annotations on the page.
+
+        Returns
+        -------
+        ArtifactCollection
+            The collection of artifacts on this page.
+        """
+        return self._artifacts
 
     @property
     def paragraphs(self) -> _ParagraphsCollection:
