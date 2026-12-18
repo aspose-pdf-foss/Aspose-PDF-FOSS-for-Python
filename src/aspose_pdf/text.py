@@ -38,6 +38,7 @@ if TYPE_CHECKING:
 __all__ = [
     "FontRepository",
     "FontStyles",
+    "Note",
     "Position",
     "RegexResult",
     "TableAbsorber",
@@ -84,6 +85,40 @@ class TextExtractionOptions:
     
     def __init__(self, text_formatting_mode: str = TextFormattingMode.Flatten):
         self.text_formatting_mode = text_formatting_mode
+
+
+# ---------------------------------------------------------------------------
+# Note
+# ---------------------------------------------------------------------------
+
+
+class Note:
+    """Represents a generator paragraph note (footnote).
+
+    This class is used to attach footnote content to a text fragment.
+    It provides a simple container for footnote text that can be
+    associated with a TextFragment.
+
+    Constructors:
+        Note() - Create an empty note.
+        Note(content) - Create a note with the specified content.
+    """
+
+    def __init__(self, content: str | None = None) -> None:
+        """Initialize a Note.
+
+        Args:
+            content: The footnote content. If None, the note is created
+                with empty content.
+
+        Raises:
+            TypeError: If content is not a string or None.
+        """
+        if content is not None and not isinstance(content, str):
+            raise TypeError(
+                f"content must be a string or None, got {type(content).__name__}"
+            )
+        self._content: str = content if content is not None else ""
 
 
 # ---------------------------------------------------------------------------
@@ -1033,6 +1068,8 @@ class TextFragment:
     _subscript: bool = field(default=False, init=False, repr=False, compare=False)
     _rise: float = field(default=0.0, init=False, repr=False, compare=False)
     _font_style: int = field(default=FontStyles.REGULAR, init=False, repr=False, compare=False)
+    # Backing field for foot_note property (compatibility with Aspose.PDF for .NET)
+    _foot_note: Any = field(default=None, init=False, repr=False, compare=False)
 
     def __init__(self, *args, **kwargs) -> None:
         """Initialize a text fragment.
@@ -1356,6 +1393,39 @@ class TextFragment:
             The page object, or ``None`` to clear the page reference.
         """
         self._page = value
+
+    @property
+    def foot_note(self) -> Any | None:
+        """Get or set the footnote for this text fragment.
+
+        Returns the :class:`Note` object associated with this fragment,
+        or ``None`` if no footnote is set.
+
+        This property is provided for compatibility with Aspose.PDF for
+        Python via .NET.
+        """
+        return self._foot_note
+
+    @foot_note.setter
+    def foot_note(self, value: Any) -> None:
+        """Set the footnote for this text fragment.
+
+        Assign a :class:`Note` object to attach footnote content to this fragment.
+
+        This property is provided for compatibility with Aspose.PDF for
+        Python via .NET.
+
+        Args:
+            value: A Note object, or None to remove the footnote.
+
+        Raises:
+            TypeError: If value is not a Note or None.
+        """
+        if value is not None and not isinstance(value, Note):
+            raise TypeError(
+                f"foot_note must be a Note or None, got {type(value).__name__}"
+            )
+        self._foot_note = value
 
     def __repr__(self) -> str:
         where = "" if self.rect is None else f", rect={tuple(round(v, 2) for v in self.rect)}"

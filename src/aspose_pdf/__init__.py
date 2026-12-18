@@ -175,6 +175,7 @@ from .tables import BorderInfo, BorderSide, Cell, Row, Table, TableBroken
 from .tagged import StructureElement, TaggedContent
 from .text import (
     FontStyles,
+    Note,
     Position,
     TableAbsorber,
     TextHighlightResult,
@@ -325,6 +326,7 @@ __all__ = [
     "NamedAction",
     "NamedDestinationCollection",
     "NamespaceProvider",
+    "Note",
     "NumberingStyle",
     "OperationResult",
     "OptimizationOptions",
