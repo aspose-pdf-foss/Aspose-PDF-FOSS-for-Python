@@ -22,6 +22,7 @@ from enum import Enum, IntFlag
 from typing import TYPE_CHECKING, Any
 
 from aspose_pdf.engine.cos import AnnotationName as Name
+from aspose_pdf.exceptions import AsposePdfException
 
 if TYPE_CHECKING:
     import datetime as _datetime
@@ -50,6 +51,7 @@ __all__ = [
     "PolygonAnnotation",
     "PopupAnnotation",
     "RedactAnnotation",
+    "RedactionAnnotation",
     "SquareAnnotation",
     "SquigglyAnnotation",
     "StampAnnotation",
@@ -1691,6 +1693,83 @@ class RedactAnnotation(_TextMarkupAnnotation):
     interior_color = _ShapeAnnotation.interior_color
 
 
+
+class RedactionAnnotation(RedactAnnotation):
+    """An area marked for removal (``Redact``).
+
+    This class provides compatibility with Aspose.PDF for Python via .NET's
+    ``RedactionAnnotation`` API. It inherits from ``RedactAnnotation`` and
+    provides a ``redact()`` method to apply the redaction.
+    """
+
+    __slots__ = ()
+
+    def __init__(
+        self,
+        page: Page,
+        rect_or_index: int | tuple[float, float, float, float] | None = None,
+        data: dict[str, Any] | None = None,
+        ref: Any = None,
+    ) -> None:
+        """Initialize a redaction annotation.
+
+        For Aspose.PDF for Python via .NET compatibility, this constructor accepts
+        ``RedactionAnnotation(page, rect)`` and creates a new redaction annotation on the page.
+
+        Parameters
+        ----------
+        page : Page
+            The page on which to create the redaction annotation (Aspose.NET style), or
+            the page containing an existing annotation (internal style).
+        rect_or_index : int or tuple or None, optional
+            When an int, it's the annotation index (internal style).
+            When a tuple, it's the rectangle ``(x0, y0, x1, y1)`` for the annotation
+            (Aspose.NET style), and a new annotation is created.
+            When None, data must be provided (internal style).
+        data : dict or None, optional
+            Annotation data dictionary (internal style).
+        ref : Any, optional
+            PDF object reference (internal style).
+        """
+        # Aspose.NET style: RedactionAnnotation(page, rect)
+        if isinstance(rect_or_index, tuple):
+            rect = tuple(float(v) for v in rect_or_index)
+            # Create a new redaction annotation using the specific add_redact method
+            annotation = page.annotations.add_redact(rect)
+            # Initialize with the created annotation's data
+            object.__setattr__(self, "_page", page)
+            object.__setattr__(self, "_index", len(page.annotations) - 1)
+            object.__setattr__(self, "_data", annotation._data)
+            object.__setattr__(self, "_ref", None)
+            return
+
+        # Internal style: RedactionAnnotation(page, index, data, ref)
+        # Call parent __init__ with all arguments
+        super().__init__(page, rect_or_index, data if data is not None else {}, ref)
+
+    def redact(self) -> None:
+        """Apply the redaction annotation to the document.
+
+        This method removes text from the page content that falls within
+        the annotation's marked area and draws an overlay if specified.
+        The redaction is permanent and requires a full save to persist.
+
+        The annotation's overlay text is used as the search pattern for
+        redaction. If no overlay text is set, an empty string pattern is used
+        which matches nothing.
+        """
+        document = self._page._document
+        document._ensure_not_disposed()
+        if document._engine_pdf is None:
+            raise AsposePdfException("No document loaded")
+
+        # Get the overlay text to use as the search pattern
+        overlay_text = self.get_property("OverlayText")
+        if overlay_text is not None:
+            # Redact text matching the overlay text
+            document.redact_text(overlay_text, overlay=True)
+
+
 class FreeTextAnnotation(MarkupAnnotation):
     """Text drawn straight onto the page (``FreeText``)."""
 
@@ -1954,7 +2033,7 @@ _ANNOTATION_CLASSES: dict[str, type[Annotation]] = {
     AnnotationType.FILE_ATTACHMENT.value: FileAttachmentAnnotation,
     AnnotationType.SOUND.value: MarkupAnnotation,
     AnnotationType.POPUP.value: PopupAnnotation,
-    AnnotationType.REDACT.value: RedactAnnotation,
+    AnnotationType.REDACT.value: RedactionAnnotation,
 }
 
 

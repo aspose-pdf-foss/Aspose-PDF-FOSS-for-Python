@@ -41,6 +41,7 @@ from aspose_pdf.annotations import (
     PolyLineAnnotation,
     PopupAnnotation,
     RedactAnnotation,
+    RedactionAnnotation,
     SquareAnnotation,
     SquigglyAnnotation,
     StampAnnotation,
@@ -111,7 +112,7 @@ def test_each_subtype_is_read_as_its_own_class():
         StrikeOutAnnotation,
         SquigglyAnnotation,
         StampAnnotation,
-        RedactAnnotation,
+        RedactionAnnotation,
         CaretAnnotation,
     ]
     assert [type(item) for item in page.annotations] == expected
@@ -467,6 +468,38 @@ def test_a_redaction_marks_and_says_what_to_write_over_it():
     assert redact.interior_color == (0.0, 0.0, 0.0)
     assert len(redact.quad_points) == 1
     assert _roundtrip(document).pages[1].annotations[0].overlay_text == "REDACTED"
+
+
+def test_redaction_annotation_is_alias_for_redact_annotation():
+    """RedactionAnnotation is the .NET-compatible class name for RedactAnnotation."""
+    _, page = _page()
+    # Annotations created with add_redact should be RedactionAnnotation instances
+    redact = page.annotations.add_redact((48, 415, 200, 432))
+    assert isinstance(redact, RedactionAnnotation)
+    assert isinstance(redact, RedactAnnotation)
+    # Both classes should be the same or RedactionAnnotation should inherit from RedactAnnotation
+    assert issubclass(RedactionAnnotation, RedactAnnotation)
+
+
+def test_redaction_annotation_constructor_accepts_page_rect():
+    """RedactionAnnotation can be created with (page, rect) for .NET compatibility."""
+    _, page = _page()
+    redact = RedactionAnnotation(page, (48, 415, 200, 432))
+    assert isinstance(redact, RedactionAnnotation)
+    assert isinstance(redact, RedactAnnotation)
+    assert len(page.annotations) == 1
+    # The annotation should have been created - rect may be normalized by add_redact
+    assert redact.rect is not None
+
+
+def test_redaction_annotation_redact_method():
+    """RedactionAnnotation.redact() applies the redaction."""
+    _, page = _page()
+    redact = page.annotations.add_redact((48, 415, 200, 432), overlay_text="REDACTED")
+    # The redact() method should not raise an error
+    redact.redact()
+    # After redact(), the annotation should still exist
+    assert len(page.annotations) == 1
 
 
 # ---------------------------------------------------------------------------

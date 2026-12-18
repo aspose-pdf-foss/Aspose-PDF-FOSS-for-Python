@@ -9,6 +9,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add `RedactionAnnotation` class to `aspose_pdf.annotations`.** Added `RedactionAnnotation` class as the .NET-compatible name for the redaction annotation. The class inherits from `RedactAnnotation` and adds a `redact()` method that applies the redaction using the annotation's overlay text as the search pattern. This enables code written for Aspose.PDF for Python via .NET (e.g., `ap.annotations.RedactionAnnotation(page, rect)`, `cast(RedactionAnnotation, annotation).redact()`) to run unchanged. The constructor accepts `(page, rect)` for .NET compatibility, and the `redact()` method applies the redaction to the document.
+
 - **Add `create_table_element` method to `TaggedContent`.** Added `create_table_element()` method that creates and returns a new Table structure element. This enables code written for Aspose.PDF for Python via .NET (e.g., `table_element = tagged_content.create_table_element()`) to run without AttributeError.
 
 - **Add `Note` class to `aspose_pdf.text`.** Added `Note` class with constructors `Note()` and `Note(content)`. Also added `foot_note` property to `TextFragment` class that accepts a `Note` object or `None`. This enables code written for Aspose.PDF for Python via .NET (e.g., `text_fragment.foot_note = ap.Note("This is the footnote content.")`) to run without AttributeError. The constructor accepts a content argument but the content is not exposed as a property; that member comes with its own issue.
