@@ -3845,6 +3845,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **`TextFragment.position` setter now creates a default rectangle when the fragment has no rectangle initially.** Previously, setting `fragment.position` on a fragment created without a rectangle (e.g., `TextFragment("Hello, world!")`) did nothing, leaving `fragment.rect` as `None` and `fragment.position` as `None`. This caused `TextBuilder.append_text()` to silently fail to render the text. Now, when position is set on a fragment with no rectangle, a default rectangle is created with x0/y0 from the position and a reasonable default width based on text length (minimum 100 points) and height of 20 points. This matches Aspose.PDF for Python via .NET's behavior where code written for the reference that sets `fragment.position` without first setting `fragment.rect` now renders correctly.
+- **`TextFragment.text_state` now properly synchronizes property changes back to the fragment.** Previously, modifying `text_state.font`, `text_state.font_size`, or `text_state.foreground_color` did not update the fragment's attributes because the `TextState` object returned by the getter was not linked to the fragment. Now, the getter returns a `TextState` with `_owner=self`, and the setter updates the fragment when a new `TextState` is assigned, making property changes persist as expected.
 - **`PdfSignature.valid` returned `True` for tampered documents.** Its digest
   comparison went through `cryptography`'s `load_der_pkcs7_signed_data`, which is
   absent in some releases; that absence — and any error while walking the signed

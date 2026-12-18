@@ -700,17 +700,25 @@ class TextState:
 
         When _owner is set (used by TextStamp.text_state), this property
         reads from/writes to the owner's font attribute for synchronization.
+        For TextFragment owner, since it doesn't have a font attribute, we
+        return None. The font_name is synchronized instead.
         """
         owner = object.__getattribute__(self, '_owner')
         if owner is not None:
-            return getattr(owner, 'font', None)
+            # TextFragment doesn't have a font attribute, only font_name
+            # TextState (used by TextStamp) has a font attribute
+            if hasattr(owner, 'font'):
+                return getattr(owner, 'font', None)
+            return None
         return object.__getattribute__(self, '_font')
 
     @font.setter
     def font(self, value: FontDescriptor) -> None:
         """Set font with a :class:`FontDescriptor`.
 
-        When _owner is set, this also updates the owner's font and font_name.
+        When _owner is set, this also updates the owner's font_name.
+        For TextFragment owner, font_name is set directly since TextFragment
+        doesn't have a font attribute.
         """
         owner = object.__getattribute__(self, '_owner')
         if value is None:
@@ -719,9 +727,11 @@ class TextState:
             raise TypeError(f"font must be a FontDescriptor, got {type(value).__name__}")
 
         if owner is not None:
-            # Update owner's font and sync font_name
-            setattr(owner, 'font', value)
+            # TextFragment has font_name, not font - so set font_name
+            # If owner has a font attribute (like TextState), also set it
             setattr(owner, 'font_name', value.name)
+            if hasattr(owner, 'font'):
+                setattr(owner, 'font', value)
 
         # Store the font
         object.__setattr__(self, '_font', value)
@@ -821,6 +831,10 @@ class TextState:
             raise TypeError(
                 f"foreground_color must be a Color or None, got {type(value).__name__}"
             )
+        owner = object.__getattribute__(self, '_owner')
+        # Only delegate to owner if owner has _foreground_color attribute
+        if owner is not None and hasattr(owner, '_foreground_color'):
+            object.__setattr__(owner, '_foreground_color', value)
         self._foreground_color = value
         # Update the color tuple for library compatibility
         # Only set color if it's RGB (3 components); CMYK and other spaces are not supported
@@ -1070,6 +1084,8 @@ class TextFragment:
     _font_style: int = field(default=FontStyles.REGULAR, init=False, repr=False, compare=False)
     # Backing field for foot_note property (compatibility with Aspose.PDF for .NET)
     _foot_note: Any = field(default=None, init=False, repr=False, compare=False)
+    # Backing fields for text_state color properties
+    _foreground_color: Any = field(default=None, init=False, repr=False, compare=False)
 
     def __init__(self, *args, **kwargs) -> None:
         """Initialize a text fragment.
@@ -1254,8 +1270,7 @@ class TextFragment:
         The text state provides access to superscript, subscript, font name,
         font size, color, rise, and font_style attributes.
 
-        Note: Modifying the returned TextState does not update the fragment.
-        Assign a new TextState to update the fragment's attributes.
+        Note: Modifying the returned TextState updates the fragment.
         """
         return TextState(
             superscript=self._superscript,
@@ -1263,8 +1278,10 @@ class TextFragment:
             font_name=self.font_name,
             font_size=self.font_size,
             color=self.color,
+            foreground_color=self._foreground_color,
             rise=self._rise,
             font_style=self._font_style,
+            _owner=self,
         )
 
     @text_state.setter
@@ -1280,6 +1297,8 @@ class TextFragment:
         self._subscript = value.subscript
         self._rise = value.rise
         self._font_style = value.font_style
+        # Sync color attributes
+        self._foreground_color = value._foreground_color
 
     @property
     def rectangle(self) -> tuple[float, float, float, float] | None:
@@ -1339,6 +1358,11 @@ class TextFragment:
         elif self.rect is not None:
             # Update position while maintaining current dimensions
             self.rect = (value.x, value.y, value.x + (self.rect[2] - self.rect[0]), value.y + (self.rect[3] - self.rect[1]))
+        else:
+            # Create default rect when rect is None
+            # Use a reasonable default width based on text length and height
+            text_width = len(self.text) * 8 if self.text else 100
+            self.rect = (value.x, value.y, value.x + max(text_width, 100), value.y + 20)
 
     @property
     def replace_options(self) -> TextReplaceOptions:

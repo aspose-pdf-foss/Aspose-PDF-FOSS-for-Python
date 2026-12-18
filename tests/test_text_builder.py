@@ -123,6 +123,22 @@ class TestTextBuilder:
         assert call["x"] == 50.0
         assert call["y"] == 100.0
 
+    def test_append_text_with_position_set_on_none_rect(self, mock_page) -> None:
+        """append_text works when position is set on fragment without initial rect."""
+        fragment = TextFragment(text="Hello, world!")
+        fragment.position = Position(100.0, 600.0)
+        fragment.text_state.font_size = 12.0
+        fragment.text_state.font_name = "Helvetica"
+
+        builder = TextBuilder(mock_page)
+        builder.append_text(fragment)
+
+        call = mock_page.add_text_calls[0]
+        assert call["text"] == "Hello, world!"
+        assert call["x"] == 100.0
+        assert call["y"] == 600.0
+        assert call["font_size"] == 12.0
+
 
 class MockPage:
     """Mock page for testing TextBuilder."""

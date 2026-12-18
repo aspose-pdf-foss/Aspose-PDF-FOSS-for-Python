@@ -611,6 +611,28 @@ class TestTextFragmentPosition:
         assert frag.rect is None
         assert frag.position is None
 
+    def test_position_setter_creates_rect_when_none(self):
+        """Assigning to TextFragment.position creates default rect when rect was None."""
+        frag = TextFragment(page_index=1, text="hello", start=0)
+        assert frag.rect is None
+        frag.position = Position(100.0, 200.0)
+        assert frag.rect is not None
+        assert frag.rect[0] == 100.0
+        assert frag.rect[1] == 200.0
+        # Width should be at least 100 (min for short text)
+        assert frag.rect[2] >= 100.0
+        assert frag.rect[3] == 220.0  # y + 20
+
+    def test_position_setter_creates_rect_with_text_based_width(self):
+        """Assigning to TextFragment.position uses text length for width."""
+        frag = TextFragment(page_index=1, text="Hello, world!", start=0)
+        assert frag.rect is None
+        frag.position = Position(50.0, 100.0)
+        assert frag.rect is not None
+        # "Hello, world!" is 13 chars, expected width = 13 * 8 = 104, min 100
+        assert frag.rect[2] >= 100.0
+        assert frag.rect[3] == 120.0  # y + 20
+
 
 # ---------------------------------------------------------------------------
 # TextFragment.page property
