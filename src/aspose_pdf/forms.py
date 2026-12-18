@@ -148,7 +148,7 @@ class Field:
 
     # Declared, so a misspelled name raises instead of being taken and
     # quietly lost; see ``Page`` in ``pages.py``.
-    __slots__ = ("_field_type", "_form", "_name", "_pending_rect", "_removed", "_value")
+    __slots__ = ("_field_type", "_form", "_name", "_pending_partial_name", "_pending_rect", "_removed", "_value")
 
     def __init__(
         self,
@@ -442,7 +442,61 @@ class Field:
     @property
     def partial_name(self) -> str:
         """The last part of :attr:`name`: the field's own ``/T``."""
-        return self._own_text("T") or ""
+        try:
+            return self._own_text("T") or ""
+        except KeyError:
+            # Field doesn't exist in engine yet. Check if we have a pending
+            # partial name (set before adding to form). Return empty string by
+            # default to match original behavior where _own_text returned "".
+            # Also ensure None is converted to empty string (e.g., from
+            # partial_name = None before field is added).
+            return getattr(self, "_pending_partial_name", "") or ""
+
+    @partial_name.setter
+    def partial_name(self, value: str | None) -> None:
+        """Set or remove this field's partial name (``/T``)."""
+        from aspose_pdf.engine.cos import PdfName, PdfString
+
+        # Check if the field exists in the engine
+        try:
+            field = self._dictionary()
+        except KeyError:
+            # Check if field was removed (not just not added yet)
+            if self._removed:
+                raise
+            # Field doesn't exist yet (not added to form). Store the pending
+            # partial name and apply it when the field is added.
+            self._pending_partial_name = value
+            # Update the name immediately for the setter to be useful before add()
+            old_name = self._name
+            parts = self._name.split(".")
+            parts[-1] = value if value is not None else ""
+            self._name = ".".join(p for p in parts if p)
+            return
+
+        if value is not None and not isinstance(value, str):
+            raise TypeError("partial_name must be a string or None")
+        name = PdfName("T")
+        if value is None:
+            field.mapping.pop(name, None)
+        else:
+            field.mapping[name] = PdfString(value)
+
+        # Update the field's name attribute to reflect the new partial name.
+        # The fully qualified name is the parent path + "." + partial_name.
+        # Since the field's _name is already the fully qualified name, we
+        # replace the last component with the new partial name.
+        old_name = self._name
+        parts = self._name.split(".")
+        parts[-1] = value if value is not None else ""
+        new_name = ".".join(p for p in parts if p)
+        self._name = new_name
+
+        # Update the form's field map to move the field to the new name key.
+        # This ensures the field can be looked up by its new name.
+        if old_name != new_name and old_name in self._form._fields:
+            del self._form._fields[old_name]
+            self._form._fields[new_name] = self
 
     @property
     def alternate_name(self) -> str | None:

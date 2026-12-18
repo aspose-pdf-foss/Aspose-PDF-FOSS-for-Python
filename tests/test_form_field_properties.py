@@ -366,6 +366,48 @@ def test_new_field_setters_reject_invalid_types(property_name, invalid):
     assert getattr(field, property_name) == previous
 
 
+def test_partial_name_round_trip_and_can_be_cleared():
+    document = Document()
+    page = document.pages.add()
+    field = document.form.add_text_field("name", page, (72, 700, 272, 724))
+    field.partial_name = "given_name"
+    assert field.partial_name == "given_name"
+    assert field.name == "given_name"
+
+    reopened = _reloaded(document)
+    # After reloading, the field's name is "given_name" (the new partial name)
+    field = _field(reopened, "given_name")
+    assert field.partial_name == "given_name"
+
+    # Clear by setting to empty string
+    field.partial_name = ""
+    assert field.partial_name == ""
+    assert field.name == ""
+
+    # Clear by setting to None - verifies the partial name is removed
+    # and the getter returns empty string
+    field.partial_name = None
+    assert field.partial_name == ""
+    # The /T entry should be removed, so partial_name getter returns ""
+    assert field._own_text("T") is None
+
+    # Save and reload with empty name
+    reopened = _reloaded(document)
+    # Note: empty name fields may not be reloadable due to how the PDF spec handles them
+
+
+def test_partial_name_setter_rejects_invalid_types():
+    document = Document()
+    page = document.pages.add()
+    field = document.form.add_text_field("name", page, (72, 700, 272, 724))
+    previous = field.partial_name
+    with pytest.raises(TypeError):
+        setattr(field, "partial_name", 123)
+    with pytest.raises(TypeError):
+        setattr(field, "partial_name", b"bytes")
+    assert field.partial_name == previous
+
+
 def test_a_removed_field_has_nothing_to_report(authored):
     document = _reloaded(authored)
     field = _field(document, "go")
@@ -378,3 +420,5 @@ def test_a_removed_field_has_nothing_to_report(authored):
         field.mapping_name = "stale"
     with pytest.raises(KeyError):
         field.no_export = True
+    with pytest.raises(KeyError):
+        field.partial_name = "stale"
