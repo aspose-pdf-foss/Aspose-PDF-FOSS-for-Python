@@ -25,6 +25,7 @@ from aspose_pdf import (
     Color,
     Document,
     FormattedText,
+    LineInfo,
     PageSize,
     PdfAnnotationEditor,
     PdfBookmarkEditor,
@@ -1113,3 +1114,144 @@ def test_create_rubber_stamp_round_trip():
         assert color[0] == 0.0  # Red
         assert 0.5 <= color[1] <= 0.51  # Green (approximately 0.502)
         assert color[2] == 0.0  # Blue
+
+
+# ---------------------------------------------------------------------------
+# LineInfo class
+# ---------------------------------------------------------------------------
+
+
+def test_line_info_creation():
+    """LineInfo can be instantiated with no arguments."""
+    from aspose_pdf import LineInfo
+
+    li = LineInfo()
+    assert li is not None
+    assert li.border_style == 0
+    assert li.vertice_coordinate == []
+
+
+def test_line_info_border_style_property():
+    """LineInfo.border_style can be set and retrieved."""
+    from aspose_pdf import LineInfo
+
+    li = LineInfo()
+    li.border_style = 0
+    assert li.border_style == 0
+
+    li.border_style = 1
+    assert li.border_style == 1
+
+    li.border_style = 4
+    assert li.border_style == 4
+
+
+def test_line_info_border_style_type_error():
+    """LineInfo.border_style raises TypeError for non-integer values."""
+    from aspose_pdf import LineInfo
+
+    li = LineInfo()
+    with pytest.raises(TypeError, match="border_style must be an integer"):
+        li.border_style = "solid"
+
+    with pytest.raises(TypeError, match="border_style must be an integer"):
+        li.border_style = 1.5
+
+    with pytest.raises(TypeError, match="border_style must be an integer"):
+        li.border_style = True
+
+
+def test_line_info_vertice_coordinate_property():
+    """LineInfo.vertice_coordinate can be set and retrieved."""
+    from aspose_pdf import LineInfo
+
+    li = LineInfo()
+    coords = [100, 200, 150, 260, 220, 220, 200, 160]
+    li.vertice_coordinate = coords
+    assert li.vertice_coordinate == [100.0, 200.0, 150.0, 260.0, 220.0, 220.0, 200.0, 160.0]
+
+
+def test_line_info_vertice_coordinate_type_error():
+    """LineInfo.vertice_coordinate raises TypeError for invalid values."""
+    from aspose_pdf import LineInfo
+
+    li = LineInfo()
+    with pytest.raises(TypeError, match="vertice_coordinate must be a list"):
+        li.vertice_coordinate = "100, 200"
+
+    with pytest.raises(TypeError, match="vertice_coordinate\\[0\\] must be a number"):
+        li.vertice_coordinate = ["a", "b"]
+
+
+def test_line_info_vertice_coordinate_conversion():
+    """LineInfo.vertice_coordinate converts integers to floats."""
+    from aspose_pdf import LineInfo
+
+    li = LineInfo()
+    li.vertice_coordinate = [100, 200, 150, 260]
+    assert li.vertice_coordinate == [100.0, 200.0, 150.0, 260.0]
+
+
+def test_create_polygon_annotation():
+    """create_polygon creates a polygon annotation using LineInfo."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    line_info = LineInfo()
+    line_info.border_style = 0  # Solid
+    line_info.vertice_coordinate = [100, 200, 150, 260, 220, 220, 200, 160]
+
+    annotation = editor.create_polygon(
+        line_info,
+        1,
+        (90, 150, 150, 120),
+        "This is polygon annotation",
+    )
+
+    assert annotation.subtype == "Polygon"
+    assert annotation.contents == "This is polygon annotation"
+    editor.close()
+
+
+def test_create_polygon_with_dashed_border():
+    """create_polygon supports dashed border style."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    line_info = LineInfo()
+    line_info.border_style = 1  # Dashed
+    line_info.vertice_coordinate = [100, 200, 150, 260, 220, 220, 200, 160]
+
+    annotation = editor.create_polygon(
+        line_info,
+        1,
+        (90, 150, 150, 120),
+        "This is polygon annotation",
+    )
+
+    assert annotation.subtype == "Polygon"
+    assert annotation.border_style == "D"
+    editor.close()
+
+
+def test_create_polygon_type_error():
+    """create_polygon raises TypeError for non-LineInfo line_info."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    with pytest.raises(TypeError, match="line_info must be a LineInfo instance"):
+        editor.create_polygon(
+            {"border_style": 0, "vertice_coordinate": []},
+            1,
+            (90, 150, 150, 120),
+            "Test",
+        )
+    editor.close()
+
+
+def test_line_info_exported_from_main_package():
+    """LineInfo is accessible from aspose_pdf package."""
+    from aspose_pdf import LineInfo
+
+    li = LineInfo()
+    assert li.border_style == 0

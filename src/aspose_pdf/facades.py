@@ -4840,6 +4840,93 @@ class PdfContentEditor(_BoundFacade):
         except Exception as exc:
             return self._operation_fail(exc)
 
+    def create_polygon(
+        self,
+        line_info: Any,
+        page_number: int,
+        rect: Any,
+        contents: str,
+    ) -> Any:
+        """Create a polygon annotation on the page.
+
+        Parameters
+        ----------
+        line_info : LineInfo
+            The LineInfo object containing border_style and vertice_coordinate.
+        page_number : int
+            1-based page index where the polygon annotation will be placed.
+        rect : tuple[float, float, float, float] or Rectangle
+            The annotation rectangle. Accepts a 4-element tuple (x0, y0, x1, y1)
+            in user space units, or a Rectangle object from aspose.pydrawing.
+        contents : str
+            The annotation's contents (``/Contents``), a description or label text.
+
+        Returns
+        -------
+        PolygonAnnotation
+            The created polygon annotation object.
+
+        Raises
+        ------
+        TypeError
+            If line_info is not a LineInfo instance.
+
+        Examples
+        --------
+        Add a polygon annotation::
+
+            editor = PdfContentEditor()
+            editor.bind_pdf("document.pdf")
+            line_info = LineInfo()
+            line_info.border_style = 0
+            line_info.vertice_coordinate = [100, 200, 150, 260, 220, 220, 200, 160]
+            editor.create_polygon(line_info, 1, (90, 150, 150, 120), "Polygon annotation")
+            editor.save("output.pdf")
+        """
+        self._ensure_not_disposed()
+        self._operation_start()
+        try:
+            # Validate line_info
+            if not isinstance(line_info, LineInfo):
+                raise TypeError(
+                    f"line_info must be a LineInfo instance, got {type(line_info).__name__}"
+                )
+
+            # Convert to 0-based index
+            index = page_number - 1
+            page = self.document._page_at(index)
+
+            # Convert rect to tuple if it's a Rectangle object
+            rect_tuple = self._convert_rect_to_tuple(rect)
+
+            # Extract border style and convert to PDF annotation border
+            border_width, border_style, border_dash = self._get_annotation_border(line_info)
+
+            # Create the polygon annotation with vertices
+            annotation = page.annotations.add_polygon(
+                vertices=line_info.vertice_coordinate,
+                contents=contents,
+                rect=tuple(float(v) for v in rect_tuple),
+            )
+
+            # Apply border style if specified
+            if border_width is not None:
+                annotation.border_width = border_width
+            if border_style is not None:
+                annotation.border_style = border_style
+            if border_dash:
+                annotation.border_dash = border_dash
+
+            return annotation
+        except TypeError:
+            raise
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+        except PdfValidationException as exc:
+            return self._operation_fail(exc)
+        except Exception as exc:
+            return self._operation_fail(exc)
+
     @staticmethod
     def _convert_rect_to_tuple(rect: Any) -> tuple[float, float, float, float]:
         """Convert a Rectangle object to a PDF annotation rectangle tuple.
@@ -5001,3 +5088,133 @@ class PdfContentEditor(_BoundFacade):
         raise TypeError(
             f"rect must be a tuple/list of 4 numbers or a Rectangle-like object, got {type(rect).__name__}"
         )
+
+    def _get_annotation_border(self, line_info: Any) -> tuple[float, str | None, tuple[float, ...]]:
+        """Extract border properties from LineInfo for annotations.
+
+        Parameters
+        ----------
+        line_info : LineInfo
+            The LineInfo object containing border_style and vertice_coordinate.
+
+        Returns
+        -------
+        tuple[float, str | None, tuple[float, ...]]
+            A tuple of (border_width, border_style, border_dash).
+        """
+        border_width: float | None = None
+        border_style: str | None = None
+        border_dash: tuple[float, ...] = ()
+
+        if line_info.border_style == 0:  # Solid
+            border_width = 1.0
+            border_style = "S"
+        elif line_info.border_style == 1:  # Dashed
+            border_width = 1.0
+            border_style = "D"
+            border_dash = (3, 2)
+        elif line_info.border_style == 2:  # Beveled
+            border_width = 1.0
+            border_style = "B"
+        elif line_info.border_style == 3:  # Insert
+            border_width = 1.0
+            border_style = "I"
+        elif line_info.border_style == 4:  # Underline
+            border_width = 1.0
+            border_style = "U"
+
+        return (border_width, border_style, border_dash)
+
+
+class LineInfo:
+    """Represents the information of a line for polygon and polyline annotations.
+
+    This class provides compatibility with Aspose.PDF for Python via .NET.
+    It stores line properties used by PdfContentEditor.create_polygon method.
+
+    Constructors:
+        LineInfo() - Creates a new empty LineInfo instance.
+
+    Properties:
+        border_style: Gets or sets the border style of a line.
+            0 represents solid, 1 represents dashed, 2 represents beveled,
+            3 represents insert, 4 represents underline.
+        vertice_coordinate: Gets or sets an array of numbers representing
+            the alternating horizontal and vertical coordinates of each vertex.
+    """
+
+    def __init__(self) -> None:
+        """Initialize a LineInfo object with default values.
+
+        The border_style defaults to 0 (solid) and vertice_coordinate defaults
+        to an empty list.
+        """
+        self._border_style: int = 0
+        self._vertice_coordinate: list[float] = []
+
+    @property
+    def border_style(self) -> int:
+        """The border style of the line.
+
+        Returns the stored border style value (0=solid, 1=dashed, 2=beveled,
+        3=insert, 4=underline).
+        """
+        return self._border_style
+
+    @border_style.setter
+    def border_style(self, value: int) -> None:
+        """Set the border style.
+
+        Args:
+            value: The border style value (0=solid, 1=dashed, 2=beveled,
+                3=insert, 4=underline).
+
+        Raises:
+            TypeError: If value is not an integer.
+        """
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise TypeError(
+                f"border_style must be an integer, got {type(value).__name__}"
+            )
+        self._border_style = value
+
+    @property
+    def vertice_coordinate(self) -> list[float]:
+        """The vertex coordinates of the line.
+
+        Returns a list of numbers representing alternating horizontal and
+        vertical coordinates of each vertex.
+        """
+        return list(self._vertice_coordinate)
+
+    @vertice_coordinate.setter
+    def vertice_coordinate(self, value: Any) -> None:
+        """Set the vertex coordinates.
+
+        Args:
+            value: A list of numbers representing alternating horizontal and
+                vertical coordinates.
+
+        Raises:
+            TypeError: If value is not a list or contains non-numeric values.
+        """
+        if value is None:
+            self._vertice_coordinate = []
+            return
+
+        # Explicitly require a list type (not string, not any iterable)
+        if not isinstance(value, list):
+            raise TypeError(
+                f"vertice_coordinate must be a list, got {type(value).__name__}"
+            )
+
+        # Validate and convert each element
+        result: list[float] = []
+        for i, item in enumerate(value):
+            if isinstance(item, bool) or not isinstance(item, (int, float)):
+                raise TypeError(
+                    f"vertice_coordinate[{i}] must be a number, got {type(item).__name__}"
+                )
+            result.append(float(item))
+
+        self._vertice_coordinate = result
