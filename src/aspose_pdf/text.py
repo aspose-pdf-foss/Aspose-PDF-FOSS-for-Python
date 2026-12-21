@@ -888,8 +888,19 @@ class TextState:
             # _owner not set yet, use normal setattr
             object.__setattr__(self, name, value)
             return
-        # If _owner is set, delegate font_name, font_size, color, font to owner
-        if owner is not None and name in ('font_name', 'font_size', 'color', 'font'):
+        # If _owner is set, delegate font_name, font_size, color to owner
+        # For font, only delegate if it has backing data (for embedded font)
+        # Standard fonts without backing data use the font_name path instead
+        if owner is not None and name == 'font':
+            # Only delegate font to owner if the value has backing data
+            if hasattr(value, 'has_font_data') and value.has_font_data:
+                object.__setattr__(owner, name, value)
+            else:
+                # Clear owner.font to prevent using stale embedded font
+                # This allows the standard font path to be used
+                if hasattr(owner, 'font'):
+                    object.__setattr__(owner, 'font', None)
+        elif owner is not None and name in ('font_name', 'font_size', 'color'):
             # Use object.__setattr__ on owner to avoid infinite recursion
             object.__setattr__(owner, name, value)
         object.__setattr__(self, name, value)
@@ -976,6 +987,11 @@ class TextState:
         When _owner is set, this also updates the owner's font_name.
         For TextFragment owner, font_name is set directly since TextFragment
         doesn't have a font attribute.
+
+        If the FontDescriptor has no backing data (e.g., a standard font
+        without a system font file), only the font_name is synced and the
+        owner's font attribute is not set, allowing the standard font path
+        to be used for rendering.
         """
         owner = object.__getattribute__(self, '_owner')
         if value is None:
@@ -985,10 +1001,18 @@ class TextState:
 
         if owner is not None:
             # TextFragment has font_name, not font - so set font_name
-            # If owner has a font attribute (like TextState), also set it
+            # If owner has a font attribute (like TextStamp), set it only if
+            # the descriptor has backing data; otherwise only sync font_name
             setattr(owner, 'font_name', value.name)
             if hasattr(owner, 'font'):
-                setattr(owner, 'font', value)
+                # Only set owner.font if the descriptor has backing data.
+                # If the descriptor has no backing data, clear owner.font to
+                # allow the standard font rendering path to be used.
+                if value.has_font_data:
+                    setattr(owner, 'font', value)
+                else:
+                    # Clear owner.font to prevent using stale embedded font
+                    setattr(owner, 'font', None)
 
         # Store the font
         object.__setattr__(self, '_font', value)
@@ -1142,47 +1166,6 @@ class TextState:
         if owner is not None and hasattr(owner, '_background_color'):
             object.__setattr__(owner, '_background_color', value)
         self._background_color = value
-
-    @property
-    def font(self) -> FontDescriptor | None:
-        """Get or set font of the text.
-
-        Returns the current :class:`FontDescriptor` that represents the font
-        used for text rendering, or ``None`` if no font is set.
-
-        When setting a :class:`FontDescriptor`, the ``font_name`` attribute
-        is automatically extracted from the descriptor's ``name`` property.
-        This allows compatibility with code written for Aspose.PDF for
-        Python via .NET where ``TextState.font`` is assigned a font object.
-
-        Example:
-            >>> state = TextState()
-            >>> font = FontRepository.find_font("Arial")
-            >>> state.font = font  # font_name is synced from font.name
-
-        Returns:
-            The stored :class:`FontDescriptor`, or ``None`` if no font
-            descriptor has been set.
-        """
-        return self._font
-
-    @font.setter
-    def font(self, value: FontDescriptor) -> None:
-        """Set font with a :class:`FontDescriptor`.
-
-        Args:
-            value: A :class:`FontDescriptor` object representing the font
-                to use for text rendering. The ``font_name`` attribute is
-                extracted from ``value.name``.
-
-        Raises:
-            TypeError: If ``value`` is not a :class:`FontDescriptor`.
-        """
-        if not isinstance(value, FontDescriptor):
-            raise TypeError(f"font must be a FontDescriptor, got {type(value).__name__}")
-        self._font = value
-        # Sync font_name from the descriptor for compatibility
-        self.font_name = value.name
 
     def __repr__(self) -> str:
         return (

@@ -17,7 +17,9 @@ of pdfium's and MuPDF's rasters, which agreed with each other to a pixel.
 from __future__ import annotations
 
 import io
+import os
 import struct
+import tempfile
 import zlib
 
 import pytest
@@ -1190,6 +1192,102 @@ def test_text_stamp_text_state_font_descriptor():
 
     assert state.font == font
     assert stamp.font_name == "Helvetica"  # Syncs font_name from descriptor
+
+
+def test_text_stamp_text_state_font_descriptor_no_backing_data():
+    """TextState.font with no backing data uses standard font path.
+
+    On systems without Arial/Helvetica installed, FontRepository.find_font()
+    returns a FontDescriptor with has_font_data=False. The fix ensures that
+    setting such a font does not cause FontEmbeddingException when rendering.
+    """
+    import os
+    import tempfile
+
+    import aspose_pdf as ap
+
+    # Clear all font sources to simulate a system without system fonts
+    ap.text.FontRepository.clear_sources()
+
+    try:
+        # Get Arial - on systems without Arial, this returns Helvetica with no backing data
+        arial_font = ap.text.FontRepository.find_font("Arial")
+
+        # Verify it has no backing data
+        assert not arial_font.has_font_data, "Arial should have no backing data in this test"
+
+        # Create a stamp and set font from registry
+        stamp = TextStamp("Hello", font_size=12)
+        stamp.text_state.font = arial_font
+
+        # font_name should be synced, but stamp.font should NOT be set
+        # (or should remain unchanged) because the font has no backing data
+        assert stamp.font_name == arial_font.name  # font_name is always synced
+
+        # Create a document and add the stamp - this should not raise FontEmbeddingException
+        doc = ap.Document()
+        doc.pages.add()
+        doc.pages[1].add_stamp(stamp)  # Should use standard font path
+
+        # Save and verify the document is valid
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output = os.path.join(tmpdir, "test.pdf")
+            doc.save(output)
+            # Verify file was created and is valid
+            assert os.path.exists(output)
+            assert os.path.getsize(output) > 0
+    finally:
+        # Restore font sources
+        ap.text.FontRepository.reset_sources()
+
+
+def test_text_stamp_font_override_with_standard_font():
+    """Setting TextState.font to a font without backing data should clear stamp.font.
+
+    When a stamp's font is set to a font without backing data (e.g., a standard font
+    like Arial that maps to Helvetica), stamp.font should be None to allow the
+    standard font path to be used. This prevents FontEmbeddingException.
+    """
+    import aspose_pdf as ap
+
+    # Clear all font sources to simulate a system without system fonts
+    ap.text.FontRepository.clear_sources()
+
+    try:
+        # Get Arial - on systems without Arial, this returns Helvetica with no backing data
+        arial_font = ap.text.FontRepository.find_font("Arial")
+
+        # Verify it has no backing data
+        assert not arial_font.has_font_data, "Arial should have no backing data in this test"
+
+        # Create a stamp with Helvetica font_name (a standard 14 font)
+        stamp = TextStamp("Hello", font_size=12, font_name="Helvetica")
+
+        # Set font to Arial (no backing data)
+        stamp.text_state.font = arial_font
+
+        # stamp.font should be None because the font has no backing data
+        # This allows the standard font path to be used based on font_name
+        assert stamp.font is None, "stamp.font should be None for font without backing data"
+
+        # font_name should be synced to the font's name (Helvetica)
+        assert stamp.font_name == "Helvetica"
+
+        # Create a document and add the stamp - this should not raise FontEmbeddingException
+        doc = ap.Document()
+        doc.pages.add()
+        doc.pages[1].add_stamp(stamp)  # Should use standard font path
+
+        # Save and verify the document is valid
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output = os.path.join(tmpdir, "test.pdf")
+            doc.save(output)
+            # Verify file was created and is valid
+            assert os.path.exists(output)
+            assert os.path.getsize(output) > 0
+    finally:
+        # Restore font sources
+        ap.text.FontRepository.reset_sources()
 
 
 def test_text_stamp_text_state_rise():
