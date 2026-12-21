@@ -269,6 +269,9 @@ class TextBuilder:
                 fragment, x, y, font_size, font_name, font, background_color
             )
 
+        # Get font_style for underline support
+        font_style = getattr(text_state, "font_style", 0)
+
         self.page.add_text(
             text=text,
             x=x,
@@ -277,6 +280,7 @@ class TextBuilder:
             font_name=font_name,
             font=font,
             color=color,
+            font_style=font_style,
         )
 
     def _get_position_from_fragment(self, fragment: Any) -> Any | None:
@@ -890,6 +894,10 @@ class TextState:
         The font descriptor of the text. When set, extracts ``font_name`` from
         the descriptor's ``name`` attribute. When get, returns the stored
         :class:`FontDescriptor` or ``None``.
+    underline : bool
+        ``True`` if the text is underlined. This property provides compatibility
+        with code written for Aspose.PDF for Python via .NET where ``TextState.underline``
+        is used to set or get the underline style.
     """
 
     def __init__(
@@ -906,6 +914,7 @@ class TextState:
         font_style: int = FontStyles.REGULAR,
         word_spacing: float = 0.0,
         font: FontDescriptor | None = None,
+        underline: bool = False,
         _owner: Any = None,
     ) -> None:
         """Initialize a TextState instance.
@@ -924,6 +933,7 @@ class TextState:
             font: A :class:`FontDescriptor` representing the font to use.
                 Setting this also updates :attr:`font_name` from
                 ``font.name``.
+            underline: ``True`` if the text is underlined.
             _owner: Internal parameter for stamp text_state. If provided,
                 font_name, font_size, color, and font properties delegate to
                 the owner's attributes.
@@ -948,6 +958,13 @@ class TextState:
         self._font: FontDescriptor | None = None
         if font is not None:
             self.font = font
+        # Set underline which will update font_style accordingly
+        # Only set underline if explicitly requested or if underline bit is already set in font_style
+        # This preserves font_style=FontStyles.UNDERLINE passed to __init__
+        if underline or (font_style & FontStyles.UNDERLINE):
+            self.underline = True
+        else:
+            self.underline = False
 
     def __setattr__(self, name: str, value: Any) -> None:
         """Set attribute, optionally delegating to owner for syncable attributes."""
@@ -1105,16 +1122,25 @@ class TextState:
 
     @font_style.setter
     def font_style(self, value: int) -> None:
-        """Set font style with validation for FontStyles constants."""
+        """Set font style with validation for FontStyles constants.
+
+        The value can be a single FontStyles constant or a bitwise combination
+        of constants (e.g., FontStyles.BOLD | FontStyles.ITALIC).
+        """
         if not isinstance(value, int):
             raise ValueError("font_style must be an integer")
         if isinstance(value, bool):
             raise ValueError("font_style must be an integer")
-        valid_values = (FontStyles.REGULAR, FontStyles.BOLD, FontStyles.ITALIC,
-                        FontStyles.BOLD_ITALIC, FontStyles.UNDERLINE, FontStyles.STRIKEOUT)
-        if value not in valid_values:
+        # FontStyles constants use specific bit values:
+        # REGULAR=0, BOLD=1, ITALIC=2, BOLD_ITALIC=3, UNDERLINE=4, STRIKEOUT=5
+        # Allow single constants or bitwise combinations of them
+        # Check that all bits in value correspond to known FontStyles constants
+        # Valid single values and combinations are: 0, 1, 2, 3, 4, 5, 1|4=5, 2|4=6, 3|4=7, 1|5=6, 2|5=7, 3|5=7, 4|5=6, 1|2|4=7, 1|2|5=7, 1|4|5=7, 2|4|5=7, 3|4|5=7
+        # The maximum valid value is 7 (all bits except 8, 16, etc.)
+        # Only bits 0-3 can be set (values 0-7)
+        if value < 0 or value > 7:
             raise ValueError(
-                f"font_style must be a valid FontStyles constant (0-5), got {value}"
+                f"font_style must be a valid FontStyles constant or combination (0-7), got {value}"
             )
         self._font_style = value
         # Store in __dict__ for backward compatibility with code that inspects __dict__
@@ -1237,6 +1263,66 @@ class TextState:
             object.__setattr__(owner, '_background_color', value)
         self._background_color = value
 
+    @property
+    def underline(self) -> bool:
+        """Get or set underline for the text.
+
+        Returns ``True`` if the text is underlined, ``False`` otherwise.
+        Setting this property updates the font_style to include or exclude
+        the UNDERLINE bit.
+
+        This property provides compatibility with code written for Aspose.PDF
+        for Python via .NET where ``TextState.underline`` is used to set or
+        get the underline style.
+
+        Example:
+            >>> state = TextState()
+            >>> state.underline = True
+            >>> state.underline
+            True
+        """
+        return (self.font_style & FontStyles.UNDERLINE) != 0
+
+    @underline.setter
+    def underline(self, value: bool) -> None:
+        """Set underline style with a boolean value.
+
+        Args:
+            value: ``True`` to enable underlining, ``False`` to disable.
+        """
+        # Check if _owner exists (it may not during __init__)
+        try:
+            owner = object.__getattribute__(self, '_owner')
+        except AttributeError:
+            owner = None
+
+        if owner is not None:
+            # When _owner is set (e.g., TextFragment, TextStamp), try to delegate
+            # Check if owner has a font_style attribute
+            if hasattr(owner, 'font_style'):
+                if value:
+                    owner.font_style |= FontStyles.UNDERLINE
+                else:
+                    owner.font_style &= ~FontStyles.UNDERLINE
+            # Also check for _font_style (TextFragment uses this)
+            elif hasattr(owner, '_font_style'):
+                if value:
+                    owner._font_style |= FontStyles.UNDERLINE
+                else:
+                    owner._font_style &= ~FontStyles.UNDERLINE
+            # If no font_style attribute, store in self
+            else:
+                if value:
+                    self.font_style |= FontStyles.UNDERLINE
+                else:
+                    self.font_style &= ~FontStyles.UNDERLINE
+        else:
+            # No owner, modify self directly
+            if value:
+                self.font_style |= FontStyles.UNDERLINE
+            else:
+                self.font_style &= ~FontStyles.UNDERLINE
+
     def __repr__(self) -> str:
         return (
             f"TextState(superscript={self.superscript}, subscript={self.subscript}, "
@@ -1244,7 +1330,8 @@ class TextState:
             f"color={self.color}, foreground_color={self._foreground_color}, "
             f"background_color={self._background_color}, "
             f"rise={self.rise}, font_style={self.font_style}, "
-            f"word_spacing={self.word_spacing}, font={self._font!r})"
+            f"word_spacing={self.word_spacing}, font={self._font!r}, "
+            f"underline={self.underline})"
         )
 
     def __eq__(self, other: object) -> bool:
@@ -1262,6 +1349,7 @@ class TextState:
             and self.font_style == other.font_style
             and self.word_spacing == other.word_spacing
             and self._font == other._font
+            and self.underline == other.underline
         )
 
 
@@ -1631,10 +1719,12 @@ class TextFragment:
 
         Returns a TextState instance reflecting the current fragment attributes.
         The text state provides access to superscript, subscript, font name,
-        font size, color, background_color, rise, and font_style attributes.
+        font size, color, background_color, rise, font_style, and underline attributes.
 
         Note: Modifying the returned TextState updates the fragment.
         """
+        # Calculate underline from font_style
+        underline = (self._font_style & FontStyles.UNDERLINE) != 0
         return TextState(
             superscript=self._superscript,
             subscript=self._subscript,
@@ -1645,6 +1735,7 @@ class TextFragment:
             background_color=self._background_color,
             rise=self._rise,
             font_style=self._font_style,
+            underline=underline,
             _owner=self,
         )
 
@@ -1661,6 +1752,11 @@ class TextFragment:
         self._subscript = value.subscript
         self._rise = value.rise
         self._font_style = value.font_style
+        # Sync underline which will update font_style accordingly
+        if value.underline:
+            self._font_style |= FontStyles.UNDERLINE
+        else:
+            self._font_style &= ~FontStyles.UNDERLINE
         # Sync color attributes
         self._foreground_color = value._foreground_color
         self._background_color = value._background_color

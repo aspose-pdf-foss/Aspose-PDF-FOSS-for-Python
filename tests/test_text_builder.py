@@ -159,6 +159,7 @@ class MockPage:
         actual_text: str | None = None,
         artifact: bool | str | None = None,
         layout: Any = None,
+        font_style: int = 0,
     ) -> None:
         self.add_text_calls.append({
             "text": text,
@@ -172,6 +173,7 @@ class MockPage:
             "actual_text": actual_text,
             "artifact": artifact,
             "layout": layout,
+            "font_style": font_style,
         })
 
 

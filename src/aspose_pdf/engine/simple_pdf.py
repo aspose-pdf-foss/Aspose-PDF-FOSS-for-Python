@@ -9965,6 +9965,7 @@ class SimplePdf:
         actual_text: str | None = None,
         artifact: bool | str | None = None,
         layout: TextLayoutOptions | None = None,
+        font_style: int = 0,
     ) -> None:
         """Append positioned text to a page content stream."""
         self._ensure_not_disposed()
@@ -10008,6 +10009,7 @@ class SimplePdf:
                 size,
                 color,
                 StandardFonts.get_default_encoding(base),
+                font_style=font_style,
             )
         else:
             from .font_authoring import prepare_authored_font

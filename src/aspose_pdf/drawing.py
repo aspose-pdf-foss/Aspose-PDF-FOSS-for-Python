@@ -781,6 +781,9 @@ class _ParagraphsCollection:
         # Resolve font for rendering using helper method
         font_name, use_font = self._resolve_font_for_rendering(text_state, font_name)
 
+        # Get font_style from text_state for underline support
+        font_style = getattr(text_state, "font_style", 0)
+
         self._page.add_text(
             text=text,
             x=x,
@@ -789,6 +792,7 @@ class _ParagraphsCollection:
             font_name=font_name,
             color=color,
             font=use_font,
+            font_style=font_style,
         )
 
     def _render_text_segment(
@@ -855,6 +859,9 @@ class _ParagraphsCollection:
         # Resolve font for rendering using helper method
         font_name, use_font = self._resolve_font_for_rendering(text_state, font_name)
 
+        # Get font_style from text_state for underline support
+        font_style = getattr(text_state, "font_style", 0)
+
         self._page.add_text(
             text=text,
             x=x,
@@ -863,6 +870,7 @@ class _ParagraphsCollection:
             font_name=font_name,
             color=color,
             font=use_font,
+            font_style=font_style,
         )
 
     def _add_floating_box(self, floating_box: Any) -> None:

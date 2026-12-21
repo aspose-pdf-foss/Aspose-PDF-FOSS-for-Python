@@ -217,6 +217,7 @@ def build_text_stream(
     font_size: float,
     color: Any,
     encoding: str = "WinAnsiEncoding",
+    font_style: int = 0,
 ) -> bytes:
     """Draw *text* with a simple font, in that font's own encoding.
 
@@ -226,6 +227,16 @@ def build_text_stream(
     every accented one, and nothing recognisable for a script the encoding does
     not hold. A character the font cannot show is refused rather than drawn as
     something else.
+
+    Args:
+        text: The text to draw.
+        x: X position of the text.
+        y: Y position of the text.
+        font_resource: The font resource name.
+        font_size: The font size in points.
+        color: The text color.
+        encoding: The font encoding.
+        font_style: Font style flags (0 for regular, includes UNDERLINE bit).
     """
     parts = [
         "q",
@@ -235,8 +246,30 @@ def build_text_stream(
         f"1 0 0 1 {format_number(x)} {format_number(y)} Tm",
         f"{pdf_literal(encode_simple_text(text, encoding))} Tj",
         "ET",
-        "Q",
     ]
+
+    # Add underline if requested (FontStyles.UNDERLINE = 4)
+    if font_style & 4:
+        # Estimate underline position based on font size
+        # Standard fonts have underline around -100 relative to font size
+        underline_thickness = max(1.0, font_size * 0.05)
+        underline_y = y - (font_size * 0.10)
+        # Estimate text width (rough approximation: each char is ~0.5 of font size)
+        text_width = len(text) * font_size * 0.5
+
+        parts.extend([
+            "q",
+            f"{format_number(underline_thickness)} w",
+            "0 J",  # Round line cap
+            "0 j",  # Round line join
+            "0 G",  # Black stroke color
+            f"{format_number(x)} {format_number(underline_y)} m",
+            f"{format_number(x + text_width)} {format_number(underline_y)} l",
+            "S",
+            "Q",
+        ])
+
+    parts.append("Q")
     return (" ".join(parts) + "\n").encode("latin-1")
 
 

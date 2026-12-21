@@ -556,3 +556,75 @@ def test_text_state_background_color_with_text_fragment():
     state.background_color = Color.red
     fragment.text_state = state
     assert fragment.text_state.background_color == Color.red
+
+
+def test_text_state_underline_property():
+    """TextState.underline can be set and read back as a boolean."""
+    from aspose_pdf.text import FontStyles, TextState
+
+    # Test setting underline to True
+    state = TextState()
+    state.underline = True
+    assert state.underline is True
+    assert (state.font_style & FontStyles.UNDERLINE) != 0
+
+    # Test setting underline to False
+    state.underline = False
+    assert state.underline is False
+    assert (state.font_style & FontStyles.UNDERLINE) == 0
+
+    # Test that setting underline updates font_style
+    state = TextState()
+    state.underline = True
+    assert state.font_style == FontStyles.UNDERLINE
+
+    # Test that clearing underline doesn't affect other styles
+    state = TextState()
+    state.font_style = FontStyles.BOLD | FontStyles.ITALIC
+    state.underline = True
+    assert state.underline is True
+    assert (state.font_style & FontStyles.UNDERLINE) != 0
+    assert (state.font_style & FontStyles.BOLD) != 0
+    assert (state.font_style & FontStyles.ITALIC) != 0
+
+    # Test that clearing underline while other styles are set
+    state = TextState()
+    state.font_style = FontStyles.BOLD | FontStyles.UNDERLINE
+    state.underline = False
+    assert state.underline is False
+    assert (state.font_style & FontStyles.UNDERLINE) == 0
+    assert (state.font_style & FontStyles.BOLD) != 0
+
+
+def test_text_state_underline_in_init():
+    """TextState can be initialized with underline=True."""
+    from aspose_pdf.text import FontStyles, TextState
+
+    # Initialize with underline=True
+    state = TextState(underline=True)
+    assert state.underline is True
+    assert (state.font_style & FontStyles.UNDERLINE) != 0
+
+    # Initialize with underline=False (default)
+    state = TextState()
+    assert state.underline is False
+    assert (state.font_style & FontStyles.UNDERLINE) == 0
+
+
+def test_text_state_underline_with_text_fragment():
+    """TextState.underline is preserved through TextFragment.text_state."""
+    from aspose_pdf.text import TextFragment, TextState
+
+    # Create a TextFragment
+    fragment = TextFragment("Hello, world!")
+
+    # Set underline through text_state
+    fragment.text_state.underline = True
+
+    # Read it back - should be preserved
+    assert fragment.text_state.underline is True
+
+    # Set directly on TextState
+    state = TextState(underline=True)
+    fragment.text_state = state
+    assert fragment.text_state.underline is True

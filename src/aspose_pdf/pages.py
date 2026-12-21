@@ -1265,6 +1265,7 @@ class Page:
         actual_text: str | None = None,
         artifact: bool | str | None = None,
         layout: TextLayoutOptions | None = None,
+        font_style: int = 0,
     ) -> Page:
         """Append positioned text to this page.
 
@@ -1278,6 +1279,10 @@ class Page:
         number for grey, a ``"#rrggbb"`` string, or an
         :class:`~aspose_pdf.color.Color`. Grey and RGB channels may be 0..1 or
         0..255; CMYK is 0..1.
+
+        ``font_style`` sets the font style for the text. Use constants from
+        :class:`~aspose_pdf.text.FontStyles` (e.g., ``FontStyles.UNDERLINE``)
+        or combine them with bitwise OR.
 
         ``artifact`` marks this as **decoration** rather than content:
         ``True`` for a bare ``/Artifact``, or one of ``"Pagination"``,
@@ -1303,6 +1308,7 @@ class Page:
             actual_text=actual_text,
             artifact=artifact,
             layout=layout,
+            font_style=font_style,
         )
         return self
 
