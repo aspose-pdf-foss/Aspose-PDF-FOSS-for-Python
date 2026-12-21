@@ -28,6 +28,9 @@ from aspose_pdf.font_registry import FontDescriptor
 from aspose_pdf.font_repository import FontRepository
 
 if TYPE_CHECKING:
+    pass
+
+if TYPE_CHECKING:
     from aspose_pdf.annotations import (
         HighlightAnnotation,
         SquigglyAnnotation,
@@ -245,6 +248,13 @@ class TextBuilder:
 
         color = self._get_color_for_fragment(text_state)
 
+        # Draw background rectangle if background_color is set
+        background_color = getattr(text_state, "background_color", None)
+        if background_color is not None:
+            self._draw_background_for_fragment(
+                fragment, x, y, font_size, font_name, font, background_color
+            )
+
         self.page.add_text(
             text=text,
             x=x,
@@ -295,14 +305,155 @@ class TextBuilder:
                 return foreground_color.components
             return foreground_color
 
-        background_color = getattr(text_state, "background_color", None)
-        if background_color is not None:
-            from aspose_pdf.color import Color
-            if isinstance(background_color, Color):
-                return background_color.components
-            return background_color
-
         return (0.0, 0.0, 0.0)
+
+    def _draw_background_for_fragment(
+        self,
+        fragment: Any,
+        x: float,
+        y: float,
+        font_size: float,
+        font_name: str,
+        font: Any,
+        background_color: Any,
+    ) -> None:
+        """Draw a background rectangle for the text.
+
+        Args:
+            fragment: The TextFragment being rendered.
+            x: X position of the text.
+            y: Y position of the text.
+            font_size: Font size.
+            font_name: Font name.
+            font: Optional font object.
+            background_color: The background color to fill.
+        """
+        from aspose_pdf.paths import GraphicsPath
+
+        # Measure text width and height
+        text_width = self._measure_text_width(
+            fragment.text, font_size, font_name, font
+        )
+        text_height = self._measure_text_height(font_size, font_name, font)
+
+        # Calculate background rectangle bounds
+        # PDF coordinate system: y is from bottom, so we draw from y - height to y
+        rect = GraphicsPath().rect(x, y - text_height, text_width, text_height)
+
+        # Convert background_color to fill color for engine
+        fill_color = self._get_color_for_engine(background_color)
+
+        # Draw the background rectangle (fill only, no stroke)
+        self.page._document._engine_pdf.draw_path_on_page(
+            self.page._index,
+            rect,
+            stroke_color=None,  # No stroke
+            fill_color=fill_color,
+            line_width=0,  # No stroke width
+        )
+
+    def _measure_text_width(
+        self, text: str, font_size: float, font_name: str, font: Any
+    ) -> float:
+        """Measure the width of text in points.
+
+        Args:
+            text: The text to measure.
+            font_size: Font size in points.
+            font_name: Font name.
+            font: Optional font object.
+
+        Returns:
+            Text width in points.
+        """
+        # Use font if provided (embedded font)
+        if font is not None:
+            try:
+                from aspose_pdf.engine.agl import encode_with_base_encoding
+                from aspose_pdf.engine.font_authoring import prepare_authored_font
+
+                authored = prepare_authored_font(font, limits=None)
+                # Try to encode text; if it fails, use a reasonable estimate
+                encoded = encode_with_base_encoding(text, authored.encoding)
+                if encoded is not None:
+                    widths = authored.cid_widths()
+                    total = 0.0
+                    for code in encoded:
+                        if 0 <= code < len(widths):
+                            total += widths[code] or 0
+                    return total / 1000.0 * font_size
+            except Exception:
+                pass
+
+        # Fall back to standard font measurement
+        try:
+            from aspose_pdf.engine.agl import encode_with_base_encoding
+            from aspose_pdf.engine.std_fonts import StandardFonts
+
+            encoding = StandardFonts.get_default_encoding(font_name)
+            codes = encode_with_base_encoding(text, encoding)
+            if codes is not None:
+                from aspose_pdf.engine.std_metrics import text_width
+
+                width = text_width(codes, font_name, font_size)
+                if width is not None:
+                    return width
+        except Exception:
+            pass
+
+        # Last resort: estimate based on character count
+        # Each character is roughly 0.6 * font_size wide on average
+        return len(text) * 0.6 * font_size
+
+    def _measure_text_height(self, font_size: float, font_name: str, font: Any) -> float:
+        """Measure the height of text in points.
+
+        Args:
+            font_size: Font size in points.
+            font_name: Font name.
+            font: Optional font object.
+
+        Returns:
+            Text height in points (em box height).
+        """
+        # For embedded fonts, use font metrics
+        if font is not None:
+            try:
+                from aspose_pdf.engine.font_authoring import prepare_authored_font
+
+                authored = prepare_authored_font(font, limits=None)
+                # Get font bounding box
+                top, bottom = authored.font_bbox
+                return (top - bottom) / 1000.0 * font_size
+            except Exception:
+                pass
+
+        # Fall back to standard font bounds
+        try:
+            from aspose_pdf.engine.std_metrics import bounds
+
+            top, bottom = bounds(font_name)
+            return (top - bottom) / 1000.0 * font_size
+        except Exception:
+            pass
+
+        # Last resort: use 1.2 * font_size as approximate line height
+        return font_size * 1.2
+
+    def _get_color_for_engine(self, color: Any) -> Any:
+        """Convert Color object to engine-compatible color tuple.
+
+        Args:
+            color: A Color object or color tuple.
+
+        Returns:
+            Color tuple suitable for engine.
+        """
+        from aspose_pdf.color import Color
+
+        if isinstance(color, Color):
+            return color.components
+        return color
 
 
 # ---------------------------------------------------------------------------
@@ -654,6 +805,11 @@ class TextState:
         instance or ``None``. This property provides compatibility with code written
         for Aspose.PDF for Python via .NET where ``TextState.foreground_color`` is
         used to set the text color.
+    background_color : Color or None
+        The background color of the text. Accepts a :class:`~aspose_pdf.color.Color`
+        instance or ``None``. This property provides compatibility with code written
+        for Aspose.PDF for Python via .NET where ``TextState.background_color`` is
+        used to set the text background color.
     rise : float
         The vertical offset of the text from the baseline.
     font_style : int
@@ -675,6 +831,7 @@ class TextState:
         color: tuple[float, float, float] | None = None,
         *,
         foreground_color: Color | None = None,
+        background_color: Color | None = None,
         rise: float = 0.0,
         font_style: int = FontStyles.REGULAR,
         word_spacing: float = 0.0,
@@ -690,6 +847,7 @@ class TextState:
             font_size: The size of the font in points.
             color: The color of the text as ``(r, g, b)`` with values 0..1.
             foreground_color: The foreground color as a :class:`~aspose_pdf.color.Color`.
+            background_color: The background color as a :class:`~aspose_pdf.color.Color`.
             rise: The vertical offset of the text from the baseline.
             font_style: The font style as a constant from :class:`FontStyles`.
             word_spacing: The word spacing in points applied to text.
@@ -708,6 +866,7 @@ class TextState:
         object.__setattr__(self, '_font_size', font_size)
         object.__setattr__(self, '_color', color)
         self._foreground_color: Color | None = foreground_color
+        self._background_color: Color | None = background_color
         # Sync color tuple from foreground_color for library compatibility
         # Only sync if foreground_color is set and color was not explicitly provided
         if foreground_color is not None and color is None and len(foreground_color.components) == 3:
@@ -942,6 +1101,49 @@ class TextState:
             self.color = None
 
     @property
+    def background_color(self) -> Color | None:
+        """Get or set the background color of the text.
+
+        Returns the current :class:`~aspose_pdf.color.Color` used for text background,
+        or ``None`` if no background color is set.
+
+        When setting a :class:`~aspose_pdf.color.Color`, the color is stored directly.
+        This property provides compatibility with code written for Aspose.PDF for
+        Python via .NET where ``TextState.background_color`` is used to set the text
+        background color.
+
+        Example:
+            >>> state = TextState()
+            >>> state.background_color = Color.blue  # Set to blue system color
+
+        Returns:
+            The stored :class:`~aspose_pdf.color.Color`, or ``None`` if no
+            background color has been set.
+        """
+        return self._background_color
+
+    @background_color.setter
+    def background_color(self, value: Color | None) -> None:
+        """Set background color with a :class:`~aspose_pdf.color.Color` or None.
+
+        Args:
+            value: A :class:`~aspose_pdf.color.Color` instance, or ``None`` to clear
+                the background color.
+
+        Raises:
+            TypeError: If ``value`` is not a :class:`~aspose_pdf.color.Color` or ``None``.
+        """
+        if value is not None and not isinstance(value, Color):
+            raise TypeError(
+                f"background_color must be a Color or None, got {type(value).__name__}"
+            )
+        owner = object.__getattribute__(self, '_owner')
+        # Only delegate to owner if owner has _background_color attribute
+        if owner is not None and hasattr(owner, '_background_color'):
+            object.__setattr__(owner, '_background_color', value)
+        self._background_color = value
+
+    @property
     def font(self) -> FontDescriptor | None:
         """Get or set font of the text.
 
@@ -987,6 +1189,7 @@ class TextState:
             f"TextState(superscript={self.superscript}, subscript={self.subscript}, "
             f"font_name={self.font_name!r}, font_size={self.font_size}, "
             f"color={self.color}, foreground_color={self._foreground_color}, "
+            f"background_color={self._background_color}, "
             f"rise={self.rise}, font_style={self.font_style}, "
             f"word_spacing={self.word_spacing}, font={self._font!r})"
         )
@@ -1001,6 +1204,7 @@ class TextState:
             and self.font_size == other.font_size
             and self.color == other.color
             and self._foreground_color == other._foreground_color
+            and self._background_color == other._background_color
             and self.rise == other.rise
             and self.font_style == other.font_style
             and self.word_spacing == other.word_spacing
@@ -1184,6 +1388,8 @@ class TextFragment:
     _foot_note: Any = field(default=None, init=False, repr=False, compare=False)
     # Backing fields for text_state color properties
     _foreground_color: Any = field(default=None, init=False, repr=False, compare=False)
+    # Backing field for background_color (compatibility with Aspose.PDF for .NET)
+    _background_color: Any = field(default=None, init=False, repr=False, compare=False)
     # Backing field for segments property (compatibility with Aspose.PDF for .NET)
     _segments: list[Any] = field(default_factory=list, init=False, repr=False, compare=False)
 
@@ -1372,7 +1578,7 @@ class TextFragment:
 
         Returns a TextState instance reflecting the current fragment attributes.
         The text state provides access to superscript, subscript, font name,
-        font size, color, rise, and font_style attributes.
+        font size, color, background_color, rise, and font_style attributes.
 
         Note: Modifying the returned TextState updates the fragment.
         """
@@ -1383,6 +1589,7 @@ class TextFragment:
             font_size=self.font_size,
             color=self.color,
             foreground_color=self._foreground_color,
+            background_color=self._background_color,
             rise=self._rise,
             font_style=self._font_style,
             _owner=self,
@@ -1403,6 +1610,7 @@ class TextFragment:
         self._font_style = value.font_style
         # Sync color attributes
         self._foreground_color = value._foreground_color
+        self._background_color = value._background_color
 
     @property
     def rectangle(self) -> tuple[float, float, float, float] | None:

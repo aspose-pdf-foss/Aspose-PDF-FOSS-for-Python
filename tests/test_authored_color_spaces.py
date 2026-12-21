@@ -495,3 +495,64 @@ def test_text_state_foreground_color_with_factory():
 
     state.foreground_color = Color.cmyk(0, 0, 0, 1)
     assert state.foreground_color == Color.cmyk(0, 0, 0, 1)
+
+
+def test_text_state_background_color():
+    """TextState.background_color accepts Color objects and None."""
+    from aspose_pdf.text import TextState
+
+    # Initial value should be None
+    state = TextState()
+    assert state.background_color is None
+
+    # Setting to a Color
+    state.background_color = Color.red
+    assert state.background_color == Color.red
+    assert state.background_color.components == (1.0, 0.0, 0.0)
+
+    # Setting to None
+    state.background_color = None
+    assert state.background_color is None
+
+    # Setting to another color
+    state.background_color = Color.blue
+    assert state.background_color == Color.blue
+
+    # Type error for invalid type
+    with pytest.raises(TypeError, match="background_color must be a Color or None"):
+        state.background_color = "red"
+
+    with pytest.raises(TypeError, match="background_color must be a Color or None"):
+        state.background_color = (1, 0, 0)
+
+
+def test_text_state_background_color_with_factory():
+    """TextState.background_color works with Color factory methods."""
+    from aspose_pdf.text import TextState
+
+    state = TextState()
+    state.background_color = Color.gray(0.5)
+    assert state.background_color == Color.gray(0.5)
+
+    state.background_color = Color.cmyk(0, 0, 0, 1)
+    assert state.background_color == Color.cmyk(0, 0, 0, 1)
+
+
+def test_text_state_background_color_with_text_fragment():
+    """TextState.background_color is preserved through TextFragment.text_state."""
+    from aspose_pdf.text import TextFragment, TextState
+
+    # Create a TextFragment
+    fragment = TextFragment("Hello, world!")
+
+    # Set background_color through text_state
+    fragment.text_state.background_color = Color.blue
+
+    # Read it back - should be preserved
+    assert fragment.text_state.background_color == Color.blue
+
+    # Set directly on TextState
+    state = TextState()
+    state.background_color = Color.red
+    fragment.text_state = state
+    assert fragment.text_state.background_color == Color.red

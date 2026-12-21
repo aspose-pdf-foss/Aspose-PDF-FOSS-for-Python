@@ -1251,6 +1251,18 @@ def test_text_stamp_text_state_foreground_color_alias():
     assert stamp.color == ap.Color.blue_violet.components
 
 
+def test_text_stamp_text_state_background_color():
+    """TextState.background_color can be set on TextStamp."""
+    import aspose_pdf as ap
+
+    stamp = TextStamp("Hello", font_size=12)
+    state = stamp.text_state
+
+    state.background_color = ap.Color.blue
+
+    assert state.background_color == ap.Color.blue
+
+
 def test_page_number_stamp_inherits_text_state():
     """PageNumberStamp inherits text_state from TextStamp."""
     stamp = PageNumberStamp("{page}", font_size=12, font_name="Helvetica")
