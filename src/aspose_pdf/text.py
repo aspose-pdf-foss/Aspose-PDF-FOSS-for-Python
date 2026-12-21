@@ -183,9 +183,23 @@ class TextBuilder:
                 f"Expected TextParagraph, got {type(paragraph).__name__}"
             )
         for line, line_spacing in paragraph._lines:
-            # If the fragment has no rect and paragraph has position, use it
-            if line.rect is None and paragraph._position is not None:
-                line.rectangle = (paragraph._position.x, paragraph._position.y, paragraph._position.x + 100, paragraph._position.y + 20)
+            # If the fragment has no rect, use paragraph's position or rectangle for bounds
+            if line.rect is None:
+                if paragraph._position is not None:
+                    # Use position as starting point; use rectangle dimensions if available
+                    if paragraph._rectangle is not None:
+                        width = paragraph._rectangle.width
+                        height = paragraph._rectangle.height
+                    else:
+                        width = 100
+                        height = 20
+                    line.rectangle = (paragraph._position.x, paragraph._position.y,
+                                      paragraph._position.x + width, paragraph._position.y + height)
+                elif paragraph._rectangle is not None:
+                    # Use rectangle for fragment bounds
+                    line.rectangle = (paragraph._rectangle.x, paragraph._rectangle.y,
+                                      paragraph._rectangle.x + paragraph._rectangle.width,
+                                      paragraph._rectangle.y + paragraph._rectangle.height)
             self.append_text(line)
 
     def append_text(self, text_fragment_or_fragments: Any | list[Any] | tuple[Any, ...]) -> None:
@@ -472,6 +486,9 @@ class TextParagraph:
     ----------
     position : Position or None
         The position of the paragraph on the page.
+    rectangle : Rectangle or None
+        The rectangle bounds of the paragraph. When set, defines the area
+        where the paragraph content should be placed.
 
     Constructors
     ----------
@@ -486,6 +503,7 @@ class TextParagraph:
         """
         self._lines: list[Any] = []
         self._position: Position | None = None
+        self._rectangle: Any | None = None
 
     def append_line(self, line: Any, line_spacing: float | None = None, text_state: Any | None = None) -> None:
         """Append a text line to the paragraph.
@@ -500,16 +518,42 @@ class TextParagraph:
         """
         if isinstance(line, str):
             fragment = TextFragment(text=line)
-            # Set rect based on paragraph position if available
+            # Set rect based on paragraph position/rectangle if available
             if self._position is not None:
-                fragment.rectangle = (self._position.x, self._position.y, self._position.x + 100, self._position.y + 20)
+                # Use rectangle dimensions if available, otherwise fixed defaults
+                if self._rectangle is not None:
+                    width = self._rectangle.width
+                    height = self._rectangle.height
+                else:
+                    width = 100
+                    height = 20
+                fragment.rectangle = (self._position.x, self._position.y,
+                                      self._position.x + width, self._position.y + height)
+            # If no position but rectangle is set, use rectangle for fragment bounds
+            elif self._rectangle is not None and fragment.rect is None:
+                fragment.rectangle = (self._rectangle.x, self._rectangle.y,
+                                      self._rectangle.x + self._rectangle.width,
+                                      self._rectangle.y + self._rectangle.height)
             if text_state is not None:
                 fragment.text_state = text_state
             self._lines.append((fragment, line_spacing))
         elif isinstance(line, TextFragment):
             # Set rect on fragment if it has none and paragraph has position
             if self._position is not None and line.rect is None:
-                line.rectangle = (self._position.x, self._position.y, self._position.x + 100, self._position.y + 20)
+                # Use rectangle dimensions if available, otherwise fixed defaults
+                if self._rectangle is not None:
+                    width = self._rectangle.width
+                    height = self._rectangle.height
+                else:
+                    width = 100
+                    height = 20
+                line.rectangle = (self._position.x, self._position.y,
+                                  self._position.x + width, self._position.y + height)
+            # If no position but rectangle is set and fragment has no rect, use rectangle
+            elif self._position is None and self._rectangle is not None and line.rect is None:
+                line.rectangle = (self._rectangle.x, self._rectangle.y,
+                                  self._rectangle.x + self._rectangle.width,
+                                  self._rectangle.y + self._rectangle.height)
             if text_state is not None:
                 line.text_state = text_state
             self._lines.append((line, line_spacing))
@@ -538,6 +582,32 @@ class TextParagraph:
         if value is not None and not isinstance(value, Position):
             raise TypeError(f"position must be a Position or None, got {type(value).__name__}")
         self._position = value
+
+    @property
+    def rectangle(self) -> Any | None:
+        """Get rectangle of the paragraph.
+
+        Returns the rectangle bounds of the paragraph, or None if not set.
+        The rectangle is stored as a Rectangle object from aspose_pdf.geometry.
+
+        This property is provided for compatibility with Aspose.PDF for Python via .NET.
+        """
+        return self._rectangle
+
+    @rectangle.setter
+    def rectangle(self, value: Any | None) -> None:
+        """Set rectangle of the paragraph.
+
+        Args:
+            value: A Rectangle object from aspose_pdf.geometry, or a tuple of
+                (x, y, width, height), or None to clear.
+
+        This property is provided for compatibility with Aspose.PDF for Python via .NET.
+        """
+        if value is not None and isinstance(value, tuple) and len(value) == 4:
+            from aspose_pdf.geometry import Rectangle
+            value = Rectangle(value[0], value[1], value[2], value[3])
+        self._rectangle = value
 
 
 # ---------------------------------------------------------------------------

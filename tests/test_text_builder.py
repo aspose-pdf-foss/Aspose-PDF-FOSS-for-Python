@@ -261,6 +261,140 @@ class TestTextParagraph:
         with pytest.raises(TypeError, match="position must be a Position or None"):
             par.position = "invalid"
 
+    def test_rectangle_property_exists(self) -> None:
+        """TextParagraph.rectangle property exists."""
+        from aspose_pdf.text import TextParagraph
+        par = TextParagraph()
+        assert hasattr(par, "rectangle")
+
+    def test_rectangle_property_default_is_none(self) -> None:
+        """TextParagraph.rectangle defaults to None."""
+        from aspose_pdf.text import TextParagraph
+        par = TextParagraph()
+        assert par.rectangle is None
+
+    def test_rectangle_property_set_get(self) -> None:
+        """TextParagraph.rectangle can be set and read back."""
+        from aspose_pdf.geometry import Rectangle
+        from aspose_pdf.text import TextParagraph
+        par = TextParagraph()
+        rect = Rectangle(100.0, 700.0, 400.0, 50.0)
+        par.rectangle = rect
+        assert par.rectangle is rect
+
+    def test_rectangle_with_normalize_coordinates(self) -> None:
+        """TextParagraph.rectangle works with normalize_coordinates=True."""
+        from aspose_pdf.geometry import Rectangle
+        from aspose_pdf.text import TextParagraph
+        par = TextParagraph()
+        rect = Rectangle(100, 700, 500, 750, True)
+        par.rectangle = rect
+        assert par.rectangle is rect
+        assert par.rectangle.x == 100.0
+        assert par.rectangle.y == 700.0
+        assert par.rectangle.width == 500.0
+        assert par.rectangle.height == 750.0
+
+    def test_rectangle_property_with_tuple(self) -> None:
+        """TextParagraph.rectangle normalizes tuple to Rectangle."""
+        from aspose_pdf.geometry import Rectangle
+        from aspose_pdf.text import TextParagraph
+        par = TextParagraph()
+        par.rectangle = (100.0, 700.0, 500.0, 750.0)
+        assert isinstance(par.rectangle, Rectangle)
+        assert par.rectangle.x == 100.0
+        assert par.rectangle.y == 700.0
+        assert par.rectangle.width == 500.0
+        assert par.rectangle.height == 750.0
+
+    def test_rectangle_tuple_normalization_for_positioning(self) -> None:
+        """TextParagraph.rectangle with tuple is normalized for positioning."""
+        from aspose_pdf.text import TextParagraph
+        par = TextParagraph()
+        par.rectangle = (100.0, 700.0, 200.0, 30.0)
+        par.append_line("Hello, world!")
+        frag, _ = par._lines[0]
+        assert frag.rect is not None
+        assert frag.rect[0] == 100.0
+        assert frag.rect[1] == 700.0
+
+    def test_rectangle_property_clear(self) -> None:
+        """TextParagraph.rectangle can be cleared to None."""
+        from aspose_pdf.geometry import Rectangle
+        from aspose_pdf.text import TextParagraph
+        par = TextParagraph()
+        rect = Rectangle(100.0, 700.0, 400.0, 50.0)
+        par.rectangle = rect
+        assert par.rectangle is not None
+        par.rectangle = None
+        assert par.rectangle is None
+
+    def test_append_line_string_uses_paragraph_rectangle(self, mock_page) -> None:
+        """append_line(string) uses paragraph.rectangle when position is not set."""
+        from aspose_pdf.geometry import Rectangle
+        from aspose_pdf.text import TextParagraph
+        par = TextParagraph()
+        rect = Rectangle(100.0, 700.0, 200.0, 30.0)
+        par.rectangle = rect
+        par.append_line("Hello, world!")
+        frag, _ = par._lines[0]
+        assert frag.rect is not None
+        assert frag.rect[0] == 100.0
+        assert frag.rect[1] == 700.0
+
+    def test_append_line_fragment_uses_paragraph_rectangle(self, mock_page) -> None:
+        """append_line(TextFragment) uses paragraph.rectangle when position is not set."""
+        from aspose_pdf.geometry import Rectangle
+        from aspose_pdf.text import TextFragment, TextParagraph
+        par = TextParagraph()
+        rect = Rectangle(100.0, 700.0, 200.0, 30.0)
+        par.rectangle = rect
+        fragment = TextFragment(text="Hello, world!")
+        par.append_line(fragment)
+        assert fragment.rect is not None
+        assert fragment.rect[0] == 100.0
+        assert fragment.rect[1] == 700.0
+
+    def test_append_paragraph_uses_rectangle(self, mock_page) -> None:
+        """TextBuilder.append_paragraph uses paragraph.rectangle for positioning."""
+        from aspose_pdf.geometry import Rectangle
+        from aspose_pdf.text import TextBuilder, TextFragment, TextParagraph
+        fragment = TextFragment(text="Hello, world!")
+        par = TextParagraph()
+        rect = Rectangle(100.0, 700.0, 200.0, 30.0)
+        par.rectangle = rect
+        par.append_line(fragment)
+        builder = TextBuilder(mock_page)
+        builder.append_paragraph(par)
+        assert len(mock_page.add_text_calls) == 1
+        call = mock_page.add_text_calls[0]
+        assert call["x"] == 100.0
+        assert call["y"] == 700.0
+
+    def test_append_paragraph_uses_rectangle_dimensions_with_position(self, mock_page) -> None:
+        """TextBuilder.append_paragraph uses rectangle dimensions even when position is set."""
+        from aspose_pdf.geometry import Rectangle
+        from aspose_pdf.text import Position, TextBuilder, TextFragment, TextParagraph
+        # Create a fragment without a rect - it will get positioned by append_paragraph
+        fragment = TextFragment(text="Hello, world!", rect=None)
+        par = TextParagraph()
+        pos = Position(100.0, 700.0)
+        rect = Rectangle(100.0, 700.0, 300.0, 40.0)
+        par.position = pos
+        par.rectangle = rect
+        par.append_line(fragment)
+        builder = TextBuilder(mock_page)
+        builder.append_paragraph(par)
+        assert len(mock_page.add_text_calls) == 1
+        call = mock_page.add_text_calls[0]
+        # x and y come from position, but width and height come from rectangle
+        assert call["x"] == 100.0
+        assert call["y"] == 700.0
+        # Check the fragment's rectangle bounds use the rectangle's dimensions
+        frag, _ = par._lines[0]
+        assert frag.rect[2] == 400.0  # x + width = 100 + 300
+        assert frag.rect[3] == 740.0  # y + height = 700 + 40
+
     def test_append_text_with_none_paragraph_raises(self, mock_page) -> None:
         """TextBuilder.append_paragraph(None) raises TypeError."""
         from aspose_pdf.text import TextBuilder
