@@ -5336,3 +5336,94 @@ class LineInfo:
             result.append(float(item))
 
         self._vertice_coordinate = result
+
+
+class Stamp:
+    """A stamp that can be applied to a PDF document.
+
+    This class provides compatibility with Aspose.PDF for Python via .NET.
+    Use :meth:`bind_image` to set the image for the stamp, then pass the stamp
+    to :meth:`PdfFileStamp.add_stamp`.
+
+    Constructor:
+        Stamp(): Creates an empty stamp.
+
+    Example:
+        stamp = pdf_facades.Stamp()
+        stamp.bind_image("logo.png")
+        pdf_stamper.add_stamp(stamp)
+    """
+
+    def __init__(self) -> None:
+        """Initialize an empty Stamp."""
+        self._image: Any = None
+        self._width: float | None = None
+        self._height: float | None = None
+        self.opacity: float = 1.0
+        self.rotate: float = 0.0
+        self.background: bool = False
+        self.horizontal_alignment: Any = None
+        self.vertical_alignment: Any = None
+        self.x_indent: float = 0.0
+        self.y_indent: float = 0.0
+        self.zoom: float = 1.0
+        self.artifact: bool = True
+        self._image_stamp: Any = None
+        from aspose_pdf.stamps import HorizontalAlignment, VerticalAlignment
+        self.horizontal_alignment = HorizontalAlignment.CENTER
+        self.vertical_alignment = VerticalAlignment.CENTER
+
+    def bind_image(self, image: str | Path | bytes | bytearray) -> None:
+        """Set the image for this stamp.
+
+        Args:
+            image: The image source - a file path (str or Path) or image data (bytes or bytearray).
+
+        Raises:
+            TypeError: If image is not a string, Path, bytes, or bytearray.
+        """
+        if isinstance(image, (str, Path)):
+            self._image = str(image)
+        elif isinstance(image, (bytes, bytearray)):
+            self._image = bytes(image)
+        else:
+            raise TypeError(
+                f"image must be a string, Path, bytes, or bytearray, got {type(image).__name__}"
+            )
+
+    def _get_image_stamp(self) -> Any:
+        """Get or create the underlying ImageStamp."""
+        if self._image_stamp is None:
+            from aspose_pdf.stamps import ImageStamp
+
+            self._image_stamp = ImageStamp(
+                image=self._image,
+                width=self._width,
+                height=self._height,
+                opacity=self.opacity,
+                rotate=self.rotate,
+                background=self.background,
+                horizontal_alignment=self.horizontal_alignment,
+                vertical_alignment=self.vertical_alignment,
+                x_indent=self.x_indent,
+                y_indent=self.y_indent,
+                zoom=self.zoom,
+                artifact=self.artifact,
+            )
+        return self._image_stamp
+
+    def _placement(self) -> dict[str, Any]:
+        """Return the placement dictionary."""
+        return self._get_image_stamp()._placement()
+
+    def _content(self, pdf: Any, page_index: int) -> tuple[bytes, tuple[float, float], Any]:
+        """Return the stamp content."""
+        return self._get_image_stamp()._content(pdf, page_index)
+
+    def _reusable(self) -> bool:
+        """Return whether the stamp can be reused across pages."""
+        return self._get_image_stamp()._reusable()
+
+    def _artifact(self) -> dict[str, Any] | None:
+        """Return the artifact metadata."""
+        return self._get_image_stamp()._artifact()

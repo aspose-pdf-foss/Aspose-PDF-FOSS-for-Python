@@ -646,6 +646,110 @@ def test_a_footer_with_formatted_text():
 
 
 # ---------------------------------------------------------------------------
+# Stamp
+# ---------------------------------------------------------------------------
+
+
+def test_stamp_is_created_with_no_arguments():
+    """Stamp() creates an empty stamp."""
+    from aspose_pdf.facades import Stamp
+
+    stamp = Stamp()
+    assert stamp is not None
+
+
+def test_stamp_bind_image_sets_image_with_file_path():
+    """Stamp.bind_image(image_file) accepts a file path."""
+    from aspose_pdf.facades import Stamp
+
+    stamp = Stamp()
+    stamp.bind_image("/fake/path/image.png")
+
+    assert stamp._image == "/fake/path/image.png"
+
+
+def test_stamp_bind_image_sets_image_with_bytes():
+    """Stamp.bind_image(image_file) accepts bytes."""
+    from aspose_pdf.facades import Stamp
+
+    test_png = bytes([
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+        0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+    ])
+
+    stamp = Stamp()
+    stamp.bind_image(test_png)
+
+    assert stamp._image is not None
+    assert isinstance(stamp._image, bytes)
+
+
+def test_stamp_bind_image_rejects_invalid_type():
+    """Stamp.bind_image(image_file) rejects invalid types."""
+    from aspose_pdf.facades import Stamp
+
+    stamp = Stamp()
+
+    with pytest.raises(TypeError, match="image must be a string, Path, bytes, or bytearray"):
+        stamp.bind_image(123)
+
+
+def test_stamp_has_placement_attributes():
+    """Stamp has the expected attributes for stamp placement."""
+    from aspose_pdf.facades import Stamp
+
+    stamp = Stamp()
+
+    assert hasattr(stamp, 'opacity')
+    assert hasattr(stamp, 'rotate')
+    assert hasattr(stamp, 'background')
+    assert hasattr(stamp, 'horizontal_alignment')
+    assert hasattr(stamp, 'vertical_alignment')
+    assert hasattr(stamp, 'x_indent')
+    assert hasattr(stamp, 'y_indent')
+    assert hasattr(stamp, 'zoom')
+    assert hasattr(stamp, 'artifact')
+
+
+def test_stamp_works_with_pdf_file_stamp_add_stamp(tmp_path):
+    """Stamp can be passed to PdfFileStamp.add_stamp."""
+    from aspose_pdf.facades import PdfFileStamp, Stamp
+
+    test_png = bytes([
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+        0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+        0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
+        0xDE, 0x00, 0x00, 0x00, 0x0C, 0x49, 0x44, 0x41,
+        0x54, 0x08, 0xD7, 0x63, 0xF8, 0xFF, 0xFF, 0x3F,
+        0x00, 0x05, 0xFE, 0x02, 0xFE, 0xDC, 0xCC, 0x59,
+        0xE7, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E,
+        0x44, 0xAE, 0x42, 0x60, 0x82,
+    ])
+
+    doc = Document()
+    page = doc.pages.add(PageSize.A5)
+    page.add_text("TEST", 100, 300, font_size=24)
+
+    buffer = io.BytesIO()
+    doc.save(buffer)
+    pdf_bytes = buffer.getvalue()
+
+    stamp = Stamp()
+    stamp.bind_image(test_png)
+
+    facade = PdfFileStamp()
+    facade.bind_pdf(pdf_bytes)
+
+    result = facade.add_stamp(stamp, [1])
+    assert result is True
+
+    output_path = tmp_path / "output.pdf"
+    facade.save(output_path)
+    assert output_path.exists()
+
+
+# ---------------------------------------------------------------------------
 # PdfPageEditor
 # ---------------------------------------------------------------------------
 
