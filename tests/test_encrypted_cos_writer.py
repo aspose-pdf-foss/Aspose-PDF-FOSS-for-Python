@@ -704,3 +704,59 @@ def test_rc4_40_key_length_is_40_bits() -> None:
         assert length_entry.value == 40
     finally:
         doc.dispose()
+
+
+# ---------------------------------------------------------------------------
+# Owner-password-only encryption (user_password=None or "")
+# ---------------------------------------------------------------------------
+def test_owner_only_encrypt_with_rc4_40() -> None:
+    """Owner-password-only encryption works with RC4-40."""
+
+    with Document() as doc:
+        doc.pages.add()
+        doc.encrypt(None, owner_password="owner", algorithm="RC4-40")
+        buffer = io.BytesIO()
+        doc.save(buffer)
+        data = buffer.getvalue()
+
+    assert b"/Encrypt" in data
+    assert b"/V 1" in data  # V=1, R=2 for 40-bit RC4
+    assert b"/R 2" in data
+
+    # Reopen with owner password (user password is None/empty)
+    reopened = Document(io.BytesIO(data), password="owner")
+    assert len(reopened.pages) == 1
+
+
+def test_owner_only_encrypt_with_aes_256() -> None:
+    """Owner-password-only encryption works with AES-256."""
+
+    with Document() as doc:
+        doc.pages.add()
+        doc.encrypt(None, owner_password="owner", algorithm="AES-256")
+        buffer = io.BytesIO()
+        doc.save(buffer)
+        data = buffer.getvalue()
+
+    assert b"/Encrypt" in data
+    assert b"/V 5" in data  # V=5 for AES-256
+    assert b"/R 6" in data  # R=6 for AES-256
+
+    # Reopen with owner password
+    reopened = Document(io.BytesIO(data), password="owner")
+    assert len(reopened.pages) == 1
+
+
+def test_owner_only_encrypt_with_empty_string() -> None:
+    """Owner-password-only encryption works with empty string user_password."""
+
+    with Document() as doc:
+        doc.pages.add()
+        doc.encrypt("", owner_password="owner", algorithm="AES-256")
+        buffer = io.BytesIO()
+        doc.save(buffer)
+        data = buffer.getvalue()
+
+    # Reopen with owner password
+    reopened = Document(io.BytesIO(data), password="owner")
+    assert len(reopened.pages) == 1

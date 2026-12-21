@@ -11109,7 +11109,7 @@ class Document:
 
     def encrypt(
         self,
-        user_password: str,
+        user_password: str | None = None,
         owner_password: str | None = None,
         permissions: int | Permissions | Any = -4,
         algorithm: str = "AES-256",
@@ -11119,8 +11119,9 @@ class Document:
 
         Parameters
         ----------
-        user_password : str
-            Password required to open the document.
+        user_password : str, optional
+            Password required to open the document.  Pass ``None`` or an empty
+            string for owner-password-only encryption.
         owner_password : str, optional
             Password required to change security settings.  Defaults to the
             user password if omitted.
@@ -11167,8 +11168,8 @@ class Document:
         if isinstance(algorithm, CryptoAlgorithm):
             algorithm = algorithm.value
         self._engine_pdf.encrypt(
-            user_password,
-            owner_password or user_password,
+            user_password or "",
+            owner_password or user_password or "",
             permissions=permissions,
             algorithm=algorithm,
         )

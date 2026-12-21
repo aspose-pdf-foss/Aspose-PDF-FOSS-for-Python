@@ -5045,12 +5045,15 @@ class SimplePdf:
     # ---------------------------------------------------------------------------
     def encrypt(
         self,
-        user_password: str,
-        owner_password: str = "",
+        user_password: str | None,
+        owner_password: str | None = "",
         permissions: int = -4,
         algorithm: str = "AES-256",
     ) -> None:
         """Enable encryption for the document.
+
+        Pass ``None`` or an empty string for ``user_password`` to create an
+        owner-password-only document.
 
         *algorithm* is ``"AES-256"`` (the default), ``"AES-128"``, ``"RC4"``
         (128-bit), or ``"RC4-40"`` (40-bit). An unrecognised name raises instead
@@ -5061,11 +5064,13 @@ class SimplePdf:
         logger.info(f"Encrypting document with algorithm {algorithm}")
         self.P = permissions
         self._encryption_algorithm = algorithm
-        self.password = user_password
+        self.password = user_password or ""
         self.encrypted = True
         self.encryption_algorithm = algorithm
 
-        owner_password = owner_password or user_password
+        # owner_password defaults to "" in signature; treat empty string as None for fallback
+        if not owner_password:
+            owner_password = user_password or ""
         self._owner_password = owner_password
 
         # The file key is derived from the first element of the trailer /ID

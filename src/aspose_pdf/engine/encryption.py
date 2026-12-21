@@ -288,7 +288,7 @@ class EncryptionUtils:
     # ISO 32000-1:2008 Section 7.6.3
     # -------------------------------------------------------------------------
     @staticmethod
-    def _pad_password(password: str | bytes) -> bytes:
+    def _pad_password(password: str | bytes | None) -> bytes:
         """Pad or truncate password to exactly 32 bytes using PDF padding.
 
         Algorithm 3.2, Step 1: ISO 32000-1:2008
@@ -297,7 +297,11 @@ class EncryptionUtils:
         *already* the padded password -- what Algorithm 7 recovers from ``/O`` --
         passes through unchanged, and the caller does not have to take the
         padding off to put it back on.
+
+        ``None`` is treated as an empty string (owner-password-only documents).
         """
+        if password is None:
+            password = ""
         if isinstance(password, (bytes, bytearray)):
             pwd_bytes = bytes(password)[:32]
         else:
@@ -306,7 +310,7 @@ class EncryptionUtils:
 
     @staticmethod
     def compute_owner_key_v4(
-        owner_password: str, user_password: str, key_length: int = 16, revision: int = 4
+        owner_password: str | None, user_password: str | None, key_length: int = 16, revision: int = 4
     ) -> bytes:
         """Compute Owner password value (O) per Algorithm 3.3.
 
@@ -363,7 +367,7 @@ class EncryptionUtils:
 
     @staticmethod
     def compute_file_encryption_key(
-        password: str | bytes,
+        password: str | bytes | None,
         o_value: bytes,
         p_value: int,
         file_id: bytes,
@@ -374,7 +378,7 @@ class EncryptionUtils:
         """Compute the file encryption key per Algorithm 3.2.
 
         Args:
-            password: User or owner password
+            password: User or owner password (None treated as empty string)
             o_value: O value from encryption dictionary
             p_value: P value (permissions) from encryption dictionary
             file_id: First element of /ID array in trailer
@@ -410,7 +414,7 @@ class EncryptionUtils:
 
     @staticmethod
     def compute_user_key_v4(
-        password: str | bytes,
+        password: str | bytes | None,
         o_value: bytes,
         p_value: int,
         file_id: bytes,
@@ -421,7 +425,7 @@ class EncryptionUtils:
         """Compute User password value (U) and encryption key per Algorithm 3.4/3.5.
 
         Args:
-            password: User password
+            password: User password (None treated as empty string)
             o_value: O value computed by compute_owner_key_v4
             p_value: Permissions value (P)
             file_id: Document ID (first element of /ID array)
@@ -466,7 +470,7 @@ class EncryptionUtils:
 
     @staticmethod
     def verify_password_v4(
-        password: str,
+        password: str | None,
         u_value: bytes,
         o_value: bytes,
         p_value: int,
@@ -478,7 +482,7 @@ class EncryptionUtils:
         """Verify password and return encryption key if valid.
 
         Args:
-            password: Password to verify (user or owner)
+            password: Password to verify (user or owner). None treated as empty string.
             u_value: U value from encryption dictionary
             o_value: O value from encryption dictionary
             p_value: P value from encryption dictionary
@@ -524,7 +528,7 @@ class EncryptionUtils:
 
     @staticmethod
     def _verify_owner_password(
-        owner_password: str,
+        owner_password: str | None,
         u_value: bytes,
         o_value: bytes,
         p_value: int,
@@ -675,11 +679,14 @@ class EncryptionUtils:
 
     @staticmethod
     def compute_user_owner_keys_v6(
-        user_password: str, owner_password: str, file_key: bytes | None = None
-    ) -> tuple[bytes, bytes, bytes, bytes]:
+        user_password: str | None, owner_password: str | None, file_key: bytes | None = None
+    ) -> tuple[bytes, bytes, bytes, bytes, bytes]:
         """Compute U, O, UE, OE values for AES-256 (R6) per ISO 32000-2.
 
         Algorithm 2.A variants for creation.
+
+        Returns:
+            Tuple of (U value, O value, UE value, OE value, file encryption key)
         """
         import os
 
@@ -691,8 +698,8 @@ class EncryptionUtils:
         o_val_salt = os.urandom(8)
         o_key_salt = os.urandom(8)
 
-        user_pwd_bytes = user_password.encode("utf-8")[:127]
-        owner_pwd_bytes = owner_password.encode("utf-8")[:127]
+        user_pwd_bytes = (user_password or "").encode("utf-8")[:127]
+        owner_pwd_bytes = (owner_password or "").encode("utf-8")[:127]
 
         # 1. User values
         u_hash = EncryptionUtils.compute_hash_v5(user_pwd_bytes, u_val_salt)
@@ -735,7 +742,7 @@ class EncryptionUtils:
 
     @staticmethod
     def verify_password_v6(
-        password: str,
+        password: str | None,
         u_value: bytes,
         o_value: bytes,
         ue_value: bytes,
@@ -746,7 +753,7 @@ class EncryptionUtils:
         from cryptography.hazmat.primitives import padding
         from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
-        pwd = password.encode("utf-8")[:127]
+        pwd = (password or "").encode("utf-8")[:127]
 
         def _try_decrypt_ue_oe(key_material: bytes, blob: bytes) -> bytes | None:
             if not blob:
