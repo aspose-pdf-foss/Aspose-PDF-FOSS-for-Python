@@ -55,6 +55,7 @@ __all__ = [
     "TextReplaceOptions",
     "TextSearchMatch",
     "TextSearchOptions",
+    "TextSegment",
     "TextState",
     "TextWord",
 ]
@@ -386,6 +387,103 @@ class TextParagraph:
         if value is not None and not isinstance(value, Position):
             raise TypeError(f"position must be a Position or None, got {type(value).__name__}")
         self._position = value
+
+
+# ---------------------------------------------------------------------------
+# TextSegment
+# ---------------------------------------------------------------------------
+
+
+class TextSegment:
+    """Represents a segment of PDF text.
+
+    This class provides compatibility with Aspose.PDF for Python via .NET's
+    TextSegment API. It allows building text with specific formatting that can
+    be appended to a TextFragment's segments collection.
+
+    Attributes
+    ----------
+    text : str
+        The text content of the segment.
+    text_state : TextState or None
+        The text state for the segment, including font, size, color, etc.
+
+    Constructors
+    ----------
+    TextSegment()
+        Create an empty segment.
+    TextSegment(text)
+        Create a segment with the specified text.
+    """
+
+    def __init__(self, text: str | None = None) -> None:
+        """Initialize a TextSegment.
+
+        Args:
+            text: The text content for the segment. If None, the segment
+                is created with empty text.
+
+        Raises:
+            TypeError: If text is not a string or None.
+        """
+        if text is not None and not isinstance(text, str):
+            raise TypeError(
+                f"text must be a string or None, got {type(text).__name__}"
+            )
+        self._text: str = text if text is not None else ""
+        self._text_state: TextState | None = None
+
+    @property
+    def text(self) -> str:
+        """Get or set the text content of the segment.
+
+        Returns the current text string, or an empty string if not set.
+        Setting updates the segment's text content.
+        """
+        return self._text
+
+    @text.setter
+    def text(self, value: str) -> None:
+        """Set the text content of the segment.
+
+        Args:
+            value: The text string to store.
+
+        Raises:
+            TypeError: If value is not a string.
+        """
+        if not isinstance(value, str):
+            raise TypeError(f"text must be a string, got {type(value).__name__}")
+        self._text = value
+
+    @property
+    def text_state(self) -> TextState | None:
+        """Get or set the text state for the segment.
+
+        Returns the current TextState object, or None if not set.
+        When setting, the text state provides access to font, size, color,
+        and other formatting attributes.
+
+        Raises:
+            TypeError: If value is not a TextState or None.
+        """
+        return self._text_state
+
+    @text_state.setter
+    def text_state(self, value: TextState | None) -> None:
+        """Set the text state for the segment.
+
+        Args:
+            value: A TextState object with formatting attributes, or None to clear.
+
+        Raises:
+            TypeError: If value is not a TextState or None.
+        """
+        if value is not None and not isinstance(value, TextState):
+            raise TypeError(
+                f"text_state must be a TextState or None, got {type(value).__name__}"
+            )
+        self._text_state = value
 
 
 # Font repository support
@@ -1086,6 +1184,8 @@ class TextFragment:
     _foot_note: Any = field(default=None, init=False, repr=False, compare=False)
     # Backing fields for text_state color properties
     _foreground_color: Any = field(default=None, init=False, repr=False, compare=False)
+    # Backing field for segments property (compatibility with Aspose.PDF for .NET)
+    _segments: list[Any] = field(default_factory=list, init=False, repr=False, compare=False)
 
     def __init__(self, *args, **kwargs) -> None:
         """Initialize a text fragment.
@@ -1241,6 +1341,9 @@ class TextFragment:
         if self.end == -1:
             object.__setattr__(self, "end", self.start + len(self.text))
 
+        # Call __post_init__ to initialize _segments
+        self.__post_init__()
+
     def __setattr__(self, name: str, value: Any) -> None:
         if name == "text":
             editor = self.__dict__.get("_editor")
@@ -1251,6 +1354,7 @@ class TextFragment:
     def __post_init__(self) -> None:
         if self.end == -1:
             self.end = self.start + len(self.text)
+        object.__setattr__(self, "_segments", [])
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, TextFragment):
@@ -1450,6 +1554,25 @@ class TextFragment:
                 f"foot_note must be a Note or None, got {type(value).__name__}"
             )
         self._foot_note = value
+
+    @property
+    def segments(self) -> list[Any]:
+        """Get the segments collection for this text fragment.
+
+        Returns a list of :class:`TextSegment` objects that make up the fragment.
+        Segments allow building text with different formatting within a single fragment.
+
+        This property is provided for compatibility with Aspose.PDF for Python via .NET.
+
+        Example:
+            >>> fragment = TextFragment("")
+            >>> segment = TextSegment("Hello")
+            >>> state = TextState()
+            >>> state.font_size = 12.0
+            >>> segment.text_state = state
+            >>> fragment.segments.append(segment)
+        """
+        return self._segments
 
     def __repr__(self) -> str:
         where = "" if self.rect is None else f", rect={tuple(round(v, 2) for v in self.rect)}"

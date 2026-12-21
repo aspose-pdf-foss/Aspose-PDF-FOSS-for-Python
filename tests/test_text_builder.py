@@ -307,3 +307,88 @@ class TestTextParagraph:
         assert len(mock_page.add_text_calls) == 2
         assert mock_page.add_text_calls[0]["text"] == "First"
         assert mock_page.add_text_calls[1]["text"] == "Second"
+
+
+# ---------------------------------------------------------------------------
+# TextSegment tests
+# ---------------------------------------------------------------------------
+
+
+class TestTextSegment:
+    """Tests for the TextSegment class."""
+
+    def test_text_segment_constructor_empty(self) -> None:
+        """TextSegment() creates an empty segment."""
+        from aspose_pdf.text import TextSegment
+        segment = TextSegment()
+        assert segment.text == ""
+        assert segment.text_state is None
+
+    def test_text_segment_constructor_with_text(self) -> None:
+        """TextSegment(text) creates a segment with the given text."""
+        from aspose_pdf.text import TextSegment
+        segment = TextSegment("Hello World")
+        assert segment.text == "Hello World"
+        assert segment.text_state is None
+
+    def test_text_segment_text_property(self) -> None:
+        """text property can be set and read."""
+        from aspose_pdf.text import TextSegment
+        segment = TextSegment("Original")
+        assert segment.text == "Original"
+        segment.text = "Updated"
+        assert segment.text == "Updated"
+
+    def test_text_segment_text_state_property(self) -> None:
+        """text_state property can be set and read."""
+        from aspose_pdf.text import TextSegment, TextState
+        segment = TextSegment("Hello")
+        state = TextState()
+        state.font_size = 12.0
+        segment.text_state = state
+        assert segment.text_state is state
+        assert segment.text_state.font_size == 12.0
+
+    def test_text_segment_text_state_none(self) -> None:
+        """text_state can be set to None."""
+        from aspose_pdf.text import TextSegment, TextState
+        segment = TextSegment("Hello")
+        state = TextState()
+        segment.text_state = state
+        assert segment.text_state is state
+        segment.text_state = None
+        assert segment.text_state is None
+
+    def test_text_segment_invalid_text_raises(self) -> None:
+        """TextSegment with invalid text raises TypeError."""
+        from aspose_pdf.text import TextSegment
+        with pytest.raises(TypeError, match="text must be a string or None"):
+            TextSegment(123)
+
+    def test_text_segment_invalid_text_state_raises(self) -> None:
+        """text_state setter with invalid value raises TypeError."""
+        from aspose_pdf.text import TextSegment
+        segment = TextSegment()
+        with pytest.raises(TypeError, match="text_state must be a TextState or None"):
+            segment.text_state = "not a state"
+
+    def test_text_segment_text_setter_invalid_raises(self) -> None:
+        """text setter with invalid value raises TypeError."""
+        from aspose_pdf.text import TextSegment
+        segment = TextSegment()
+        with pytest.raises(TypeError, match="text must be a string"):
+            segment.text = 123
+
+    def test_text_segment_with_text_fragment_segments(self) -> None:
+        """TextSegment can be added to TextFragment.segments."""
+        from aspose_pdf.text import TextFragment, TextSegment, TextState
+        fragment = TextFragment("")
+        segment = TextSegment("Hello")
+        state = TextState()
+        state.font_size = 12.0
+        segment.text_state = state
+        fragment.segments.append(segment)
+        assert len(fragment.segments) == 1
+        assert fragment.segments[0] is segment
+        assert fragment.segments[0].text == "Hello"
+        assert fragment.segments[0].text_state is state

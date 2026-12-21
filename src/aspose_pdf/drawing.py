@@ -34,6 +34,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
 from aspose_pdf.color import Color
+from aspose_pdf.font_registry import FontDescriptor
 from aspose_pdf.tables import BorderInfo
 
 if TYPE_CHECKING:
@@ -681,6 +682,38 @@ class _ParagraphsCollection:
         graph._render_page_index = page_index
         graph._render_engine = engine
 
+    def _resolve_font_for_rendering(
+        self, text_state: Any, font_name: str | None
+    ) -> tuple[str | None, FontDescriptor | None]:
+        """Determine font and font_name for text rendering.
+
+        Args:
+            text_state: The TextState containing font information.
+            font_name: The fallback font name if font is not available.
+
+        Returns:
+            A tuple of (font_name, use_font) where use_font is the embedded
+            font if available, or None to use the standard font.
+        """
+
+        # Get font from text_state if available
+        font = getattr(text_state, "font", None)
+
+        # Determine whether to use embedded font or standard font
+        use_font = None
+        if font is not None and hasattr(font, "has_font_data") and font.has_font_data:
+            try:
+                # Verify the font can actually be prepared
+                font.get_font_bytes(limits=self._page._document._load_limits)
+                use_font = font
+                # When using an embedded font, we don't specify font_name
+                font_name = None
+            except Exception:
+                # Font data not available, fall back to standard font
+                use_font = None
+
+        return font_name, use_font
+
     def _add_text_fragment(self, fragment: Any) -> None:
         """Add a TextFragment to the page by rendering its text.
 
@@ -689,6 +722,14 @@ class _ParagraphsCollection:
         """
         from aspose_pdf.engine.content_authoring import normalize_color
         from aspose_pdf.text import TextState
+
+        # Check if fragment has segments (TextSegment support)
+        segments = getattr(fragment, "segments", None)
+        if segments and len(segments) > 0:
+            # Render each segment individually with its own formatting
+            for segment in segments:
+                self._render_text_segment(segment, fragment, 72.0, 72.0)
+            return
 
         # Get position from fragment using same logic as TextBuilder._get_position_from_fragment
         x = 72.0  # Default 1 inch from left
@@ -717,6 +758,7 @@ class _ParagraphsCollection:
         if text_state is None:
             text_state = TextState()
 
+        # Get font properties from text_state
         font_name = getattr(text_state, "font_name", None)
         font_size = getattr(text_state, "font_size", None)
         color = getattr(text_state, "color", None)
@@ -736,14 +778,91 @@ class _ParagraphsCollection:
             # If normalization fails, use black
             color = (0.0, 0.0, 0.0)
 
-        # Render the text using the page's add_text method
+        # Resolve font for rendering using helper method
+        font_name, use_font = self._resolve_font_for_rendering(text_state, font_name)
+
         self._page.add_text(
             text=text,
             x=x,
             y=y,
             font_size=float(font_size),
-            font_name=str(font_name),
+            font_name=font_name,
             color=color,
+            font=use_font,
+        )
+
+    def _render_text_segment(
+        self, segment: Any, fragment: Any, base_x: float, base_y: float
+    ) -> None:
+        """Render a single TextSegment with its own formatting.
+
+        Args:
+            segment: The TextSegment to render.
+            fragment: The parent TextFragment (for position fallback).
+            base_x: Base X position from the fragment.
+            base_y: Base Y position from the fragment.
+        """
+        from aspose_pdf.engine.content_authoring import normalize_color
+        from aspose_pdf.text import TextState
+
+        # Get position from segment's fragment or use defaults
+        x = base_x
+        y = base_y
+
+        # Get position from fragment
+        fragment_position = getattr(fragment, "position", None)
+        if fragment_position is not None:
+            x = float(fragment_position.x)
+            y = float(fragment_position.y)
+        else:
+            # Try rectangle as fallback
+            rect = getattr(fragment, "rectangle", None)
+            if rect is not None and len(rect) >= 2:
+                x = float(rect[0])
+                y = float(rect[1])
+
+        # Get text from segment
+        text = getattr(segment, "text", "")
+
+        if not text:
+            return
+
+        # Get font properties from segment's text_state
+        text_state = getattr(segment, "text_state", None)
+        if text_state is None:
+            text_state = TextState()
+
+        # Get font properties from text_state
+        font_name = getattr(text_state, "font_name", None)
+        font_size = getattr(text_state, "font_size", None)
+        color = getattr(text_state, "color", None)
+
+        # Use defaults if properties are not set
+        if font_name is None:
+            font_name = "Helvetica"
+        if font_size is None:
+            font_size = 12.0
+        if color is None:
+            color = (0.0, 0.0, 0.0)  # Black
+
+        # Normalize color to ensure it's in the right format
+        try:
+            color = normalize_color(color)
+        except Exception:
+            # If normalization fails, use black
+            color = (0.0, 0.0, 0.0)
+
+        # Resolve font for rendering using helper method
+        font_name, use_font = self._resolve_font_for_rendering(text_state, font_name)
+
+        self._page.add_text(
+            text=text,
+            x=x,
+            y=y,
+            font_size=float(font_size),
+            font_name=font_name,
+            color=color,
+            font=use_font,
         )
 
     def _add_floating_box(self, floating_box: Any) -> None:
