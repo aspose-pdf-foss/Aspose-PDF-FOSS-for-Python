@@ -392,3 +392,15 @@ def test_annotations_add_legacy_subtype_or_annotation(document):
     assert annot.contents == "Legacy test"
     assert annot.subtype == "Text"
     assert annot.rect == (200, 200, 300, 300)
+
+
+def test_annotations_rect_setter_normalizes_reversed_coordinates(document):
+    """Setting rect with reversed coordinates (x0 > x1, y0 > y1) normalizes them."""
+    page = document.pages.add()
+    annot = page.annotations.add("Text", (100, 100, 200, 200), "Test")
+
+    # Set rect with reversed coordinates
+    annot.rect = (200, 200, 100, 100)
+
+    # Coordinates should be normalized so x0 <= x1 and y0 <= y1
+    assert annot.rect == (100, 100, 200, 200)

@@ -603,12 +603,32 @@ class Annotation:
 
     @property
     def rect(self) -> tuple[float, float, float, float]:
+        """Get the annotation's rectangle as (x0, y0, x1, y1).
+
+        Returns the annotation's bounding rectangle in PDF points.
+        Coordinates are stored in normalized form where x0 ≤ x1 and y0 ≤ y1.
+        """
         rect = self._data.get("Rect", (0, 0, 0, 0))
         return tuple(float(v) for v in rect)
 
     @rect.setter
     def rect(self, value: tuple[float, float, float, float]) -> None:
-        self._update(Rect=tuple(float(v) for v in value))
+        """Set the annotation's rectangle.
+
+        Sets the annotation's bounding rectangle as (x0, y0, x1, y1).
+        Coordinates are automatically normalized so that x0 ≤ x1 and y0 ≤ y1,
+        allowing rectangles to be specified in any order.
+        """
+        # Normalize rectangle coordinates: x0 <= x1 and y0 <= y1 per PDF spec
+        # Normalize rectangle coordinates: x0 <= x1 and y0 <= y1 per PDF spec
+        x0, y0, x1, y1 = value
+        normalized = (
+            min(float(x0), float(x1)),
+            min(float(y0), float(y1)),
+            max(float(x0), float(x1)),
+            max(float(y0), float(y1)),
+        )
+        self._update(Rect=normalized)
 
     @property
     def title(self) -> str:
