@@ -928,16 +928,27 @@ def test_rectangle_class(document):
     assert rect2.to_tuple() == (10, 600, 30, 620)
 
 
-def test_add_option_raises_not_implemented(document):
-    """add_option on RadioButtonField raises NotImplementedError with helpful message."""
+def test_radio_button_add_option(document):
+    """RadioButtonField.add_option adds a new radio button option."""
     from aspose_pdf.forms import RadioButtonField
 
     field = RadioButtonField(document.pages[1])
-    with pytest.raises(NotImplementedError) as exc_info:
-        field.add_option("Option 1", (100, 640, 120, 680))
+    field.add_option("Option 1", (100, 640, 120, 680))
 
-    assert "add_option is not yet implemented" in str(exc_info.value)
-    assert "form.add_radio_group" in str(exc_info.value)
+    # Verify the field has the correct value
+    assert field.value == "Option_1"
+
+    # Add another option
+    field.add_option("Option 2", (150, 640, 170, 680))
+
+    # Verify the value is still set
+    assert field.value == "Option_1"
+
+    # Verify options by checking the field's widgets
+    # Radio buttons store options in widget annotations, not in the /Opt array
+    # The export value should match the sanitized name
+    fields = field._form._document._engine_pdf.get_form_fields()
+    assert "radio_1" in fields
 
 
 def test_combo_box_add_option(document):

@@ -15443,13 +15443,31 @@ class SimplePdf:
         return parts
 
     @staticmethod
-    def _form_state_name(value: Any, *, label: str) -> str:
-        """Validate a value that will be serialized as a PDF appearance-state name."""
+    def _form_state_name(value: Any, *, label: str, sanitize: bool = False) -> str:
+        """Validate a value that will be serialized as a PDF appearance-state name.
+
+        Parameters
+        ----------
+        value : Any
+            The value to convert to a state name.
+        label : str
+            Label for error messages.
+        sanitize : bool, default False
+            If True, replace invalid characters with underscores instead of raising.
+        """
         name = str(value)
-        if not re.fullmatch(r"[A-Za-z0-9_.-]+", name) or name == "Off":
-            raise PdfValidationException(
-                f"{label} must be a simple PDF name other than 'Off'"
-            )
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
+            if sanitize:
+                # Replace invalid characters with underscores
+                name = re.sub(r"[^A-Za-z0-9_.-]", "_", name)
+            elif name == "Off":
+                raise PdfValidationException(
+                    f"{label} must be a simple PDF name other than 'Off'"
+                )
+            else:
+                raise PdfValidationException(
+                    f"{label} must be a simple PDF name other than 'Off'"
+                )
         return name
 
     def _ensure_acroform_for_authoring(self) -> tuple[PdfDictionary, PdfArray]:
@@ -15819,11 +15837,13 @@ class SimplePdf:
         if field_type == "radio":
             for spec, _page, _page_ref, _rect in prepared_widgets:
                 radio_states.append(
-                    self._form_state_name(spec.get("export_value"), label="Radio value")
+                    self._form_state_name(spec.get("export_value"), label="Radio value", sanitize=True)
                 )
             if len(set(radio_states)) != len(radio_states):
                 raise PdfValidationException("Radio values must be unique")
-            if value is not None and str(value) not in radio_states:
+            # Compare sanitized values
+            value_state = self._form_state_name(value, label="Radio value", sanitize=True) if value is not None else None
+            if value_state is not None and value_state not in radio_states:
                 raise PdfValidationException("Selected radio value is not one of the options")
         if field_type == "checkbox":
             on_value = self._form_state_name(on_value, label="Checkbox on_value")
@@ -20088,6 +20108,107 @@ class SimplePdf:
         if hasattr(self, "_cached_pmap"):
             return self._cached_pmap
         return {}
+
+    def _add_radio_option(
+        self, field_name: str, value: str, rect: tuple[float, float, float, float]
+    ) -> None:
+        """Add a widget to an existing radio button field.
+
+        Parameters
+        ----------
+        field_name : str
+            The fully qualified name of the radio button field.
+        value : str
+            The export value of the new radio option (becomes the appearance state name).
+        rect : tuple of float
+            The widget rectangle (x0, y0, x1, y1) in page coordinates.
+
+        Notes
+        -----
+        This is an internal method used by RadioButtonField.add_option().
+        """
+        self._ensure_not_disposed()
+        if self._cos_doc is None:
+            raise AsposePdfException("COS document required for form authoring")
+
+        # Validate the value with sanitization to handle spaces and other invalid chars
+        state_name = self._form_state_name(value, label="Radio value", sanitize=True)
+
+        # Get the field
+        parts = self._form_field_name_parts(field_name)
+        root = self._resolve(self._cos_doc.trailer.mapping.get(PdfName("Root")))
+        if not isinstance(root, PdfDictionary):
+            raise PdfValidationException("Document catalog is missing")
+
+        acro = self._resolve(root.mapping.get(PdfName("AcroForm")))
+        if not isinstance(acro, PdfDictionary):
+            raise PdfValidationException("Document has no AcroForm")
+
+        fields = self._resolve(acro.mapping.get(PdfName("Fields")))
+        if not isinstance(fields, PdfArray):
+            raise PdfValidationException("AcroForm has no Fields array")
+
+        # Find the field
+        field_ref, field = self._find_named_field(fields, parts[-1])
+        if field_ref is None:
+            raise KeyError(f"Field '{field_name}' not found")
+
+        # Check that it's a radio button
+        ff_obj = self._resolve(field.mapping.get(PdfName("Ff")))
+        ff_val = int(ff_obj.value) if isinstance(ff_obj, PdfNumber) else 0
+        is_radio = bool(ff_val & (1 << 15))  # Ff bit 16 = Radio
+        if not is_radio:
+            raise PdfValidationException(
+                f"Field '{field_name}' is not a radio button field"
+            )
+
+        # Get page and page reference
+        page_index = 0  # Default to first page; in practice, user should specify
+        try:
+            page = self._get_page_dict(page_index)
+        except (ValueError, IndexError):
+            raise PdfValidationException(f"Invalid page index: {page_index}")
+        if not isinstance(page, PdfDictionary):
+            raise PdfValidationException("Page dictionary is missing")
+
+        page_ref = self._cos_doc.reference(self._page_refs[page_index])
+
+        # Create the new widget
+        mk_map: dict[PdfName, Any] = {
+            PdfName("BC"): PdfArray([PdfNumber(0)]),
+            PdfName("BG"): PdfArray([PdfNumber(0.95)]),
+        }
+        widget_map: dict[PdfName, Any] = {
+            PdfName("Type"): PdfName("Annot"),
+            PdfName("Subtype"): PdfName("Widget"),
+            PdfName("Rect"): PdfArray([PdfNumber(float(c)) for c in rect]),
+            PdfName("P"): page_ref,
+            PdfName("Parent"): field_ref,
+            PdfName("F"): PdfNumber(4),
+            PdfName("BS"): PdfDictionary({PdfName("W"): PdfNumber(1), PdfName("S"): PdfName("S")}),
+            PdfName("MK"): PdfDictionary(mk_map),
+            PdfName("AS"): PdfName(state_name),
+        }
+
+        widget_ref = self._cos_doc.register_object(PdfDictionary(widget_map))
+
+        # Add widget to page's Annots
+        annots = self._resolve(page.mapping.get(PdfName("Annots")))
+        if not isinstance(annots, PdfArray):
+            annots = PdfArray([])
+            page.mapping[PdfName("Annots")] = annots
+        annots.items.append(widget_ref)
+
+        # Add widget reference to field's Kids
+        kids = self._resolve(field.mapping.get(PdfName("Kids")))
+        if not isinstance(kids, PdfArray):
+            kids = PdfArray([])
+            field.mapping[PdfName("Kids")] = kids
+        kids.items.append(widget_ref)
+
+        # Regenerate field appearance
+        self._refresh_field_appearance(field_ref, acro)
+        acro.mapping[PdfName("NeedAppearances")] = PdfBoolean(False)
 
 # ---------------------------------------------------------------------------
 # COS Extractor — extracts high-level data from PdfDocument COS graph

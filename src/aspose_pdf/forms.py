@@ -1157,7 +1157,7 @@ class RadioButtonField(Field):
         Add a radio button option to this field with the given value and position.
     """
 
-    __slots__ = ()
+    __slots__ = ("_pending_options",)
 
     def _default_field_type(self) -> str:
         return "radio"
@@ -1177,11 +1177,89 @@ class RadioButtonField(Field):
         >>> field = RadioButtonField(document.pages[1])
         >>> field.add_option("Option 1", (100, 640, 120, 680))
         """
-        raise NotImplementedError(
-            "add_option is not yet implemented for RadioButtonField. "
-            "To create a radio button with multiple options, use the library-style constructor: "
-            "form.add_radio_group(name, page, {'value1': rect1, 'value2': rect2})"
+        from aspose_pdf.forms import Rectangle
+
+        # Normalize rect to tuple
+        if isinstance(rect, Rectangle):
+            rect = rect.to_tuple()
+        rect = tuple(rect)
+
+        # Initialize pending options if not already done
+        if not hasattr(self, "_pending_options"):
+            object.__setattr__(self, "_pending_options", [])
+
+        self._pending_options.append((value, rect))
+
+        # Check if field exists in engine
+        try:
+            field_dict = self._dictionary()
+            has_field = field_dict is not None
+        except KeyError:
+            has_field = False
+
+        if not has_field:
+            # Field not in engine yet; create it with all pending options
+            self._create_radio_field_with_pending_options()
+            return
+
+        # Field exists - add the widget
+        self._add_pending_option_to_engine(value, rect)
+
+        # Reload fields to ensure the field is tracked
+        self._form._load_fields()
+
+    def _create_radio_field_with_pending_options(self) -> None:
+        """Create a radio button field in the engine with all pending options."""
+        pending = self._get_pending_options()
+        if not pending:
+            return
+
+        # Determine page index from the first rect's page
+        page_index = 0
+        if hasattr(self, "_pending_page_index"):
+            page_index = self._pending_page_index
+
+        # Create widgets for all pending options
+        widgets = []
+        for value, r in pending:
+            widgets.append({
+                "page_index": page_index,
+                "rect": r,
+                "export_value": value,
+            })
+
+        # Get default appearance for radio buttons
+        default_appearance = "/Helv 12 Tf 0 g"
+
+        # Sanitize the value for the first option (used as the initial selection)
+        import re
+        state_name = str(pending[0][0])
+        state_name = re.sub(r"[^A-Za-z0-9_.-]", "_", state_name)
+
+        # Create the field
+        self._form._document._engine_pdf.create_form_field(
+            self._name,
+            "radio",
+            widgets,
+            value=state_name,  # Use sanitized value as the initial selection
+            flags=1 << 15,  # Radio button flag
+            default_appearance=default_appearance,
         )
+        self._form._load_fields()
+        # Update the local _value to match the engine value
+        object.__setattr__(self, "_value", state_name)
+
+    def _get_pending_options(self) -> list[tuple[str, tuple[float, float, float, float]]]:
+        """Get pending options to be added to the field."""
+        return getattr(self, "_pending_options", [])
+
+    def _add_pending_option_to_engine(self, value: str, rect: tuple[float, float, float, float]) -> None:
+        """Add a widget for a radio button option to an existing field in the engine."""
+        self._form._document._engine_pdf._add_radio_option(self._name, value, rect)
+
+    def _get_pending_options(self) -> list[tuple[str, tuple[float, float, float, float]]]:
+        """Get pending options to be added to the field."""
+        return getattr(self, "_pending_options", [])
 
 
 class ListBoxField(Field):
