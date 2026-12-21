@@ -301,6 +301,45 @@ class Color:
         return cls._of(_channels(value))
 
     @classmethod
+    def from_argb(cls, *args: int) -> Color:
+        """Create a Color from ARGB or RGB components.
+
+        Accepts either 3 or 4 integer arguments in the range 0-255:
+        - from_argb(r, g, b): RGB color (alpha defaults to opaque)
+        - from_argb(a, r, g, b): ARGB color (alpha, red, green, blue)
+
+        The method accepts values in the 0-255 range and normalizes them to 0-1.
+
+        Args:
+            *args: Either 3 RGB components or 4 ARGB components (0-255).
+
+        Returns:
+            A Color with the RGB components normalized to 0-1 range.
+
+        Example:
+            >>> Color.from_argb(244, 180, 0)  # RGB color
+            >>> Color.from_argb(128, 244, 180, 0)  # ARGB color with alpha
+        """
+        if len(args) == 3:
+            r, g, b = args
+        elif len(args) == 4:
+            _, r, g, b = args  # ignore alpha, take RGB
+        else:
+            raise TypeError(
+                f"from_argb() takes 3 or 4 positional arguments ({len(args)} given)"
+            )
+
+        # Validate ranges
+        for name, value in [("R", r), ("G", g), ("B", b)]:
+            if not (0 <= value <= 255):
+                raise ValueError(
+                    f"Color component {name} must be 0-255, got {value}"
+                )
+
+        # Convert 0-255 to 0-1 range and create RGB color
+        return cls.rgb(r / 255, g / 255, b / 255)
+
+    @classmethod
     def _of(cls, components: tuple[float, ...]) -> Color:
         """A colour holding *components* exactly, whatever their number."""
         color = cls.__new__(cls)

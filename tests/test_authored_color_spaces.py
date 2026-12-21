@@ -242,6 +242,65 @@ def test_from_rgb_is_an_alias_for_rgb():
     assert Color.from_rgb(0.1, 0.2, 0.3).components == Color.rgb(0.1, 0.2, 0.3).components
 
 
+def test_from_argb_with_four_arguments():
+    """Color.from_argb(a, r, g, b) creates a Color from ARGB components in 0-255 range."""
+    # Test the example usage from Aspose.PDF for .NET
+    # from_argb(128, 244, 180, 0) - alpha=128, RGB=(244, 180, 0)
+    c = Color.from_argb(128, 244, 180, 0)
+    assert c.components == (244 / 255, 180 / 255, 0.0)
+    assert c.color_space == "DeviceRGB"
+
+    # Another example: from_argb(160, 120, 0, 120)
+    c2 = Color.from_argb(160, 120, 0, 120)
+    assert c2.components == (120 / 255, 0.0, 120 / 255)
+
+    # Full opacity: from_argb(255, 255, 0, 0) should equal red
+    c3 = Color.from_argb(255, 255, 0, 0)
+    assert c3.components == Color.red.components
+
+    # Zero alpha still produces valid RGB
+    c4 = Color.from_argb(0, 0, 255, 0)
+    assert c4.components == (0.0, 1.0, 0.0)
+
+
+def test_from_argb_with_three_arguments():
+    """Color.from_argb(r, g, b) creates a Color from RGB components in 0-255 range."""
+    # Test 3-argument form (matching .NET API: FromArgb(int r, int g, int b))
+    c = Color.from_argb(244, 180, 0)
+    assert c.components == (244 / 255, 180 / 255, 0.0)
+    assert c.color_space == "DeviceRGB"
+
+    # Red color
+    c2 = Color.from_argb(255, 0, 0)
+    assert c2.components == Color.red.components
+
+    # Full green
+    c3 = Color.from_argb(0, 255, 0)
+    assert c3.components == (0.0, 1.0, 0.0)
+
+
+def test_from_argb_values_outside_range_are_refused():
+    """Color.from_argb raises ValueError for values outside 0-255."""
+    # Test with 4 arguments - the alpha is ignored, so it's not validated
+    # Only RGB components are validated
+    with pytest.raises(ValueError, match="must be 0-255"):
+        Color.from_argb(128, 256, 0, 0)  # R=256 is invalid
+    with pytest.raises(ValueError, match="must be 0-255"):
+        Color.from_argb(128, -1, 0, 0)  # R=-1 is invalid
+    with pytest.raises(ValueError, match="must be 0-255"):
+        Color.from_argb(128, 0, -1, 0)  # G=-1 is invalid
+    with pytest.raises(ValueError, match="must be 0-255"):
+        Color.from_argb(128, 0, 0, 256)  # B=256 is invalid
+
+    # Test with 3 arguments
+    with pytest.raises(ValueError, match="must be 0-255"):
+        Color.from_argb(256, 0, 0)
+    with pytest.raises(ValueError, match="must be 0-255"):
+        Color.from_argb(-1, 0, 0)
+    with pytest.raises(ValueError, match="must be 0-255"):
+        Color.from_argb(0, 256, 0)
+
+
 def test_from_gray_is_an_alias_for_gray():
     # from_gray is provided for .NET compatibility; it must match gray exactly
     assert Color.from_gray(0.25).components == (0.25,)
