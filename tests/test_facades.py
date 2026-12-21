@@ -1361,3 +1361,126 @@ def test_line_info_exported_from_main_package():
 
     li = LineInfo()
     assert li.border_style == 0
+
+
+# ---------------------------------------------------------------------------
+# KeySize and Algorithm enumerations
+# ---------------------------------------------------------------------------
+
+
+def test_keysize_exists_and_has_expected_values():
+    """KeySize enumeration has x40, x128, x256 values matching reference API."""
+    from aspose_pdf import KeySize
+
+    assert hasattr(KeySize, "x40")
+    assert hasattr(KeySize, "x128")
+    assert hasattr(KeySize, "x256")
+    assert KeySize.x40 == 40
+    assert KeySize.x128 == 128
+    assert KeySize.x256 == 256
+
+
+def test_algorithm_exists_and_has_expected_values():
+    """Algorithm enumeration has AES and RC4 values matching reference API."""
+    from aspose_pdf import Algorithm
+
+    assert hasattr(Algorithm, "AES")
+    assert hasattr(Algorithm, "RC4")
+    assert Algorithm.AES == "AES"
+    assert Algorithm.RC4 == "RC4"
+
+
+def test_keysize_imported_from_facades():
+    """KeySize can be imported from aspose_pdf.facades."""
+    from aspose_pdf.facades import KeySize
+
+    assert KeySize.x128 == 128
+
+
+def test_algorithm_imported_from_facades():
+    """Algorithm can be imported from aspose_pdf.facades."""
+    from aspose_pdf.facades import Algorithm
+
+    assert Algorithm.AES == "AES"
+
+
+def test_encrypt_file_accepts_keysize_x128():
+    """encrypt_file accepts KeySize.x128 as key_size argument."""
+    from aspose_pdf import Document, KeySize, PdfFileSecurity
+
+    # Create a simple PDF
+    doc = Document()
+    doc.pages.add()
+    buffer = io.BytesIO()
+    doc.save(buffer)
+    buffer.seek(0)
+
+    # Test encrypt_file with KeySize.x128
+    facade = PdfFileSecurity()
+    facade.bind_pdf(buffer)
+    # Use keyword arguments for backward compatibility
+    assert facade.encrypt_file("user", "owner", key_size=KeySize.x128) is True
+    encrypted = _saved(facade)
+    facade.close()
+
+    # Verify the document is encrypted with 128-bit key
+    security = PdfFileSecurity()
+    security.bind_pdf(io.BytesIO(encrypted), "user")
+    info = security.get_encryption_info()
+    assert info is not None
+    assert info["key_length"] == 128
+    security.close()
+
+
+def test_encrypt_file_accepts_keysize_x256():
+    """encrypt_file accepts KeySize.x256 as key_size argument."""
+    from aspose_pdf import Document, KeySize, PdfFileSecurity
+
+    # Create a simple PDF
+    doc = Document()
+    doc.pages.add()
+    buffer = io.BytesIO()
+    doc.save(buffer)
+    buffer.seek(0)
+
+    # Test encrypt_file with KeySize.x256
+    facade = PdfFileSecurity()
+    facade.bind_pdf(buffer)
+    assert facade.encrypt_file("user", "owner", key_size=KeySize.x256) is True
+    encrypted = _saved(facade)
+    facade.close()
+
+    # Verify the document is encrypted with 256-bit key
+    security = PdfFileSecurity()
+    security.bind_pdf(io.BytesIO(encrypted), "user")
+    info = security.get_encryption_info()
+    assert info is not None
+    assert info["key_length"] == 256
+    security.close()
+
+
+def test_encrypt_file_accepts_algorithm_aes():
+    """encrypt_file accepts Algorithm.AES as algorithm argument."""
+    from aspose_pdf import Algorithm, Document, PdfFileSecurity
+
+    # Create a simple PDF
+    doc = Document()
+    doc.pages.add()
+    buffer = io.BytesIO()
+    doc.save(buffer)
+    buffer.seek(0)
+
+    # Test encrypt_file with Algorithm.AES
+    facade = PdfFileSecurity()
+    facade.bind_pdf(buffer)
+    assert facade.encrypt_file("user", "owner", algorithm=Algorithm.AES) is True
+    encrypted = _saved(facade)
+    facade.close()
+
+    # Verify the document is encrypted with AES
+    security = PdfFileSecurity()
+    security.bind_pdf(io.BytesIO(encrypted), "user")
+    info = security.get_encryption_info()
+    assert info is not None
+    assert info["algorithm"] == "AES-256"
+    security.close()

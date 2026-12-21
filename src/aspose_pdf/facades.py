@@ -69,6 +69,36 @@ class CryptoAlgorithm:
     Custom = "Custom"
 
 
+class KeySize:
+    """Defines different key sizes which can be used to encrypt PDF documents.
+
+    Values:
+        x40: 40 bit key. Such key size is used with RC4 algorithm and pro.
+        x128: 128 bit key. Both RC4 and AES algorithms can use such key size.
+        x256: 256 bit key. Such key size can be used only with AES.
+    """
+
+    x40 = 40
+    x128 = 128
+    x256 = 256
+    # Uppercase aliases to match Aspose.PDF for Python via .NET API
+    X40 = 40
+    X128 = 128
+    X256 = 256
+
+
+class Algorithm:
+    """Defines the encryption algorithm to be used.
+
+    Values:
+        AES: Advanced Encryption Standard.
+        RC4: Rivest Cipher 4.
+    """
+
+    AES = "AES"
+    RC4 = "RC4"
+
+
 class DocumentPrivilege:
     """Represents the privileges for accessing a PDF file.
 
@@ -2868,21 +2898,81 @@ class PdfFileSecurity(_BoundFacade):
         self,
         user_password: str = "",
         owner_password: str | None = None,
-        *,
-        permissions: int | Permissions = -4,
-        algorithm: str = "AES-256",
+        permissions: int | Permissions | DocumentPrivilege = -4,
+        key_size: KeySize | None = None,
+        algorithm: str | Algorithm = "AES-256",
     ) -> bool:
         """Apply the standard security handler. See ``Document.encrypt``.
 
-        *permissions* takes a raw ``/P`` or a
-        :class:`~aspose_pdf.permissions.Permissions` built by name.
+        Parameters
+        ----------
+        user_password : str
+            Password required to open the document.
+        owner_password : str, optional
+            Password required to change security settings. Defaults to the
+            user password if omitted.
+        permissions : int, Permissions, or DocumentPrivilege
+            What a reader may then do, as a ``/P`` word (ISO 32000-1 Table 22).
+            A raw signed integer still works; build one by name with
+            :class:`~aspose_pdf.permissions.Permissions` -- ``Permissions.denying("copy")``,
+            ``Permissions.allowing("print", "print_high_resolution")`` -- which
+            keeps the reserved bits as the standard requires, where ORing the
+            bit values together by hand clears them. Defaults to
+            :meth:`Permissions.all` (``-4``), every permission granted.
+            A :class:`~aspose_pdf.facades.DocumentPrivilege` instance is also
+            accepted.
+        key_size : KeySize, optional
+            Encryption key size. One of :class:`~aspose_pdf.facades.KeySize.x40`,
+            :class:`~aspose_pdf.facades.KeySize.x128`, or :class:`~aspose_pdf.facades.KeySize.x256`.
+            If provided, overrides the default algorithm selection based on key size.
+        algorithm : str or Algorithm
+            Encryption algorithm. One of ``"AES-256"`` (the default), ``"AES-128"``,
+            ``"RC4"`` (128-bit), or ``"RC4-40"`` (40-bit). Alternatively, pass
+            :class:`~aspose_pdf.facades.Algorithm.AES` or :class:`~aspose_pdf.facades.Algorithm.RC4`.
+
+        Notes
+        -----
+        The *permissions* and *key_size* parameters are positional to match the
+        Aspose.PDF for Python via .NET API. The *algorithm* parameter may be passed
+        as a keyword argument after the positional arguments.
         """
         self._ensure_not_disposed()
         self._operation_start()
         try:
+            # Handle KeySize and Algorithm enums for compatibility
+            # Algorithm.AES and Algorithm.RC4 are class attributes with string values
+            # KeySize.x40, x128, x256 are class attributes with integer values
+            if key_size is not None:
+                # KeySize takes precedence for determining encryption strength
+                # Check if algorithm is an Algorithm class attribute (AES or RC4)
+                if algorithm in (Algorithm.AES, Algorithm.RC4):
+                    algo_str = algorithm
+                else:
+                    algo_str = algorithm
+                # Determine the algorithm string based on key_size and algorithm
+                if key_size == KeySize.x40:
+                    algorithm = "RC4-40"
+                elif key_size == KeySize.x128:
+                    if algorithm in (Algorithm.RC4, "RC4"):
+                        algorithm = "RC4"
+                    elif algorithm in (Algorithm.AES, "AES"):
+                        algorithm = "AES-128"
+                    else:
+                        algorithm = "AES-128"
+                elif key_size == KeySize.x256:
+                    algorithm = "AES-256"
+                else:
+                    algorithm = algo_str if isinstance(algo_str, str) else "AES-256"
+            elif algorithm in (Algorithm.AES, Algorithm.RC4):
+                # Algorithm enum provided without KeySize
+                if algorithm == Algorithm.AES:
+                    algorithm = "AES-256"
+                else:  # RC4
+                    algorithm = "RC4"
+
             self.document.encrypt(
                 user_password,
-                owner_password,
+                owner_password or user_password,
                 permissions=permissions,
                 algorithm=algorithm,
             )

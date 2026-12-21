@@ -45,10 +45,12 @@ from .exceptions import (
     UnsupportedFeatureException,
 )
 from .facades import (
+    Algorithm,
     CryptoAlgorithm,
     DocumentPrivilege,
     FormattedText,
     FormEditor,
+    KeySize,
     LineInfo,
     PdfAnnotationEditor,
     PdfBookmarkEditor,
@@ -240,6 +242,7 @@ __all__ = [
     "L2R",
     "R2L",
     "Action",
+    "Algorithm",
     "Annotation",
     "AnnotationCollection",
     "AnnotationFlags",
@@ -316,6 +319,7 @@ __all__ = [
     "ImageStamp",
     "InkAnnotation",
     "JavaScriptAction",
+    "KeySize",
     "LaunchAction",
     "LineAnnotation",
     "LineInfo",
