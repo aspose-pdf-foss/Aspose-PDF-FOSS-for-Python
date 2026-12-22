@@ -152,10 +152,12 @@ def _get_graph_info_dict(graph_info: Any) -> dict[str, Any]:
         result["line_width"] = graph_info.line_width
 
     if graph_info.dash_array is not None:
-        result["dash"] = graph_info.dash_array
-
-    if graph_info.dash_phase is not None:
-        result["dash_phase"] = graph_info.dash_phase
+        if graph_info.dash_phase is not None:
+            result["dash"] = (graph_info.dash_array, graph_info.dash_phase)
+        else:
+            result["dash"] = graph_info.dash_array
+    elif graph_info.dash_phase is not None:
+        result["dash"] = ([], graph_info.dash_phase)
 
     return result
 

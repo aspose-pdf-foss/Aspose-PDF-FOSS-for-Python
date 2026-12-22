@@ -344,6 +344,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `_get_graph_info_dict` now combines `dash_array` and `dash_phase` into a tuple `(dash_array, dash_phase)` when both are set, instead of passing `dash_phase` as a separate keyword argument. This fixes `TypeError: SimplePdf.draw_path_on_page() got an unexpected keyword argument 'dash_phase'` when drawing lines with a dash pattern and phase, matching Aspose.PDF for Python via .NET's API where code like `line.graph_info.dash_array = [0, 1, 0]; line.graph_info.dash_phase = 1` now runs without error.
+
 - Removed debug print() statements from `src/aspose_pdf/engine/imposition.py`. Library code should not print to stdout or stderr; validation results are now returned through exceptions only.
 - `TextState.font` setter now checks `value.has_font_data` before setting `owner.font`. This prevents `FontEmbeddingException` when using `FontRepository.find_font()` with standard fonts (like Arial) that have no backing file data on the system. The fix allows such fonts to use the standard font rendering path instead of trying to embed them.
 - `Document.encrypt()` now accepts `None` or an empty string for `user_password` to create owner-password-only encrypted documents. Previously, passing `None` raised `AttributeError: 'NoneType' object has no attribute 'encode'` even though the documentation stated that owner-password-only documents are supported. The fix updates the encrypt method to treat `None` or empty user_password as an empty string for encryption key derivation, and updates all encryption utility functions to handle `None` passwords. This allows creating PDFs that can be opened with only the owner password, matching the documented behavior.
