@@ -699,6 +699,18 @@ class Document:
         self.viewer_preferences.direction = value
 
     @property
+    def display_doc_title(self) -> bool:
+        """Title the window with the document's ``/Title``, not its file name.
+
+        This is a compatibility alias for :attr:`viewer_preferences.display_doc_title`.
+        """
+        return self.viewer_preferences.display_doc_title
+
+    @display_doc_title.setter
+    def display_doc_title(self, value: bool) -> None:
+        self.viewer_preferences.display_doc_title = value
+
+    @property
     def form(self) -> Form:
         """Get the interactive form of the document."""
         self._ensure_not_disposed()

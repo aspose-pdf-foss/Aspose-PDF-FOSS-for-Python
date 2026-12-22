@@ -586,3 +586,36 @@ def test_Document_direction_is_an_alias_for_viewer_preferences():
     loaded.direction = Direction.R2L
     reopened_loaded = _reloaded(loaded)
     assert reopened_loaded.direction is Direction.R2L
+
+
+def test_Document_display_doc_title_is_an_alias_for_viewer_preferences():
+    """Document.display_doc_title is a compatibility alias for viewer_preferences.display_doc_title."""
+    document = _pages()
+
+    # Reading from Document.display_doc_title should match viewer_preferences.display_doc_title
+    assert document.display_doc_title == document.viewer_preferences.display_doc_title
+
+    # Setting Document.display_doc_title should update viewer_preferences.display_doc_title
+    document.display_doc_title = True
+    assert document.viewer_preferences.display_doc_title is True
+    assert document.display_doc_title is True
+
+    # Setting viewer_preferences.display_doc_title should be visible via Document.display_doc_title
+    document.viewer_preferences.display_doc_title = False
+    assert document.display_doc_title is False
+    assert document.viewer_preferences.display_doc_title is False
+
+    # The value should persist after saving and reloading
+    reopened = _reloaded(document)
+    assert reopened.display_doc_title is False
+    assert reopened.viewer_preferences.display_doc_title is False
+
+    # Test on a document loaded from file
+    loaded = Document("tests/fixtures_4pages.pdf")
+    assert isinstance(loaded.display_doc_title, bool)
+    assert loaded.display_doc_title == loaded.viewer_preferences.display_doc_title
+
+    # Set and verify round-trip
+    loaded.display_doc_title = True
+    reopened_loaded = _reloaded(loaded)
+    assert reopened_loaded.display_doc_title is True
