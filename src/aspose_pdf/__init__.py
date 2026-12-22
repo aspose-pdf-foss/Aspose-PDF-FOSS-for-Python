@@ -32,7 +32,7 @@ from .artifacts import BackgroundArtifact
 from .attachments import AF_RELATIONSHIPS, FileSpecification
 from .auto_links import AutoLinkResult
 from .block_extraction import ExtractedBlock
-from .color import Color
+from .color import Color, Point
 from .comparison import ChangeType, ContentChange, DocumentComparison
 from .destinations import NamedDestinationCollection
 from .document import Document
@@ -387,6 +387,7 @@ __all__ = [
     "Permissions",
     "Plugin",
     "PluginOptions",
+    "Point",
     "PolyLineAnnotation",
     "PolygonAnnotation",
     "PopupAnnotation",

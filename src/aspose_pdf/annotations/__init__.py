@@ -1462,6 +1462,122 @@ class LineAnnotation(_ShapeAnnotation):
 
     __slots__ = ()
 
+    def __init__(
+        self,
+        page: Page,
+        rect_or_index: int | tuple[float, float, float, float] | None = None,
+        start_or_data: Any = None,
+        end_or_ref: Any = None,
+        data: dict[str, Any] | None = None,
+        ref: Any = None,
+    ) -> None:
+        """Initialize a line annotation.
+
+        For Aspose.PDF for Python via .NET compatibility, this constructor accepts
+        ``LineAnnotation(page, rect, start, end)`` and creates a new line annotation
+        object without adding it to the page. The caller is responsible for adding it
+        via ``page.annotations.append(annotation)`` or similar.
+
+        Parameters
+        ----------
+        page : Page
+            The page on which the annotation will be added (Aspose.NET style), or
+            the page containing an existing annotation (internal style).
+        rect_or_index : int or tuple or None, optional
+            When an int, it's the annotation index (internal style).
+            When a tuple, it's the rectangle ``(x0, y0, x1, y1)`` for the line
+            (Aspose.NET style), and a new annotation is created.
+            When None, data must be provided (internal style).
+        start_or_data : Point, tuple, or dict, optional
+            For Aspose.NET style: the start point of the line.
+            For internal style: the annotation data dictionary.
+        end_or_ref : Point, tuple, or Any, optional
+            For Aspose.NET style: the end point of the line.
+            For internal style: the PDF object reference.
+        data : dict or None, optional
+            Annotation data dictionary (internal style, when rect_or_index is None).
+        ref : Any, optional
+            PDF object reference (internal style, when rect_or_index is None).
+        """
+        from aspose_pdf.color import Point
+        from aspose_pdf.forms import Rectangle
+
+        # Detect internal style: rect_or_index is an int means we're wrapping an existing annotation
+        if isinstance(rect_or_index, int):
+            # Internal style: LineAnnotation(page, index, data, ref)
+            # The 3rd and 4th args are data and ref
+            super().__init__(page, rect_or_index, start_or_data if start_or_data is not None else {}, end_or_ref)
+            return
+
+        # Aspose.NET style: LineAnnotation(page, rect, start, end)
+        # rect_or_index is a tuple, Rectangle, or None
+        if isinstance(rect_or_index, (tuple, Rectangle)):
+            # Convert Rectangle to tuple if needed
+            if isinstance(rect_or_index, Rectangle):
+                rect = rect_or_index.to_tuple()
+            else:
+                rect = tuple(float(v) for v in rect_or_index)
+            # Convert start and end points to numbers
+            if isinstance(start_or_data, Point):
+                start_or_data = (start_or_data.x, start_or_data.y)
+            if isinstance(end_or_ref, Point):
+                end_or_ref = (end_or_ref.x, end_or_ref.y)
+            # Create the annotation with the specified parameters
+            object.__setattr__(self, "_page", page)
+            object.__setattr__(self, "_index", -1)  # Sentinel: annotation not yet on page
+            object.__setattr__(self, "_data", {})
+            object.__setattr__(self, "_ref", None)
+            # Set the line properties directly in _data (no _update since _index is -1)
+            points = _numbers([start_or_data, end_or_ref], "A line")
+            if len(points) != 4:
+                from aspose_pdf.exceptions import PdfValidationException
+
+                raise PdfValidationException("A line is two points.")
+            self._data["L"] = points
+            # Compute bounding rectangle if not provided
+            if rect is not None:
+                self._data["Rect"] = tuple(float(v) for v in rect)
+            return
+
+        # If rect_or_index is None, use data and ref (internal style without index)
+        object.__setattr__(self, "_page", page)
+        object.__setattr__(self, "_index", None)
+        object.__setattr__(self, "_data", data if data is not None else {})
+        object.__setattr__(self, "_ref", ref)
+
+    def _update(self, **changes: Any) -> None:
+        """Update annotation properties. For Aspose.NET-style annotations not yet on a page,
+        store changes directly in _data instead of calling the engine."""
+        if self._index == -1:
+            # Annotation not yet on page - store directly in _data
+            self._data.update(changes)
+        else:
+            # Annotation on page - use normal update flow
+            self._page._document._engine_pdf.update_annotation(
+                self._page._index, self._index, changes
+            )
+            self._sync()
+
+    def set_property(self, name: str, value: Any) -> None:
+        """Set a single type-specific property."""
+        # For annotations not yet on page (Aspose.NET style with _index == -1),
+        # store directly in _data. For annotations on page, use base behavior
+        # which stores in the "Properties" dict.
+        if self._index == -1:
+            self._data[name] = value
+        else:
+            self._update(Properties={name: value})
+
+    def get_property(self, name: str, default: Any = None) -> Any:
+        """Return a single type-specific property value."""
+        # For annotations not yet on page (Aspose.NET style with _index == -1),
+        # properties are stored directly in _data. For annotations on page,
+        # properties may be in the "Properties" dict. Delegate to base class
+        # for annotations on page.
+        if self._index == -1:
+            return self._data.get(name, default)
+        return super().get_property(name, default)
+
     line_endings = property(
         lambda self: tuple(
             str(item) for item in (self.get_property("LE") or ()) if item is not None
