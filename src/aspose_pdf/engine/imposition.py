@@ -279,11 +279,6 @@ def _crop_content(
             # Bottom/top check: mark must be fully below or fully above printable area
             vert_ok = bounds[3] <= area[1] + 1e-6 or bounds[1] >= area[3] - 1e-6
             # Horizontal marks only need to be horizontally outside; vertical marks only need vertically
-            import sys
-            print(f"DEBUG: sheet={sheet_index}, cell=({x},{y},{cell_width},{cell_height}), page=({x0},{y0},{x1},{y1})", file=sys.stderr)
-            print(f"DEBUG: area={area}, x_left={x_left}, x_right={x_right}, y_bottom={y_bottom}, y_top={y_top}", file=sys.stderr)
-            print(f"DEBUG: mark=({a},{b},{c},{d}), horizontal={horizontal}, bounds={bounds}", file=sys.stderr)
-            print(f"DEBUG: horiz_ok={horiz_ok}, vert_ok={vert_ok}", file=sys.stderr)
             if horizontal and not horiz_ok:
                 raise PdfValidationException(
                     "Crop marks do not fit; increase margin or gutter, or reduce mark dimensions"
