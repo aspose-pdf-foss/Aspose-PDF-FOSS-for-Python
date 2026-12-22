@@ -1327,6 +1327,128 @@ def test_create_rubber_stamp_inverted_y_with_aspose_rectangle():
 
 
 # ---------------------------------------------------------------------------
+# create_rubber_stamp with custom appearance (Overload 2)
+# ---------------------------------------------------------------------------
+
+
+def test_create_rubber_stamp_with_appearance_file():
+    """create_rubber_stamp works with an image file as appearance."""
+    import io
+
+    from aspose_pdf import PdfContentEditor
+
+    # Create a simple PNG image for testing
+    # Use a minimal valid PNG (1x1 pixel)
+    minimal_png = bytes([
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,  # PNG signature
+        0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,  # IHDR
+        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,  # 1x1
+        0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
+        0xDE, 0x00, 0x00, 0x00, 0x0C, 0x49, 0x44, 0x41,
+        0x54, 0x08, 0xD7, 0x63, 0xF8, 0xFF, 0xFF, 0x3F,
+        0x00, 0x05, 0xFE, 0x02, 0xFE, 0xDC, 0xCC, 0x59,
+        0xE7, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E,
+        0x44, 0xAE, 0x42, 0x60, 0x82,
+    ])
+
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    # Use Overload 2: (page_number, rect, icon, color, appearance_file)
+    # Pass the image bytes directly
+    annotation = editor.create_rubber_stamp(
+        1,
+        (120, 450, 180, 60),
+        "CustomStamp",
+        Color.green,
+        appearance_file=minimal_png,
+    )
+
+    assert type(annotation).__name__ == "StampAnnotation"
+    # The appearance should be set (has_AP is True when AP is present)
+    # Note: the appearance is stored in the PDF file, not in memory until saved
+    assert annotation.has_appearance is True
+    editor.close()
+
+
+def test_create_rubber_stamp_with_appearance_file_path(tmp_path):
+    """create_rubber_stamp works with a file path as appearance."""
+    import io
+
+    from aspose_pdf import PdfContentEditor
+
+    # Create a simple PNG image for testing
+    minimal_png = bytes([
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+        0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+        0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
+        0xDE, 0x00, 0x00, 0x00, 0x0C, 0x49, 0x44, 0x41,
+        0x54, 0x08, 0xD7, 0x63, 0xF8, 0xFF, 0xFF, 0x3F,
+        0x00, 0x05, 0xFE, 0x02, 0xFE, 0xDC, 0xCC, 0x59,
+        0xE7, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E,
+        0x44, 0xAE, 0x42, 0x60, 0x82,
+    ])
+
+    # Write the image to a file
+    image_path = tmp_path / "test_stamp.png"
+    image_path.write_bytes(minimal_png)
+
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    # Use Overload 2 with file path
+    annotation = editor.create_rubber_stamp(
+        1,
+        (120, 450, 180, 60),
+        "CustomStamp",
+        Color.blue,
+        appearance_file=image_path,
+    )
+
+    assert type(annotation).__name__ == "StampAnnotation"
+    assert annotation.has_appearance is True
+    editor.close()
+
+
+def test_create_rubber_stamp_with_appearance_stream():
+    """create_rubber_stamp works with a binary stream as appearance."""
+    import io
+
+    from aspose_pdf import PdfContentEditor
+
+    # Create a simple PNG image for testing
+    minimal_png = bytes([
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+        0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+        0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
+        0xDE, 0x00, 0x00, 0x00, 0x0C, 0x49, 0x44, 0x41,
+        0x54, 0x08, 0xD7, 0x63, 0xF8, 0xFF, 0xFF, 0x3F,
+        0x00, 0x05, 0xFE, 0x02, 0xFE, 0xDC, 0xCC, 0x59,
+        0xE7, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E,
+        0x44, 0xAE, 0x42, 0x60, 0x82,
+    ])
+
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    # Use Overload 2 with a BytesIO stream
+    stream = io.BytesIO(minimal_png)
+    annotation = editor.create_rubber_stamp(
+        1,
+        (120, 450, 180, 60),
+        "CustomStamp",
+        Color.red,
+        appearance_file=stream,
+    )
+
+    assert type(annotation).__name__ == "StampAnnotation"
+    assert annotation.has_appearance is True
+    editor.close()
+
+
+# ---------------------------------------------------------------------------
 # LineInfo class
 # ---------------------------------------------------------------------------
 

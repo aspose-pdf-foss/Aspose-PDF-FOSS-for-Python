@@ -5008,10 +5008,16 @@ class PdfContentEditor(_BoundFacade):
         page_number: int,
         rect: Any,
         icon: str,
-        contents: str,
+        contents: Any,
         color: Any = None,
+        appearance_file: Any = None,
     ) -> Any:
         """Create a rubber stamp (``Stamp``) annotation on the page.
+
+        This method supports two overloads that mirror Aspose.PDF for Python via .NET:
+
+        **Overload 1: Text-based stamp**
+        ``create_rubber_stamp(page_number, rect, icon, contents, color=None)``
 
         Parameters
         ----------
@@ -5025,8 +5031,28 @@ class PdfContentEditor(_BoundFacade):
             or a custom name. This corresponds to the ``/Name`` entry in the annotation.
         contents : str
             The annotation's contents (``/Contents``), a description or label text.
+            This parameter is used in Overload 1 only; for Overload 2 it is ignored.
         color : Color or tuple or None, optional
             The color for the stamp. When ``None``, the default viewer color is used.
+
+        **Overload 2: Custom appearance from file/stream**
+        ``create_rubber_stamp(page_number, rect, icon, color, appearance_file)``
+
+        Parameters
+        ----------
+        page_number : int
+            1-based page index where the stamp annotation will be placed.
+        rect : tuple[float, float, float, float] or Rectangle
+            The annotation rectangle. Accepts a 4-element tuple (x0, y0, x1, y1)
+            in user space units, or a Rectangle object from aspose.pydrawing.
+        icon : str
+            The stamp icon name (used when no appearance is provided).
+        color : Color or tuple
+            The color for the stamp.
+        appearance_file : str, Path, bytes, or BinaryIO
+            An image file path, raw bytes, or a binary stream. The image is used
+            to create a custom appearance for the stamp. Supported formats depend
+            on the installed image codecs.
 
         Returns
         -------
@@ -5035,7 +5061,7 @@ class PdfContentEditor(_BoundFacade):
 
         Notes
         -----
-        The color argument accepts:
+        When using Overload 1, the color argument accepts:
         - A :class:`~aspose_pdf.Color` instance
         - A tuple of 1 (gray), 3 (RGB), or 4 (CMYK) components in 0..1 or 0..255
         - A hex string ``"#rrggbb"`` or ``"#rgb"``
@@ -5043,11 +5069,24 @@ class PdfContentEditor(_BoundFacade):
 
         Examples
         --------
-        Add an approved stamp::
+        Add a text-based approved stamp::
 
             editor = PdfContentEditor()
             editor.bind_pdf("document.pdf")
             editor.create_rubber_stamp(1, (120, 450, 180, 60), "Approved", "Approved by reviewer", Color.green)
+            editor.save("output.pdf")
+
+        Add a stamp with a custom image appearance::
+
+            editor = PdfContentEditor()
+            editor.bind_pdf("document.pdf")
+            editor.create_rubber_stamp(
+                1,
+                (120, 450, 180, 60),
+                "CustomStamp",
+                Color.blue,
+                "stamp_image.png"
+            )
             editor.save("output.pdf")
         """
         self._ensure_not_disposed()
@@ -5059,19 +5098,119 @@ class PdfContentEditor(_BoundFacade):
 
             # Convert rect to tuple if it's a Rectangle object
             rect_tuple = self._convert_rect_to_tuple(rect)
+            rect_tuple = tuple(float(v) for v in rect_tuple)
 
-            annotation = page.annotations.add_stamp(
-                rect=tuple(float(v) for v in rect_tuple),
-                icon=icon,
-                contents=contents,
-            )
-            # Apply interior color if specified (uses /IC for rubber stamps)
-            # Skip for _Anything dynamic proxy (no real color value)
-            if color is not None:
-                color_type = type(color).__name__
-                if color_type != "_Anything":
-                    annotation.interior_color = color
-            return annotation
+            # Detect which overload is being used based on the type of the 4th and 5th parameters
+            # Overload 1: (page_number, rect, icon, contents: str, color: Color|None)
+            # Overload 2: (page_number, rect, icon, color: Color, appearance_file: str|Path|bytes|BinaryIO)
+            #
+            # The 4th parameter (contents/actual_color) can be:
+            #   - Overload 1: a string (contents)
+            #   - Overload 2: a Color object
+            # The 5th parameter (color/appearance_file) can be:
+            #   - Overload 1: a Color object (optional) or None
+            #   - Overload 2: an appearance file path/bytes/stream (when 6th param)
+            #   - Overload 2: a Color object (4th param), with appearance_file as 6th param
+            #
+            # We use the following logic:
+            # 1. If appearance_file is explicitly provided (not None), use Overload 2
+            # 2. If contents is not a string, use Overload 2 (contents is actually color)
+            # 3. If contents is a string, use Overload 1 (contents is actual contents)
+
+            # Check if appearance_file is explicitly provided as keyword argument
+            if appearance_file is not None:
+                # Overload 2: appearance_file is provided (as keyword or 6th positional)
+                actual_color = contents
+                actual_appearance_file = appearance_file
+                use_appearance = True
+            elif isinstance(contents, str):
+                # Overload 1: contents is a string (the actual contents)
+                actual_color = color
+                actual_appearance_file = None
+                use_appearance = False
+            else:
+                # Overload 2: contents is not a string, so it's actually the color
+                actual_color = contents
+                # The 5th parameter (color) could be:
+                # - The color (for Overload 1 with explicit color)
+                # - An appearance file (if caller passed 5 args without keyword)
+                # We check if color is a file path, bytes, or stream-like
+                # vs a Color object by using isinstance checks
+                from aspose_pdf import Color
+
+                is_color = isinstance(color, Color)
+                is_file_like = isinstance(color, (str, bytes, bytearray)) or hasattr(color, "read")
+
+                if is_file_like and not is_color:
+                    # color is actually an appearance file
+                    actual_appearance_file = color
+                    use_appearance = True
+                else:
+                    # color is actually a color, so this is Overload 1 with explicit color
+                    actual_appearance_file = None
+                    use_appearance = False
+
+            # If appearance_file is provided, create appearance from image
+            if use_appearance:
+                from pathlib import Path
+
+                # Read the image file or stream into bytes
+                if isinstance(actual_appearance_file, (str, Path)):
+                    with open(actual_appearance_file, "rb") as f:
+                        image_bytes = f.read()
+                elif isinstance(actual_appearance_file, (bytes, bytearray)):
+                    image_bytes = bytes(actual_appearance_file)
+                elif hasattr(actual_appearance_file, "read"):
+                    image_bytes = actual_appearance_file.read()
+                    # Reset stream position if it's seekable
+                    if hasattr(actual_appearance_file, "seek"):
+                        try:
+                            actual_appearance_file.seek(0)
+                        except Exception:
+                            pass
+                else:
+                    # Unknown type, treat as error
+                    raise TypeError(
+                        f"appearance_file must be a file path, bytes, or binary stream, got {type(actual_appearance_file).__name__}"
+                    )
+
+                # Add the appearance to the annotation using the appearance parameter
+                annotation = page.annotations.add_stamp(
+                    rect=rect_tuple,
+                    icon=icon,
+                    contents="",
+                    appearance=image_bytes,
+                )
+
+                # Apply color if specified
+                if actual_color is not None:
+                    color_type = type(actual_color).__name__
+                    if color_type != "_Anything":
+                        annotation.interior_color = actual_color
+
+                return annotation
+            else:
+                # Overload 1: text-based stamp
+                # Ensure contents is a string
+                if not isinstance(contents, str):
+                    raise TypeError(
+                        f"contents must be a string when appearance_file is not provided, got {type(contents).__name__}"
+                    )
+
+                annotation = page.annotations.add_stamp(
+                    rect=rect_tuple,
+                    icon=icon,
+                    contents=contents,
+                )
+
+                # Apply interior color if specified
+                if actual_color is not None:
+                    color_type = type(actual_color).__name__
+                    if color_type != "_Anything":
+                        annotation.interior_color = actual_color
+
+                return annotation
+
         except PDF_OPERATION_ERRORS as exc:
             return self._operation_fail(exc)
         except (TypeError, PdfValidationException) as exc:

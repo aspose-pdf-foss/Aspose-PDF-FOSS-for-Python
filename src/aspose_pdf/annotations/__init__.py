@@ -2886,13 +2886,16 @@ class AnnotationCollection:
         title: str | None,
         properties: dict[str, Any],
         extra: dict[str, Any] | None,
+        appearance_normal: bytes | bytearray | None = None,
     ) -> Annotation:
         """One factory's work: fold its named entries into the generic add."""
         merged = {key: value for key, value in properties.items() if value is not None}
         if extra:
             merged.update(extra)
         return self.add(
-            subtype, rect, contents, title=title, properties=merged or None
+            subtype, rect, contents, title=title,
+            properties=merged or None,
+            appearance_normal=appearance_normal,
         )
 
     def add_file_attachment(
@@ -3325,15 +3328,40 @@ class AnnotationCollection:
         title: str | None = None,
         opacity: float | None = None,
         properties: dict[str, Any] | None = None,
+        appearance: bytes | bytearray | None = None,
     ) -> StampAnnotation:
-        """Add a rubber stamp (``Stamp``) named *icon*."""
+        """Add a rubber stamp (``Stamp``) named *icon*.
+
+        Parameters
+        ----------
+        rect : tuple[float, float, float, float]
+            The annotation rectangle.
+        icon : str, optional
+            The stamp icon name. Default is "Draft".
+        contents : str, optional
+            The annotation contents. Default is empty string.
+        title : str | None, optional
+            The annotation title (T entry).
+        opacity : float | None, optional
+            The annotation opacity (CA entry).
+        properties : dict[str, Any] | None, optional
+            Additional properties dictionary.
+        appearance : bytes | bytearray | None, optional
+            An appearance stream (AP/N) to use instead of generating one.
+            When provided, the stamp will use this custom appearance.
+        """
+        props: dict[str, Any] = {"Name": Name(str(icon).lstrip("/")), "CA": opacity}
+        if properties:
+            props.update(properties)
+
         return self._add(  # type: ignore[return-value]
             AnnotationType.STAMP.value,
             rect,
             contents,
             title,
-            {"Name": Name(str(icon).lstrip("/")), "CA": opacity},
-            properties,
+            props,
+            None,
+            appearance_normal=appearance,
         )
 
     def generate_appearances(self, *, force: bool = False) -> int:
