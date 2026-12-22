@@ -4442,6 +4442,10 @@ class Form(_BoundFacade):
     - ``get_field(field_name)``: Returns the field's value as a string.
     - ``fill_field(field_name, field_value)``: Fills a field with a value.
     - ``fill_fields(field_names, field_values, output)``: Fills multiple fields.
+    - ``export_fdf(destination)``: Exports form data to FDF format.
+    - ``export_xfdf(destination)``: Exports form data to XFDF format.
+    - ``import_fdf(source)``: Imports form data from FDF format.
+    - ``import_xfdf(source)``: Imports form data from XFDF format.
     """
 
     _what = "Form"
@@ -4763,6 +4767,151 @@ class Form(_BoundFacade):
         except PDF_OPERATION_ERRORS as exc:
             return self._operation_fail(exc)
         except (TypeError, PdfValidationException) as exc:
+            return self._operation_fail(exc)
+        except Exception as exc:
+            return self._operation_fail(exc)
+
+    def export_fdf(self, destination: Any = None) -> bytes:
+        """The form's data as FDF (ISO 32000-1 12.7.8), written to *destination* if given.
+
+        Every field is listed by its partial name under its parents, with the
+        value the document stores for it. A signature's value is not form data
+        and is left out. *destination* is a path (replaced in one step) or a
+        writable binary stream.
+
+        Parameters
+        ----------
+        destination : str, Path, or BinaryIO, optional
+            The destination file path or stream. If None, the FDF data is
+            returned as bytes without writing to a file.
+
+        Returns
+        -------
+        bytes
+            The FDF data, or the number of bytes written if destination is given.
+
+        Raises
+        ------
+        AsposePdfException
+            If the facade is disposed or no document is bound.
+        """
+        self._ensure_not_disposed()
+        self._operation_start()
+
+        try:
+            if self._document is None:
+                return self._operation_fail(
+                    AsposePdfException("No document is bound; call bind_pdf first")
+                )
+
+            return self._document.form.export_fdf(destination)
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+        except Exception as exc:
+            return self._operation_fail(exc)
+
+    def export_xfdf(self, destination: Any = None) -> bytes:
+        """The form's data as XFDF (ISO 19444-1), written to *destination* if given.
+
+        See :meth:`export_fdf`.
+
+        Parameters
+        ----------
+        destination : str, Path, or BinaryIO, optional
+            The destination file path or stream. If None, the XFDF data is
+            returned as bytes without writing to a file.
+
+        Returns
+        -------
+        bytes
+            The XFDF data, or the number of bytes written if destination is given.
+
+        Raises
+        ------
+        AsposePdfException
+            If the facade is disposed or no document is bound.
+        """
+        self._ensure_not_disposed()
+        self._operation_start()
+
+        try:
+            if self._document is None:
+                return self._operation_fail(
+                    AsposePdfException("No document is bound; call bind_pdf first")
+                )
+
+            return self._document.form.export_xfdf(destination)
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+        except Exception as exc:
+            return self._operation_fail(exc)
+
+    def import_fdf(self, source: Any) -> list[str]:
+        """Fill the form from FDF data and return the names of the fields it named.
+
+        Each value is set as :attr:`Field.value` sets it, redrawing the field.
+        Fields the document does not have are skipped, and a signature field's
+        value is never imported. *source* is a path, bytes or a readable binary stream.
+
+        Parameters
+        ----------
+        source : str, Path, bytes, or BinaryIO
+            The FDF data source - a file path, bytes, or a readable binary stream.
+
+        Returns
+        -------
+        list[str]
+            A list of field names that were imported.
+
+        Raises
+        ------
+        AsposePdfException
+            If the facade is disposed or no document is bound.
+        """
+        self._ensure_not_disposed()
+        self._operation_start()
+
+        try:
+            if self._document is None:
+                return self._operation_fail(
+                    AsposePdfException("No document is bound; call bind_pdf first")
+                )
+
+            return self._document.form.import_fdf(source)
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+        except Exception as exc:
+            return self._operation_fail(exc)
+
+    def import_xfdf(self, source: Any) -> list[str]:
+        """Fill the form from XFDF data; see :meth:`import_fdf`.
+
+        Parameters
+        ----------
+        source : str, Path, bytes, or BinaryIO
+            The XFDF data source - a file path, bytes, or a readable binary stream.
+
+        Returns
+        -------
+        list[str]
+            A list of field names that were imported.
+
+        Raises
+        ------
+        AsposePdfException
+            If the facade is disposed or no document is bound.
+        """
+        self._ensure_not_disposed()
+        self._operation_start()
+
+        try:
+            if self._document is None:
+                return self._operation_fail(
+                    AsposePdfException("No document is bound; call bind_pdf first")
+                )
+
+            return self._document.form.import_xfdf(source)
+        except PDF_OPERATION_ERRORS as exc:
             return self._operation_fail(exc)
         except Exception as exc:
             return self._operation_fail(exc)

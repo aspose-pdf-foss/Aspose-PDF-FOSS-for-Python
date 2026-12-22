@@ -465,3 +465,104 @@ def test_xfdf_streaming_reader_keeps_field_order_and_direct_value_text():
         ("parent", "first", {}),
         ("parent.child", "A&B", {}),
     ]
+
+
+# --- facade Form tests --------------------------------------------------------------------------
+
+
+def test_facade_form_export_fdf(tmp_path):
+    """Test that facades.Form.export_fdf works like forms.Form.export_fdf."""
+    from aspose_pdf.facades import Form as FacadeForm
+
+    document = _form()
+    # Test with no destination (returns bytes)
+    engine_data = document.form.export_fdf()
+    facade = FacadeForm(document)
+    facade_data = facade.export_fdf()
+    assert facade_data == engine_data
+    assert facade_data.startswith(b"%FDF-1.2\n")
+
+    # Test with path destination
+    facade.export_fdf(tmp_path / "form.fdf")
+    assert (tmp_path / "form.fdf").read_bytes() == engine_data
+
+    # Test with stream destination
+    stream = io.BytesIO()
+    result = facade.export_fdf(stream)
+    assert stream.getvalue() == engine_data
+    assert result == engine_data  # export returns the data bytes
+
+
+def test_facade_form_export_xfdf(tmp_path):
+    """Test that facades.Form.export_xfdf works like forms.Form.export_xfdf."""
+    from aspose_pdf.facades import Form as FacadeForm
+
+    document = _form()
+    # Test with no destination (returns bytes)
+    engine_data = document.form.export_xfdf()
+    facade = FacadeForm(document)
+    facade_data = facade.export_xfdf()
+    assert facade_data == engine_data
+    assert facade_data.startswith(b'<?xml')
+
+    # Test with path destination
+    facade.export_xfdf(tmp_path / "form.xfdf")
+    assert (tmp_path / "form.xfdf").read_bytes() == engine_data
+
+    # Test with stream destination
+    stream = io.BytesIO()
+    result = facade.export_xfdf(stream)
+    assert stream.getvalue() == engine_data
+    assert result == engine_data  # export returns the data bytes
+
+
+def test_facade_form_import_fdf():
+    """Test that facades.Form.import_fdf works like forms.Form.import_fdf."""
+    from aspose_pdf.facades import Form as FacadeForm
+
+    document = _form()
+    engine_data = document.form.export_fdf()
+
+    target = _other()
+    target_facade = FacadeForm(target)
+
+    imported = target_facade.import_fdf(engine_data)
+    assert set(imported) == {"person.name", "person.city", "agree", "size", "colours", "country"}
+
+    # Verify values were set correctly
+    assert _values(target) == SOURCE
+
+
+def test_facade_form_import_xfdf():
+    """Test that facades.Form.import_xfdf works like forms.Form.import_xfdf."""
+    from aspose_pdf.facades import Form as FacadeForm
+
+    document = _form()
+    engine_data = document.form.export_xfdf()
+
+    target = _other()
+    target_facade = FacadeForm(target)
+
+    imported = target_facade.import_xfdf(engine_data)
+    assert set(imported) == {"person.name", "person.city", "agree", "size", "colours", "country"}
+
+    # Verify values were set correctly
+    assert _values(target) == SOURCE
+
+
+def test_facade_form_export_rejects_disposed():
+    """Test that disposed facade raises AsposePdfException."""
+    from aspose_pdf.facades import Form as FacadeForm
+
+    document = _form()
+    facade = FacadeForm(document)
+    facade.dispose()
+
+    with pytest.raises(AsposePdfException, match="disposed"):
+        facade.export_fdf()
+    with pytest.raises(AsposePdfException, match="disposed"):
+        facade.export_xfdf()
+    with pytest.raises(AsposePdfException, match="disposed"):
+        facade.import_fdf(b"dummy")
+    with pytest.raises(AsposePdfException, match="disposed"):
+        facade.import_xfdf(b"dummy")
