@@ -711,6 +711,18 @@ class Document:
         self.viewer_preferences.display_doc_title = value
 
     @property
+    def fit_window(self) -> bool:
+        """Resize the window to the first page.
+
+        This is a compatibility alias for :attr:`viewer_preferences.fit_window`.
+        """
+        return self.viewer_preferences.fit_window
+
+    @fit_window.setter
+    def fit_window(self, value: bool) -> None:
+        self.viewer_preferences.fit_window = value
+
+    @property
     def form(self) -> Form:
         """Get the interactive form of the document."""
         self._ensure_not_disposed()

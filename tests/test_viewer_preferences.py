@@ -509,6 +509,39 @@ def test_document_hide_tool_bar_is_an_alias_for_viewer_preferences():
     assert reopened_loaded.hide_tool_bar is True
 
 
+def test_document_fit_window_is_an_alias_for_viewer_preferences():
+    """Document.fit_window is a compatibility alias for viewer_preferences.fit_window."""
+    document = _pages()
+
+    # Reading from Document.fit_window should match viewer_preferences.fit_window
+    assert document.fit_window == document.viewer_preferences.fit_window
+
+    # Setting Document.fit_window should update viewer_preferences.fit_window
+    document.fit_window = True
+    assert document.viewer_preferences.fit_window is True
+    assert document.fit_window is True
+
+    # Setting viewer_preferences.fit_window should be visible via Document.fit_window
+    document.viewer_preferences.fit_window = False
+    assert document.fit_window is False
+    assert document.viewer_preferences.fit_window is False
+
+    # The value should persist after saving and reloading
+    reopened = _reloaded(document)
+    assert reopened.fit_window is False
+    assert reopened.viewer_preferences.fit_window is False
+
+    # Test on a document loaded from file
+    loaded = Document("tests/fixtures_4pages.pdf")
+    assert isinstance(loaded.fit_window, bool)
+    assert loaded.fit_window == loaded.viewer_preferences.fit_window
+
+    # Set and verify round-trip
+    loaded.fit_window = True
+    reopened_loaded = _reloaded(loaded)
+    assert reopened_loaded.fit_window is True
+
+
 def test_Direction_is_accessible_from_aspose_pdf():
     """Direction is exported at package level for API compatibility."""
     from aspose_pdf import L2R, R2L, Direction, ReadingDirection
