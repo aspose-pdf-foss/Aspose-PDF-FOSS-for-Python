@@ -747,6 +747,25 @@ class Document:
         self.viewer_preferences.hide_window_ui = value
 
     @property
+    def non_full_screen_page_mode(self) -> PageMode:
+        """What to show when the document leaves full screen.
+
+        This is a compatibility alias for :attr:`viewer_preferences.non_full_screen_page_mode`.
+        """
+        self._ensure_not_disposed()
+
+        return self.viewer_preferences.non_full_screen_page_mode
+
+    @non_full_screen_page_mode.setter
+    def non_full_screen_page_mode(self, value: PageMode | str) -> None:
+        self._ensure_not_disposed()
+        from aspose_pdf.viewer_preferences import PageMode, _member
+
+        self.viewer_preferences.non_full_screen_page_mode = _member(
+            PageMode, value, "non_full_screen_page_mode"
+        )
+
+    @property
     def form(self) -> Form:
         """Get the interactive form of the document."""
         self._ensure_not_disposed()

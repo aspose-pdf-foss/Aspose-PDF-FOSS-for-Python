@@ -729,3 +729,36 @@ def test_document_hide_window_ui_is_an_alias_for_viewer_preferences():
     loaded.hide_window_ui = True
     reopened_loaded = _reloaded(loaded)
     assert reopened_loaded.hide_window_ui is True
+
+
+def test_document_non_full_screen_page_mode_is_an_alias_for_viewer_preferences():
+    """Document.non_full_screen_page_mode is a compatibility alias for viewer_preferences.non_full_screen_page_mode."""
+    document = _pages()
+
+    # Reading from Document.non_full_screen_page_mode should match viewer_preferences.non_full_screen_page_mode
+    assert document.non_full_screen_page_mode == document.viewer_preferences.non_full_screen_page_mode
+
+    # Setting Document.non_full_screen_page_mode should update viewer_preferences.non_full_screen_page_mode
+    document.non_full_screen_page_mode = PageMode.USE_OC
+    assert document.viewer_preferences.non_full_screen_page_mode is PageMode.USE_OC
+    assert document.non_full_screen_page_mode is PageMode.USE_OC
+
+    # Setting viewer_preferences.non_full_screen_page_mode should be visible via Document.non_full_screen_page_mode
+    document.viewer_preferences.non_full_screen_page_mode = PageMode.USE_THUMBS
+    assert document.non_full_screen_page_mode is PageMode.USE_THUMBS
+    assert document.viewer_preferences.non_full_screen_page_mode is PageMode.USE_THUMBS
+
+    # The value should persist after saving and reloading
+    reopened = _reloaded(document)
+    assert reopened.non_full_screen_page_mode is PageMode.USE_THUMBS
+    assert reopened.viewer_preferences.non_full_screen_page_mode is PageMode.USE_THUMBS
+
+    # Test on a document loaded from file
+    loaded = Document("tests/fixtures_4pages.pdf")
+    assert loaded.non_full_screen_page_mode in (PageMode.USE_NONE, PageMode.USE_OUTLINES, PageMode.USE_THUMBS, PageMode.USE_OC)
+    assert loaded.non_full_screen_page_mode == loaded.viewer_preferences.non_full_screen_page_mode
+
+    # Set and verify round-trip
+    loaded.non_full_screen_page_mode = PageMode.USE_OC
+    reopened_loaded = _reloaded(loaded)
+    assert reopened_loaded.non_full_screen_page_mode is PageMode.USE_OC
