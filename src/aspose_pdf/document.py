@@ -723,6 +723,30 @@ class Document:
         self.viewer_preferences.fit_window = value
 
     @property
+    def hide_menubar(self) -> bool:
+        """Hide the viewer's menu bar while the document is open.
+
+        This is a compatibility alias for :attr:`viewer_preferences.hide_menubar`.
+        """
+        return self.viewer_preferences.hide_menubar
+
+    @hide_menubar.setter
+    def hide_menubar(self, value: bool) -> None:
+        self.viewer_preferences.hide_menubar = value
+
+    @property
+    def hide_window_ui(self) -> bool:
+        """Hide everything but the page: no scroll bars, no navigation.
+
+        This is a compatibility alias for :attr:`viewer_preferences.hide_window_ui`.
+        """
+        return self.viewer_preferences.hide_window_ui
+
+    @hide_window_ui.setter
+    def hide_window_ui(self, value: bool) -> None:
+        self.viewer_preferences.hide_window_ui = value
+
+    @property
     def form(self) -> Form:
         """Get the interactive form of the document."""
         self._ensure_not_disposed()

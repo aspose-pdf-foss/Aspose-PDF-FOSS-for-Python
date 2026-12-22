@@ -192,6 +192,17 @@ def test_the_window_is_described_as_the_document_asks():
     assert repr(_pages(1).viewer_preferences) == "ViewerPreferences()"
 
 
+def test_document_hide_menubar_via_viewer_preferences():
+    """Document.hide_menubar is set via viewer_preferences."""
+    document = _pages()
+    document.viewer_preferences.hide_menubar = True
+    document.viewer_preferences.display_doc_title = True
+
+    reopened = _reloaded(document)
+    assert reopened.hide_menubar is True
+    assert reopened.display_doc_title is True
+
+
 def test_reading_and_printing_are_described_too():
     document = _pages()
     preferences = document.viewer_preferences
@@ -652,3 +663,69 @@ def test_Document_display_doc_title_is_an_alias_for_viewer_preferences():
     loaded.display_doc_title = True
     reopened_loaded = _reloaded(loaded)
     assert reopened_loaded.display_doc_title is True
+
+
+def test_document_hide_menubar_is_an_alias_for_viewer_preferences():
+    """Document.hide_menubar is a compatibility alias for viewer_preferences.hide_menubar."""
+    document = _pages()
+
+    # Reading from Document.hide_menubar should match viewer_preferences.hide_menubar
+    assert document.hide_menubar == document.viewer_preferences.hide_menubar
+
+    # Setting Document.hide_menubar should update viewer_preferences.hide_menubar
+    document.hide_menubar = True
+    assert document.viewer_preferences.hide_menubar is True
+    assert document.hide_menubar is True
+
+    # Setting viewer_preferences.hide_menubar should be visible via Document.hide_menubar
+    document.viewer_preferences.hide_menubar = False
+    assert document.hide_menubar is False
+    assert document.viewer_preferences.hide_menubar is False
+
+    # The value should persist after saving and reloading
+    reopened = _reloaded(document)
+    assert reopened.hide_menubar is False
+    assert reopened.viewer_preferences.hide_menubar is False
+
+    # Test on a document loaded from file
+    loaded = Document("tests/fixtures_4pages.pdf")
+    assert isinstance(loaded.hide_menubar, bool)
+    assert loaded.hide_menubar == loaded.viewer_preferences.hide_menubar
+
+    # Set and verify round-trip
+    loaded.hide_menubar = True
+    reopened_loaded = _reloaded(loaded)
+    assert reopened_loaded.hide_menubar is True
+
+
+def test_document_hide_window_ui_is_an_alias_for_viewer_preferences():
+    """Document.hide_window_ui is a compatibility alias for viewer_preferences.hide_window_ui."""
+    document = _pages()
+
+    # Reading from Document.hide_window_ui should match viewer_preferences.hide_window_ui
+    assert document.hide_window_ui == document.viewer_preferences.hide_window_ui
+
+    # Setting Document.hide_window_ui should update viewer_preferences.hide_window_ui
+    document.hide_window_ui = True
+    assert document.viewer_preferences.hide_window_ui is True
+    assert document.hide_window_ui is True
+
+    # Setting viewer_preferences.hide_window_ui should be visible via Document.hide_window_ui
+    document.viewer_preferences.hide_window_ui = False
+    assert document.hide_window_ui is False
+    assert document.viewer_preferences.hide_window_ui is False
+
+    # The value should persist after saving and reloading
+    reopened = _reloaded(document)
+    assert reopened.hide_window_ui is False
+    assert reopened.viewer_preferences.hide_window_ui is False
+
+    # Test on a document loaded from file
+    loaded = Document("tests/fixtures_4pages.pdf")
+    assert isinstance(loaded.hide_window_ui, bool)
+    assert loaded.hide_window_ui == loaded.viewer_preferences.hide_window_ui
+
+    # Set and verify round-trip
+    loaded.hide_window_ui = True
+    reopened_loaded = _reloaded(loaded)
+    assert reopened_loaded.hide_window_ui is True
