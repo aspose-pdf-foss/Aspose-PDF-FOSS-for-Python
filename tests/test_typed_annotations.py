@@ -297,6 +297,50 @@ def test_a_line_knows_where_it_runs():
     assert reloaded.end == (30.0, 40.0)
 
 
+def test_line_annotation_has_starting_property():
+    """Verify starting property exists and is accessible."""
+    _, page = _page()
+    line = page.annotations.add_line((50, 260), (340, 280))
+    assert hasattr(line, "starting")
+    assert "starting" in dir(line)
+
+
+def test_line_annotation_starting_returns_point():
+    """Verify starting returns a Point object with x and y attributes."""
+    from aspose_pdf.color import Point
+
+    _, page = _page()
+    line = page.annotations.add_line((50, 260), (340, 280))
+    starting = line.starting
+    assert isinstance(starting, Point)
+    assert starting.x == 50.0
+    assert starting.y == 260.0
+
+
+def test_line_annotation_starting_setter():
+    """Verify starting setter updates the line start point."""
+    document, page = _page()
+    line = page.annotations.add_line((50, 260), (340, 280))
+    from aspose_pdf.color import Point
+
+    line.starting = Point(100, 200)
+    assert line.starting.x == 100.0
+    assert line.starting.y == 200.0
+    assert line.start == (100.0, 200.0)
+    reloaded = _roundtrip(document).pages[1].annotations[0]
+    assert reloaded.start == (100.0, 200.0)
+
+
+def test_line_annotation_starting_empty_line():
+    """Verify starting returns default Point for empty line."""
+    _, page = _page()
+    line = page.annotations.add_line((50, 260), (340, 280))
+    # Clear the line points
+    line.set_line((0, 0), (0, 0))
+    assert line.starting.x == 0.0
+    assert line.starting.y == 0.0
+
+
 def test_a_line_gets_a_rectangle_that_holds_it():
     # 12.5.2: the annotation rectangle has to contain what the annotation draws,
     # and a stroke needs room for its width plus what an arrow head reaches past.
@@ -1349,6 +1393,40 @@ def test_polyline_has_starting_style_property():
     assert hasattr(polyline, "starting_style")
     polyline.starting_style = "Square"
     assert polyline.starting_style == "Square"
+
+
+def test_polyline_has_starting_property():
+    """Verify PolyLineAnnotation has starting property."""
+    _, page = _page()
+    polyline = page.annotations.add_polyline([(10, 10), (100, 10)])
+    assert hasattr(polyline, "starting")
+    assert "starting" in dir(polyline)
+
+
+def test_polyline_starting_returns_point():
+    """Verify PolyLineAnnotation starting returns a Point object."""
+    from aspose_pdf.color import Point
+
+    _, page = _page()
+    polyline = page.annotations.add_polyline([(10, 10), (100, 10)])
+    starting = polyline.starting
+    assert isinstance(starting, Point)
+    assert starting.x == 10.0
+    assert starting.y == 10.0
+
+
+def test_polyline_starting_setter():
+    """Verify PolyLineAnnotation starting setter updates first vertex."""
+    document, page = _page()
+    polyline = page.annotations.add_polyline([(10, 10), (100, 10)])
+    from aspose_pdf.color import Point
+
+    polyline.starting = Point(50, 60)
+    assert polyline.starting.x == 50.0
+    assert polyline.starting.y == 60.0
+    assert polyline.vertices[0] == (50.0, 60.0)
+    reloaded = _roundtrip(document).pages[1].annotations[0]
+    assert reloaded.vertices[0] == (50.0, 60.0)
 
 
 def test_page_stamp_count_property_exists():

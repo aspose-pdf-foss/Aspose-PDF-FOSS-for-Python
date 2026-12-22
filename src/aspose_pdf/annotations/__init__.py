@@ -21,6 +21,8 @@ from collections.abc import Iterable, Iterator
 from enum import Enum, IntFlag
 from typing import TYPE_CHECKING, Any
 
+# Import Point for runtime use in class definitions
+from aspose_pdf.color import Point
 from aspose_pdf.engine.cos import AnnotationName as Name
 from aspose_pdf.exceptions import AsposePdfException
 
@@ -1457,6 +1459,72 @@ class CaretAnnotation(MarkupAnnotation):
         self.set_property("Sym", Name(str(value).lstrip("/")))
 
 
+class _LineAnnotationPoint(Point):
+    """A live-view Point for LineAnnotation start/end points.
+
+    This class provides in-place mutation support: modifying x or y
+    attributes updates the underlying annotation's /L entry.
+    """
+
+    __slots__ = ("_annotation", "_index")
+
+    def __init__(self, annotation: LineAnnotation, index: int) -> None:
+        # Don't call super().__init__() - we store data in _annotation
+        self._annotation = annotation
+        self._index = index
+
+    @property
+    def x(self) -> float:
+        """The x coordinate of the point."""
+        points = self._annotation._line_points()
+        if points and len(points) > self._index:
+            return points[self._index][0]
+        return 0.0
+
+    @x.setter
+    def x(self, value: float) -> None:
+        """Set the x coordinate of the point."""
+        points = self._annotation._line_points()
+        if points:
+            new_points = list(points)
+            new_points[self._index] = (value, new_points[self._index][1])
+            # Reconstruct the flat list for /L
+            flat = []
+            for p in new_points:
+                flat.extend(p)
+            self._annotation.set_property("L", flat)
+        else:
+            # Default y value if no existing points
+            self._annotation.set_property("L", [value, 0.0])
+
+    @property
+    def y(self) -> float:
+        """The y coordinate of the point."""
+        points = self._annotation._line_points()
+        if points and len(points) > self._index:
+            return points[self._index][1]
+        return 0.0
+
+    @y.setter
+    def y(self, value: float) -> None:
+        """Set the y coordinate of the point."""
+        points = self._annotation._line_points()
+        if points:
+            new_points = list(points)
+            new_points[self._index] = (new_points[self._index][0], value)
+            # Reconstruct the flat list for /L
+            flat = []
+            for p in new_points:
+                flat.extend(p)
+            self._annotation.set_property("L", flat)
+        else:
+            # Default x value if no existing points
+            self._annotation.set_property("L", [0.0, value])
+
+    def __repr__(self) -> str:
+        return f"Point(x={self.x}, y={self.y})"
+
+
 class LineAnnotation(_ShapeAnnotation):
     """A single line between two points (``Line``)."""
 
@@ -1543,14 +1611,26 @@ class LineAnnotation(_ShapeAnnotation):
         object.__setattr__(self, "_page", page)
         object.__setattr__(self, "_index", None)
         object.__setattr__(self, "_data", data if data is not None else {})
+        # Set the subtype for new annotations (Aspose.NET style)
+        if data is None:
+            object.__setattr__(self, "_data", {"Subtype": "Line"})
         object.__setattr__(self, "_ref", ref)
 
     def _update(self, **changes: Any) -> None:
         """Update annotation properties. For Aspose.NET-style annotations not yet on a page,
         store changes directly in _data instead of calling the engine."""
-        if self._index == -1:
+        if self._index == -1 or self._index is None:
             # Annotation not yet on page - store directly in _data
-            self._data.update(changes)
+            # Handle the "Properties" special case: store type-specific entries
+            # in _data["Properties"], not at the top level of _data
+            for key, value in changes.items():
+                if key == "Properties":
+                    # Merge properties dict
+                    if "Properties" not in self._data:
+                        self._data["Properties"] = {}
+                    self._data["Properties"].update(value)
+                else:
+                    self._data[key] = value
         else:
             # Annotation on page - use normal update flow
             self._page._document._engine_pdf.update_annotation(
@@ -1560,22 +1640,24 @@ class LineAnnotation(_ShapeAnnotation):
 
     def set_property(self, name: str, value: Any) -> None:
         """Set a single type-specific property."""
-        # For annotations not yet on page (Aspose.NET style with _index == -1),
-        # store directly in _data. For annotations on page, use base behavior
+        # For annotations not yet on page (Aspose.NET style with _index == -1 or _index is None),
+        # store in _data["Properties"]. For annotations on page, use base behavior
         # which stores in the "Properties" dict.
-        if self._index == -1:
-            self._data[name] = value
+        if self._index == -1 or self._index is None:
+            if "Properties" not in self._data:
+                self._data["Properties"] = {}
+            self._data["Properties"][name] = value
         else:
             self._update(Properties={name: value})
 
     def get_property(self, name: str, default: Any = None) -> Any:
         """Return a single type-specific property value."""
-        # For annotations not yet on page (Aspose.NET style with _index == -1),
-        # properties are stored directly in _data. For annotations on page,
+        # For annotations not yet on page (Aspose.NET style with _index == -1 or _index is None),
+        # properties are stored in _data["Properties"]. For annotations on page,
         # properties may be in the "Properties" dict. Delegate to base class
         # for annotations on page.
-        if self._index == -1:
-            return self._data.get(name, default)
+        if self._index == -1 or self._index is None:
+            return self._data.get("Properties", {}).get(name, default)
         return super().get_property(name, default)
 
     line_endings = property(
@@ -1726,6 +1808,31 @@ class LineAnnotation(_ShapeAnnotation):
         points = self._line_points()
         return points[1] if len(points) > 1 else None
 
+    @property
+    def starting(self) -> _LineAnnotationPoint:
+        """Starting point of the line (Aspose.PDF for Python via .NET compatibility).
+
+        Returns a Point object with x and y attributes representing the start
+        coordinates of the line. The returned Point is a live view: modifying
+        its x or y attributes updates the line annotation.
+        """
+        return _LineAnnotationPoint(self, 0)
+
+    @starting.setter
+    def starting(self, value: Point) -> None:
+        """Set the starting point of the line.
+
+        Args:
+            value: A Point object with x and y coordinates for the start point.
+        """
+        points = self._line_points()
+        if points:
+            # Guard against missing second point
+            end_point = points[1] if len(points) > 1 else (0.0, 0.0)
+            self.set_line((value.x, value.y), end_point)
+        else:
+            self.set_line((value.x, value.y), (0.0, 0.0))
+
     def _line_points(self) -> list[tuple[float, float]]:
         value = self.get_property("L")
         if not isinstance(value, (list, tuple)):
@@ -1796,6 +1903,100 @@ class PolyLineAnnotation(PolygonAnnotation):
     line_endings = LineAnnotation.line_endings
     starting_style = LineAnnotation.starting_style
     ending_style = LineAnnotation.ending_style
+
+    @property
+    def starting(self) -> PolyLineAnnotationPoint:
+        """Starting point of the polyline (Aspose.PDF for Python via .NET compatibility).
+
+        Returns a Point object with x and y attributes representing the first
+        vertex of the polyline. The returned Point is a live view: modifying
+        its x or y attributes updates the polyline annotation.
+        """
+        return PolyLineAnnotationPoint(self, 0)
+
+    @starting.setter
+    def starting(self, value: Point) -> None:
+        """Set the starting point of the polyline.
+
+        Args:
+            value: A Point object with x and y coordinates for the first vertex.
+        """
+        vertices = self.vertices
+        if vertices:
+            new_vertices = [(value.x, value.y), *list(vertices[1:])]
+            self.vertices = new_vertices
+        else:
+            self.vertices = [(value.x, value.y)]
+
+
+class PolyLineAnnotationPoint(Point):
+    """A live-view Point for PolyLineAnnotation vertices.
+
+    This class provides in-place mutation support: modifying x or y
+    attributes updates the underlying annotation's /Vertices entry.
+    """
+
+    __slots__ = ("_annotation", "_index")
+
+    def __init__(self, annotation: PolyLineAnnotation, index: int) -> None:
+        # Don't call super().__init__() - we store data in _annotation
+        self._annotation = annotation
+        self._index = index
+
+    @property
+    def x(self) -> float:
+        """The x coordinate of the point."""
+        vertices = self._annotation.vertices
+        if vertices and len(vertices) > self._index:
+            return vertices[self._index][0]
+        return 0.0
+
+    @x.setter
+    def x(self, value: float) -> None:
+        """Set the x coordinate of the point."""
+        vertices = self._annotation.vertices
+        if vertices and len(vertices) > self._index:
+            new_vertices = list(vertices)
+            new_vertices[self._index] = (value, new_vertices[self._index][1])
+            self._annotation.vertices = new_vertices
+        elif vertices:
+            # Extend vertices if index is beyond current length
+            new_vertices = list(vertices)
+            while len(new_vertices) <= self._index:
+                new_vertices.append((0.0, 0.0))
+            new_vertices[self._index] = (value, new_vertices[self._index][1])
+            self._annotation.vertices = new_vertices
+        else:
+            self._annotation.vertices = [(value, 0.0)]
+
+    @property
+    def y(self) -> float:
+        """The y coordinate of the point."""
+        vertices = self._annotation.vertices
+        if vertices and len(vertices) > self._index:
+            return vertices[self._index][1]
+        return 0.0
+
+    @y.setter
+    def y(self, value: float) -> None:
+        """Set the y coordinate of the point."""
+        vertices = self._annotation.vertices
+        if vertices and len(vertices) > self._index:
+            new_vertices = list(vertices)
+            new_vertices[self._index] = (new_vertices[self._index][0], value)
+            self._annotation.vertices = new_vertices
+        elif vertices:
+            # Extend vertices if index is beyond current length
+            new_vertices = list(vertices)
+            while len(new_vertices) <= self._index:
+                new_vertices.append((0.0, 0.0))
+            new_vertices[self._index] = (new_vertices[self._index][0], value)
+            self._annotation.vertices = new_vertices
+        else:
+            self._annotation.vertices = [(0.0, value)]
+
+    def __repr__(self) -> str:
+        return f"Point(x={self.x}, y={self.y})"
 
 
 class InkAnnotation(MarkupAnnotation):
