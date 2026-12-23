@@ -684,3 +684,197 @@ class TestFormEditorItems:
         editor = FormEditor()
         editor.items = [("export_a", "display_a"), ("export_b", "display_b")]
         assert editor.items == [("export_a", "display_a"), ("export_b", "display_b")]
+
+
+class TestFormEditorSetFieldLimit:
+    """Test FormEditor.set_field_limit method."""
+
+    def test_set_field_limit_basic(self, tmp_path):
+        """set_field_limit sets max length on text field."""
+        pdf_path = tmp_path / "test.pdf"
+        out_path = tmp_path / "output.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path, out_path)
+        editor.add_field("text", "text_field", 1, 50, 700, 250, 740)
+
+        result = editor.set_field_limit("text_field", 10)
+
+        assert result is True
+        assert editor.save() is True
+
+        with Document(out_path) as doc:
+            field = doc.form["text_field"]
+            assert field.max_length == 10
+
+    def test_set_field_limit_on_existing_field(self, tmp_path):
+        """set_field_limit works on existing text field."""
+        pdf_path = tmp_path / "test.pdf"
+        out_path = tmp_path / "output.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.form.add_text_field("existing_field", 1, (50, 700, 250, 740))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path, out_path)
+
+        result = editor.set_field_limit("existing_field", 20)
+
+        assert result is True
+        assert editor.save() is True
+
+        with Document(out_path) as doc:
+            field = doc.form["existing_field"]
+            assert field.max_length == 20
+
+    def test_set_field_limit_nonexistent_field(self, tmp_path):
+        """set_field_limit returns False for nonexistent field."""
+        pdf_path = tmp_path / "test.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path)
+        result = editor.set_field_limit("nonexistent", 10)
+
+        assert result is False
+        assert editor.last_exception is not None
+        assert "not found" in str(editor.last_exception).lower()
+
+    def test_set_field_limit_on_checkbox(self, tmp_path):
+        """set_field_limit returns False for non-text field."""
+        pdf_path = tmp_path / "test.pdf"
+        out_path = tmp_path / "output.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path, out_path)
+        editor.add_field("checkbox", "checkbox_field", 1, 50, 700, 70, 720)
+
+        result = editor.set_field_limit("checkbox_field", 10)
+
+        assert result is False
+        assert editor.last_exception is not None
+        assert "not a text field" in str(editor.last_exception)
+
+    def test_set_field_limit_invalid_field_name_type(self, tmp_path):
+        """set_field_limit returns False for non-string field_name."""
+        pdf_path = tmp_path / "test.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path)
+        result = editor.set_field_limit(123, 10)
+
+        assert result is False
+        assert editor.last_exception is not None
+        assert "field_name must be a string" in str(editor.last_exception)
+
+    def test_set_field_limit_invalid_limit_type(self, tmp_path):
+        """set_field_limit returns False for non-integer limit."""
+        pdf_path = tmp_path / "test.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path)
+        editor.add_field("text", "field", 1, 50, 700, 250, 740)
+
+        result = editor.set_field_limit("field", "10")
+
+        assert result is False
+        assert editor.last_exception is not None
+        assert "field_limit must be an integer or None" in str(editor.last_exception)
+
+    def test_set_field_limit_zero_or_negative(self, tmp_path):
+        """set_field_limit returns False for zero or negative."""
+        pdf_path = tmp_path / "test.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path)
+        editor.add_field("text", "field", 1, 50, 700, 250, 740)
+
+        result = editor.set_field_limit("field", 0)
+        assert result is False
+        assert editor.last_exception is not None
+        assert "positive integer" in str(editor.last_exception)
+
+        result = editor.set_field_limit("field", -5)
+        assert result is False
+        assert editor.last_exception is not None
+        assert "positive integer" in str(editor.last_exception)
+
+    def test_set_field_limit_disposed_raises(self, tmp_path):
+        """set_field_limit raises AsposePdfException for disposed facade."""
+        pdf_path = tmp_path / "test.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path)
+        editor.add_field("text", "field", 1, 50, 700, 250, 740)
+        editor.dispose()
+
+        try:
+            editor.set_field_limit("field", 10)
+            assert False, "Should have raised AsposePdfException"
+        except AsposePdfException as e:
+            assert "disposed" in str(e)
+
+    def test_set_field_limit_none_removes_limit(self, tmp_path):
+        """set_field_limit with None removes the max length limit."""
+        pdf_path = tmp_path / "test.pdf"
+        out_path = tmp_path / "output.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path, out_path)
+        editor.add_field("text", "field", 1, 50, 700, 250, 740)
+        editor.set_field_limit("field", 10)
+
+        result = editor.set_field_limit("field", None)
+
+        assert result is True
+        assert editor.save() is True
+
+        with Document(out_path) as doc:
+            field = doc.form["field"]
+            assert field.max_length is None
+
+    def test_set_field_limit_updates_existing_limit(self, tmp_path):
+        """set_field_limit updates an existing max length limit."""
+        pdf_path = tmp_path / "test.pdf"
+        out_path = tmp_path / "output.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path, out_path)
+        editor.add_field("text", "field", 1, 50, 700, 250, 740)
+        editor.set_field_limit("field", 5)
+
+        result = editor.set_field_limit("field", 15)
+
+        assert result is True
+        assert editor.save() is True
+
+        with Document(out_path) as doc:
+            field = doc.form["field"]
+            assert field.max_length == 15

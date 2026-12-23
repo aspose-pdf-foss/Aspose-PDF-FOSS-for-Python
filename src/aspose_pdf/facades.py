@@ -4032,6 +4032,7 @@ class FormEditor(_BoundFacade):
     - ``save(dest_file)``: Saves changes to a destination file.
     - ``save(dest_stream)``: Saves changes to a destination stream.
     - ``items``: Gets or sets items which will be added to newly created list box or combo box.
+    - ``set_field_limit(field_name, field_limit)``: Sets maximum character count of a text field.
 
     Field types supported: ``text``, ``checkbox``, ``radio``, ``listbox``,
     ``combobox``, ``pushbutton``, ``signature``.
@@ -4442,6 +4443,102 @@ class FormEditor(_BoundFacade):
             return True
 
         except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+
+    def set_field_limit(self, field_name: str, field_limit: int | None) -> bool:
+        """Set maximum character count for a text field.
+
+        Parameters
+        ----------
+        field_name : str
+            The name of the text field.
+        field_limit : int | None
+            The maximum character count. Must be a positive integer.
+            Pass ``None`` to remove the limit.
+
+        Returns
+        -------
+        bool
+            ``True`` on success, ``False`` on failure (check ``last_exception``).
+
+        Raises
+        ------
+        AsposePdfException
+            If the facade is disposed or no document is bound.
+
+        Notes
+        -----
+        This method sets the ``/MaxLen`` entry on the field dictionary, which
+        limits the number of characters a user can type into the text field in
+        a PDF viewer. The limit applies to the decoded Unicode text. To remove
+        the limit, pass ``None``.
+
+        Examples
+        --------
+        >>> editor = FormEditor("document.pdf", "output.pdf")
+        >>> editor.set_field_limit("Last Name", 10)
+        True
+        """
+        self._ensure_not_disposed()
+        self._operation_start()
+        try:
+            if not isinstance(field_name, str):
+                raise TypeError("field_name must be a string")
+            if isinstance(field_limit, bool) or not isinstance(field_limit, (int, type(None))):
+                raise TypeError("field_limit must be an integer or None")
+
+            if field_limit is not None and field_limit < 1:
+                raise PdfValidationException("field_limit must be a positive integer or None")
+
+            # Access the engine to get field map
+            engine = self._document._engine_pdf
+            if engine is None:
+                raise PdfValidationException("No document engine available")
+
+            # Build field map to check field exists and get its dictionary
+            field_map = engine._build_field_map()
+            if field_name not in field_map:
+                raise PdfValidationException(f"Field '{field_name}' not found")
+
+            # Get the field object from the map: (field_ref, field_obj, top_ref)
+            _, field_obj, _ = field_map[field_name]
+
+            # Check if it's a text field
+            from aspose_pdf.engine.cos import PdfName
+            from aspose_pdf.engine.form_fields import field_attribute
+
+            ft = field_attribute(engine, field_obj, "FT")
+            if ft != PdfName("Tx"):
+                raise PdfValidationException(
+                    f"Field '{field_name}' is not a text field (FT={ft})"
+                )
+
+            # Set /MaxLen on the field
+            from aspose_pdf.engine.cos import PdfNumber
+            if field_limit is None:
+                field_obj.mapping.pop(PdfName("MaxLen"), None)
+            else:
+                field_obj.mapping[PdfName("MaxLen")] = PdfNumber(field_limit)
+
+            # Refresh the field appearance to apply the new limit
+            # Guard against missing private method for forward compatibility
+            if hasattr(engine, "_refresh_field_appearance"):
+                from aspose_pdf.engine.cos import PdfDictionary
+                root_ref = engine._cos_doc.trailer.mapping.get(PdfName("Root"))
+                root = engine._resolve(root_ref)
+                if isinstance(root, PdfDictionary):
+                    acroform_ref = root.mapping.get(PdfName("AcroForm"))
+                    acroform = engine._resolve(acroform_ref)
+                    if isinstance(acroform, PdfDictionary):
+                        # Get the top-level field reference for appearance refresh
+                        _, _, top_ref = field_map[field_name]
+                        engine._refresh_field_appearance(top_ref, acroform)
+
+            return True
+
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+        except (TypeError, PdfValidationException) as exc:
             return self._operation_fail(exc)
 
     def save(self, destination: Any = None) -> bool:
