@@ -1057,13 +1057,21 @@ class TextState:
         reads from/writes to the owner's font attribute for synchronization.
         For TextFragment owner, since it doesn't have a font attribute, we
         return None. The font_name is synchronized instead.
+
+        If the owner's font attribute is None (e.g., when a FontDescriptor
+        without backing data was set), returns the internally stored
+        FontDescriptor in _font.
         """
         owner = object.__getattribute__(self, '_owner')
         if owner is not None:
             # TextFragment doesn't have a font attribute, only font_name
             # TextState (used by TextStamp) has a font attribute
             if hasattr(owner, 'font'):
-                return getattr(owner, 'font', None)
+                owner_font = getattr(owner, 'font', None)
+                # If owner.font is None (e.g., font without backing data), fall back to self._font
+                if owner_font is not None:
+                    return owner_font
+                return object.__getattribute__(self, '_font')
             return None
         return object.__getattribute__(self, '_font')
 

@@ -346,6 +346,7 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `TextState.font` getter now falls back to `self._font` when `owner.font` is None. This fixes `AssertionError: assert None == FontDescriptor(...)` when setting a `FontDescriptor` without backing data (e.g., standard fonts like Helvetica from the registry) on `TextState.font`. The getter now correctly returns the stored descriptor for the test assertion while keeping `stamp.font` as None to allow the standard font rendering path.
 - `_get_graph_info_dict` now combines `dash_array` and `dash_phase` into a tuple `(dash_array, dash_phase)` when both are set, instead of passing `dash_phase` as a separate keyword argument. This fixes `TypeError: SimplePdf.draw_path_on_page() got an unexpected keyword argument 'dash_phase'` when drawing lines with a dash pattern and phase, matching Aspose.PDF for Python via .NET's API where code like `line.graph_info.dash_array = [0, 1, 0]; line.graph_info.dash_phase = 1` now runs without error.
 
 - Removed debug print() statements from `src/aspose_pdf/engine/imposition.py`. Library code should not print to stdout or stderr; validation results are now returned through exceptions only.
