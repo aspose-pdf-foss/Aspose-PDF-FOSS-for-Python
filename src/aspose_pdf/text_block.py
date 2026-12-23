@@ -39,6 +39,7 @@ if TYPE_CHECKING:
     from aspose_pdf.pages import Page
 
 from aspose_pdf.exceptions import PdfValidationException
+from aspose_pdf.page_size import PageSize
 from aspose_pdf.tables import BorderInfo
 
 __all__ = ["FloatingBox", "MarginInfo", "PageInfo", "Paragraph", "TextBlock"]
@@ -448,30 +449,187 @@ class PageInfo:
 
     This class provides page dimensions and margin information for compatibility
     with Aspose.PDF for Python via .NET's page.page_info API.
+
+    When initialized with a Page, it reads dimensions and rotation from that page.
+    When initialized without a page (for document-level settings), it uses stored
+    values for width, height, and is_landscape.
     """
 
-    __slots__ = ("_margin", "_page")
+    __slots__ = ("_from_document", "_is_landscape", "_margin", "_page", "_page_size")
 
-    def __init__(self, page: Page) -> None:
-        """Initialize PageInfo with a reference to a Page.
+    def __init__(self, page: Page | None = None) -> None:
+        """Initialize PageInfo.
 
         Args:
-            page: The Page instance to get size and margin information from.
+            page: Optional Page instance. If provided, width/height/is_landscape
+                read from the page. If None, uses stored values (for document-level settings).
         """
         self._page = page
         self._margin: MarginInfo = MarginInfo(0.0, 0.0, 0.0, 0.0)
+        # For document-level settings (when page is None)
+        self._page_size: PageSize | None = None
+        self._is_landscape: bool = False
+        self._from_document: bool = page is None
 
     @property
     def width(self) -> float:
-        """Get the page width in points from the MediaBox."""
-        rect = self._page.rect
-        return abs(rect[2] - rect[0])
+        """Get the page width in points.
+
+        If initialized with a Page, returns the MediaBox width.
+        If initialized without a Page (document-level), returns stored width.
+        """
+        if self._page is not None:
+            rect = self._page.rect
+            return abs(rect[2] - rect[0])
+        if self._page_size is not None:
+            return self._page_size.width
+        # Default to US Letter size if no page size is set
+        return 612.0
+
+    @width.setter
+    def width(self, value: float) -> None:
+        """Set the page width.
+
+        Args:
+            value: Page width in points.
+
+        Raises:
+            TypeError: If value is not a number.
+        """
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise TypeError(f"width must be a number, got {type(value).__name__}")
+        if value != value or value in (float("inf"), float("-inf")):
+            raise TypeError(f"width must be finite, got {value!r}")
+        if self._page is not None:
+            if self._page_size is None:
+                height = abs(self._page.rect[3] - self._page.rect[1])
+                self._page_size = PageSize(value, height)
+            else:
+                self._page_size = PageSize(value, self._page_size.height)
+        else:
+            if self._page_size is None:
+                self._page_size = PageSize(value, 792.0)
+            else:
+                self._page_size = PageSize(value, self._page_size.height)
 
     @property
     def height(self) -> float:
-        """Get the page height in points from the MediaBox."""
-        rect = self._page.rect
-        return abs(rect[3] - rect[1])
+        """Get the page height in points.
+
+        If initialized with a Page, returns the MediaBox height.
+        If initialized without a Page (document-level), returns stored height.
+        """
+        if self._page is not None:
+            rect = self._page.rect
+            return abs(rect[3] - rect[1])
+        if self._page_size is not None:
+            return self._page_size.height
+        # Default to US Letter size if no page size is set
+        return 792.0
+
+    @height.setter
+    def height(self, value: float) -> None:
+        """Set the page height.
+
+        Args:
+            value: Page height in points.
+
+        Raises:
+            TypeError: If value is not a number.
+        """
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise TypeError(f"height must be a number, got {type(value).__name__}")
+        if value != value or value in (float("inf"), float("-inf")):
+            raise TypeError(f"height must be finite, got {value!r}")
+        if self._page is not None:
+            if self._page_size is None:
+                width = abs(self._page.rect[2] - self._page.rect[0])
+                self._page_size = PageSize(width, value)
+            else:
+                self._page_size = PageSize(self._page_size.width, value)
+        else:
+            if self._page_size is None:
+                self._page_size = PageSize(612.0, value)
+            else:
+                self._page_size = PageSize(self._page_size.width, value)
+
+    def clone(self) -> PageInfo:
+        """Create a copy of this PageInfo instance.
+
+        Returns:
+            A new PageInfo instance with the same settings.
+        """
+        new_info = PageInfo(page=None)
+        new_info._page_size = self._page_size
+        new_info._is_landscape = self._is_landscape
+        new_info._margin = MarginInfo(
+            self._margin.left,
+            self._margin.bottom,
+            self._margin.right,
+            self._margin.top
+        )
+        return new_info
+
+    @property
+    def is_landscape(self) -> bool:
+        """Get whether the page is in landscape orientation.
+
+        If initialized with a Page, returns True if rotation is 90 or 270.
+        If initialized without a Page (document-level), returns stored value.
+        """
+        if self._page is not None:
+            rotation = self._page.rotation
+            return rotation in (90, 270)
+        return self._is_landscape
+
+    @is_landscape.setter
+    def is_landscape(self, value: bool) -> None:
+        """Set the page orientation.
+
+        Args:
+            value: True for landscape (90 degree rotation), False for portrait (0 degree rotation).
+
+        Raises:
+            TypeError: If value is not a boolean.
+        """
+        if isinstance(value, bool):
+            if self._page is not None:
+                if value:
+                    self._page.rotation = 90
+                else:
+                    self._page.rotation = 0
+            else:
+                self._is_landscape = value
+        else:
+            raise TypeError(f"is_landscape must be a bool, got {type(value).__name__}")
+
+    @property
+    def any_margin(self) -> float:
+        """Get the minimum margin value across all sides.
+
+        Returns:
+            The smallest margin value (left, bottom, right, or top).
+        """
+        margins = [self._margin.left, self._margin.bottom, self._margin.right, self._margin.top]
+        return min(margins)
+
+    @property
+    def default_text_state(self) -> Any:
+        """Get the default text state for the page.
+
+        Returns:
+            None (default text state).
+        """
+        return None
+
+    @property
+    def pure_height(self) -> float:
+        """Get the page height without margins.
+
+        Returns:
+            The page height minus top and bottom margins.
+        """
+        return self.height - self._margin.top - self._margin.bottom
 
     @property
     def margin(self) -> MarginInfo:

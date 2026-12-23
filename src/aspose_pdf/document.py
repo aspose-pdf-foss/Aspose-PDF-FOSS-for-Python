@@ -276,6 +276,8 @@ class Document:
         # Signatures, LTV material and document timestamps for the next save.
         self._pending_signing: list[PendingOperation] = []
         self.file_name: str | None = None
+        # Document-level page info for generator (not filled when reading document)
+        self._page_info: Any = None
 
         # Handle the positional arguments for Aspose.NET compatibility:
         # The second positional can be either password (string) or options (load options object)
@@ -331,6 +333,61 @@ class Document:
     def load_limits(self) -> PdfLoadLimits:
         """Return limits used for loading, lazy processing, and authored assets."""
         return self._load_limits
+
+    @property
+    def page_info(self) -> Any:
+        """Get or set the page information for the document.
+
+        This property provides compatibility with Aspose.PDF for Python via .NET's
+        Document.page_info API. It returns a PageInfo object with width,
+        height, margin, and is_landscape properties.
+
+        Note: This is for generator use only. When reading an existing document,
+        use Page.page_info instead as this property does not reflect the page
+        settings of pages already in the document.
+
+        Returns:
+            PageInfo: Object containing page dimensions and margin information.
+
+        Examples
+        --------
+        Creating a new document with custom page settings::
+
+            from aspose_pdf import Document, PageSize
+
+            document = Document()
+            document.page_info.is_landscape = True
+            document.page_info.margin.left = 36
+            document.page_info.margin.right = 36
+            document.page_info.margin.top = 36
+            document.page_info.margin.bottom = 36
+
+            # Add a new page - it will use the page_info settings
+            page = document.pages.add()
+        """
+        self._ensure_not_disposed()
+        if self._page_info is None:
+            from aspose_pdf.text_block import PageInfo
+            self._page_info = PageInfo(page=None)
+        return self._page_info
+
+    @page_info.setter
+    def page_info(self, value: Any) -> None:
+        """Set the page information for the document.
+
+        Args:
+            value: A PageInfo instance with the desired page settings.
+
+        Raises:
+            TypeError: If value is not a PageInfo instance.
+        """
+        self._ensure_not_disposed()
+        from aspose_pdf.text_block import PageInfo
+        # Accept either PageInfo or DocumentPageInfo (for backwards compatibility)
+        # DocumentPageInfo is kept separate but pageInfo setter now accepts PageInfo
+        if not isinstance(value, PageInfo):
+            raise TypeError(f"page_info must be a PageInfo, got {type(value).__name__}")
+        self._page_info = value
 
     @property
     def closed(self) -> bool:

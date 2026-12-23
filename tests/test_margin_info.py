@@ -191,3 +191,133 @@ class TestMarginInfoInDocument:
             page = document.pages.add()
             with pytest.raises(TypeError, match="margin must be a MarginInfo"):
                 page.page_info.margin = "invalid"
+
+
+class TestDocumentPageInfo:
+    """Tests for the PageInfo class and Document.page_info property."""
+
+    def test_document_page_info_property_exists(self):
+        """Document.page_info property exists and returns PageInfo."""
+        with Document() as document:
+            assert hasattr(document, "page_info")
+            page_info = document.page_info
+            assert page_info is not None
+
+    def test_document_page_info_returns_page_info(self):
+        """Document.page_info returns PageInfo instance."""
+        with Document() as document:
+            from aspose_pdf.text_block import PageInfo
+            page_info = document.page_info
+            assert isinstance(page_info, PageInfo)
+
+    def test_document_page_info_margin(self):
+        """PageInfo.margin returns MarginInfo instance."""
+        with Document() as document:
+            margin = document.page_info.margin
+            assert isinstance(margin, MarginInfo)
+
+    def test_document_page_info_is_landscape_default_false(self):
+        """PageInfo.is_landscape defaults to False."""
+        with Document() as document:
+            assert document.page_info.is_landscape is False
+
+    def test_document_page_info_is_landscape_setter(self):
+        """PageInfo.is_landscape setter works correctly."""
+        with Document() as document:
+            document.page_info.is_landscape = True
+            assert document.page_info.is_landscape is True
+
+            document.page_info.is_landscape = False
+            assert document.page_info.is_landscape is False
+
+    def test_document_page_info_is_landscape_type_error(self):
+        """PageInfo.is_landscape setter rejects non-bool values."""
+        with Document() as document:
+            with pytest.raises(TypeError, match="is_landscape must be a bool"):
+                document.page_info.is_landscape = "true"
+
+    def test_document_page_info_width_height(self):
+        """PageInfo.width and height return default values."""
+        with Document() as document:
+            # Default is US Letter (612 x 792 points)
+            assert document.page_info.width > 0
+            assert document.page_info.height > 0
+
+    def test_document_page_info_width_height_setter(self):
+        """PageInfo.width and height setters work correctly."""
+        with Document() as document:
+            document.page_info.width = 500
+            document.page_info.height = 600
+            assert document.page_info.width == 500.0
+            assert document.page_info.height == 600.0
+
+    def test_document_page_info_clone(self):
+        """PageInfo.clone creates a copy."""
+        with Document() as document:
+            doc_page_info = document.page_info
+            doc_page_info.is_landscape = True
+            doc_page_info.margin = MarginInfo(36, 18, 36, 18)
+
+            cloned = doc_page_info.clone()
+            assert cloned.is_landscape is True
+            assert cloned.margin.left == 36.0
+            assert cloned.margin.bottom == 18.0
+
+            # Changes to clone don't affect original
+            cloned.is_landscape = False
+            assert doc_page_info.is_landscape is True
+
+    def test_document_page_info_setter(self):
+        """Document.page_info setter accepts PageInfo instance."""
+        with Document() as document:
+            from aspose_pdf.text_block import PageInfo
+            new_info = PageInfo(page=None)
+            new_info.is_landscape = True
+            new_info.margin = MarginInfo(40, 40, 40, 40)
+
+            document.page_info = new_info
+            assert document.page_info.is_landscape is True
+            assert document.page_info.margin.left == 40.0
+
+    def test_document_page_info_setter_type_error(self):
+        """Document.page_info setter rejects non-PageInfo values."""
+        with Document() as document:
+            with pytest.raises(TypeError, match="page_info must be a PageInfo"):
+                document.page_info = "invalid"
+
+    def test_document_page_info_applies_to_new_pages(self):
+        """Document.page_info settings apply to new pages created with pages.add()."""
+        with Document() as document:
+            # Set document page info
+            document.page_info.is_landscape = True
+            document.page_info.margin = MarginInfo(40, 40, 40, 40)
+
+            # Add a new page
+            page = document.pages.add()
+
+            # The new page should have the settings applied
+            # (is_landscape affects page rotation)
+            page_info = page.page_info
+            assert page_info.is_landscape is True
+
+            # Verify margin is applied to the page's CropBox
+            # Default MediaBox: (0, 0, 612, 792)
+            # With 40pt margins: CropBox should be (40, 40, 572, 752)
+            expected_crop = (40.0, 40.0, 572.0, 752.0)
+            assert page.crop_box == expected_crop
+
+    def test_document_page_info_custom_size_applies_to_new_pages(self):
+        """Document.page_info custom size applies to new pages."""
+        with Document() as document:
+            # Set custom page size
+            document.page_info.width = 500
+            document.page_info.height = 700
+
+            # Add a new page
+            page = document.pages.add()
+
+            # The new page should have the custom size
+            page_info = page.page_info
+            # Note: the page_info reflects the actual page size
+            assert page_info.width == 500.0
+            assert page_info.height == 700.0

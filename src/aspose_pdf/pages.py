@@ -3821,7 +3821,36 @@ class PageCollection:
                 self._document._import_pages_from(page._document)
             return None
         if page is None and size is None:
-            self._document._engine_pdf.add_page_break()
+            # Apply document page info settings when creating a new page
+            if self._document._page_info is not None:
+                doc_page_info = self._document._page_info
+                # Determine page size
+                page_width = doc_page_info.width
+                page_height = doc_page_info.height
+                # Determine rotation
+                rotation = 90 if doc_page_info._is_landscape else 0
+                # Create page with specified size (MediaBox)
+                media_box = (0, 0, page_width, page_height)
+                self._document._engine_pdf.add((media_box, b""))
+                # Apply rotation if needed (landscape)
+                if rotation != 0:
+                    page_idx = len(self._document._engine_pdf.pages) - 1
+                    if hasattr(self._document._engine_pdf, "set_page_rotation"):
+                        self._document._engine_pdf.set_page_rotation(page_idx, rotation)
+                # Apply margin by setting crop box
+                # Margin is the distance from MediaBox edge to CropBox edge
+                margin = doc_page_info.margin
+                crop_box = (
+                    media_box[0] + margin.left,
+                    media_box[1] + margin.bottom,
+                    media_box[2] - margin.right,
+                    media_box[3] - margin.top
+                )
+                page_idx = len(self._document._engine_pdf.pages) - 1
+                if hasattr(self._document._engine_pdf, "set_page_crop_box"):
+                    self._document._engine_pdf.set_page_crop_box(page_idx, crop_box)
+            else:
+                self._document._engine_pdf.add_page_break()
         elif page is None:
             self._document._engine_pdf.add((size.as_rect(), b""))
         elif isinstance(page, Page):

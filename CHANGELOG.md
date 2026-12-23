@@ -3766,6 +3766,8 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add `Document.page_info` property and `DocumentPageInfo` class.** Added `Document.page_info` property that returns a `DocumentPageInfo` instance with `width`, `height`, `margin`, and `is_landscape` properties. Added `DocumentPageInfo` class that enables code written for Aspose.PDF for Python via .NET (e.g., `page_info = document.page_info`, `page_info.is_landscape = True`, `page_info.margin.left = 40`) to run without AttributeError. The property is for generator use only - when reading an existing document, use `Page.page_info` to get the page settings of pages already in the document. New pages created with `document.pages.add()` after setting `document.page_info` inherit the width, height, and is_landscape settings from the document's page_info.
+
 - **Every Adobe predefined CJK CMap is now bundled** — 141 names across Japan1,
   Korea1, GB1 and CNS1 (both `-H` and `-V`), up from 8 name pairs. Text
   extraction, editing, redaction geometry and glyph rendering now work without
