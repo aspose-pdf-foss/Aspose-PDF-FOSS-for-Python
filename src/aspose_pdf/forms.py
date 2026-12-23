@@ -2435,6 +2435,20 @@ class Form:
 
         return self._export(to_xfdf, destination)
 
+    def export_xml(self, destination: Any = None) -> bytes:
+        """The form's data as XML, written to *destination* if given.
+
+        Every field is listed by its partial name under its parents, with the
+        value the document stores for it. A signature's value is not form data
+        and is left out. Button field values are also not exported.
+        *destination* is a path (replaced in one step) or a writable binary stream.
+
+        See :meth:`export_fdf`.
+        """
+        from aspose_pdf.engine.form_data import _to_xml
+
+        return self._export(_to_xml, destination)
+
     def import_fdf(self, source: Any) -> list[str]:
         """Fill the form from FDF data and return the names of the fields it named.
 

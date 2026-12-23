@@ -4444,6 +4444,7 @@ class Form(_BoundFacade):
     - ``fill_fields(field_names, field_values, output)``: Fills multiple fields.
     - ``export_fdf(destination)``: Exports form data to FDF format.
     - ``export_xfdf(destination)``: Exports form data to XFDF format.
+    - ``export_xml(destination)``: Exports form data to XML format.
     - ``import_fdf(source)``: Imports form data from FDF format.
     - ``import_xfdf(source)``: Imports form data from XFDF format.
     """
@@ -4841,6 +4842,42 @@ class Form(_BoundFacade):
                 )
 
             return self._document.form.export_xfdf(destination)
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+        except Exception as exc:
+            return self._operation_fail(exc)
+
+    def export_xml(self, destination: Any = None) -> bytes:
+        """The form's data as XML, written to *destination* if given.
+
+        See :meth:`export_fdf`.
+
+        Parameters
+        ----------
+        destination : str, Path, or BinaryIO, optional
+            The destination file path or stream. If None, the XML data is
+            returned as bytes without writing to a file.
+
+        Returns
+        -------
+        bytes
+            The XML data, or the number of bytes written if destination is given.
+
+        Raises
+        ------
+        AsposePdfException
+            If the facade is disposed or no document is bound.
+        """
+        self._ensure_not_disposed()
+        self._operation_start()
+
+        try:
+            if self._document is None:
+                return self._operation_fail(
+                    AsposePdfException("No document is bound; call bind_pdf first")
+                )
+
+            return self._document.form.export_xml(destination)
         except PDF_OPERATION_ERRORS as exc:
             return self._operation_fail(exc)
         except Exception as exc:

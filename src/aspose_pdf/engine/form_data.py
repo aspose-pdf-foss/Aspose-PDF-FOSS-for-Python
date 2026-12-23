@@ -170,6 +170,28 @@ def to_xfdf(pdf: Any) -> bytes:
     return ElementTree.tostring(root, encoding="UTF-8", xml_declaration=True) + b"\n"
 
 
+def _to_xml(pdf: Any) -> bytes:
+    """The document's form data as XML (simpler than XFDF, without namespace).
+
+    Exports form field data to a simple XML format. Button field values are
+    not exported, consistent with FDF/XFDF export.
+    """
+    root = ElementTree.Element("formData")
+
+    def add(parent: ElementTree.Element, node: _Node) -> None:
+        element = ElementTree.SubElement(parent, "field", {"name": node.name})
+        values = node.value.items if isinstance(node.value, PdfArray) else [node.value] if node.value is not None else []
+        for value in values:
+            ElementTree.SubElement(element, "value").text = _text(value)
+        for kid in node.kids:
+            add(element, kid)
+
+    for node in _tree(pdf):
+        add(root, node)
+    ElementTree.indent(root, space="")
+    return ElementTree.tostring(root, encoding="UTF-8", xml_declaration=True) + b"\n"
+
+
 def _text(value: Any) -> str:
     return decode_pdf_text_string(value) if isinstance(value, PdfString) else value.name.lstrip("/")
 

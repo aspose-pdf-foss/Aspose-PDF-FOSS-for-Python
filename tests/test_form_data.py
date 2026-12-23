@@ -516,6 +516,29 @@ def test_facade_form_export_xfdf(tmp_path):
     assert result == engine_data  # export returns the data bytes
 
 
+def test_facade_form_export_xml(tmp_path):
+    """Test that facades.Form.export_xml works like forms.Form.export_xml."""
+    from aspose_pdf.facades import Form as FacadeForm
+
+    document = _form()
+    # Test with no destination (returns bytes)
+    engine_data = document.form.export_xml()
+    facade = FacadeForm(document)
+    facade_data = facade.export_xml()
+    assert facade_data == engine_data
+    assert facade_data.startswith(b'<?xml')
+
+    # Test with path destination
+    facade.export_xml(tmp_path / "form.xml")
+    assert (tmp_path / "form.xml").read_bytes() == engine_data
+
+    # Test with stream destination
+    stream = io.BytesIO()
+    result = facade.export_xml(stream)
+    assert stream.getvalue() == engine_data
+    assert result == engine_data  # export returns the data bytes
+
+
 def test_facade_form_import_fdf():
     """Test that facades.Form.import_fdf works like forms.Form.import_fdf."""
     from aspose_pdf.facades import Form as FacadeForm
@@ -562,6 +585,8 @@ def test_facade_form_export_rejects_disposed():
         facade.export_fdf()
     with pytest.raises(AsposePdfException, match="disposed"):
         facade.export_xfdf()
+    with pytest.raises(AsposePdfException, match="disposed"):
+        facade.export_xml()
     with pytest.raises(AsposePdfException, match="disposed"):
         facade.import_fdf(b"dummy")
     with pytest.raises(AsposePdfException, match="disposed"):
