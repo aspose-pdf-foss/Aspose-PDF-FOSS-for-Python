@@ -1596,6 +1596,101 @@ def test_annotation_type_free_text_annotation():
     assert freetext_anno.annotation_type == AnnotationType.FREE_TEXT
 
 
+def test_free_text_annotation_constructor_with_page_rect_appearance():
+    """Verify FreeTextAnnotation(page, rect, DefaultAppearance) works."""
+    from aspose_pdf.annotations import DefaultAppearance
+    from aspose_pdf.geometry import Rectangle
+    _, page = _page()
+    da = DefaultAppearance("Helv", 12, "#000000")
+    rect = Rectangle(100, 100, 100, 50)
+    # Constructor creates object without adding to page
+    ft = FreeTextAnnotation(page, rect, da)
+    assert ft.annotation_type == AnnotationType.FREE_TEXT
+    # Object is not yet on page - must be added
+    assert len(page.annotations) == 0  # Not added by constructor
+    page.annotations.add(ft)
+    assert len(page.annotations) == 1
+    # The annotation added to the page is a copy - check it has the same data
+    page_ft = page.annotations[0]
+    assert page_ft.annotation_type == AnnotationType.FREE_TEXT
+    assert page_ft.rect == ft.rect
+    assert page_ft.default_appearance == ft.default_appearance
+
+
+def test_free_text_annotation_constructor_with_page_tuple_appearance():
+    """Verify FreeTextAnnotation(page, tuple, DefaultAppearance) works."""
+    from aspose_pdf.annotations import DefaultAppearance
+    _, page = _page()
+    da = DefaultAppearance("Times-Roman", 10, (0.0, 0.0, 0.0))
+    rect = (50, 50, 200, 100)
+    # Constructor creates object without adding to page
+    ft = FreeTextAnnotation(page, rect, da)
+    assert ft.annotation_type == AnnotationType.FREE_TEXT
+    # Object is not yet on page - must be added
+    assert len(page.annotations) == 0  # Not added by constructor
+    page.annotations.add(ft)
+    assert len(page.annotations) == 1
+    # The annotation added to the page is a copy - check it has the same data
+    page_ft = page.annotations[0]
+    assert page_ft.annotation_type == AnnotationType.FREE_TEXT
+    assert page_ft.rect == ft.rect
+
+
+def test_free_text_annotation_constructor_with_document_appearance():
+    """Verify FreeTextAnnotation(document, DefaultAppearance) works."""
+    from aspose_pdf.annotations import DefaultAppearance
+    doc = Document()
+    page = doc.pages.add()
+    da = DefaultAppearance("Helv", 12, None)
+    # Constructor creates object on first page without adding to page
+    ft = FreeTextAnnotation(doc, da)
+    assert ft.annotation_type == AnnotationType.FREE_TEXT
+    # Object is not yet on page - must be added
+    assert len(page.annotations) == 0  # Not added by constructor
+    page.annotations.add(ft)
+    assert len(page.annotations) == 1
+    # The annotation added to the page is a copy - check it has the same data
+    page_ft = page.annotations[0]
+    assert page_ft.annotation_type == AnnotationType.FREE_TEXT
+    assert page_ft.rect == ft.rect
+
+
+def test_free_text_annotation_constructor_missing_appearance_raises():
+    """Verify FreeTextAnnotation raises TypeError when appearance is missing."""
+    from aspose_pdf.geometry import Rectangle
+    _, page = _page()
+    rect = Rectangle(100, 100, 100, 50)
+    with pytest.raises(TypeError, match="appearance argument is required"):
+        FreeTextAnnotation(page, rect)
+
+
+def test_free_text_annotation_constructor_wrong_first_arg_raises():
+    """Verify FreeTextAnnotation raises TypeError for wrong first argument with DefaultAppearance."""
+    from aspose_pdf.annotations import DefaultAppearance
+    _, page = _page()
+    da = DefaultAppearance("Helv", 12, None)
+    with pytest.raises(TypeError, match="First argument must be a Document"):
+        FreeTextAnnotation(page, da)
+
+
+def test_free_text_annotation_constructor_with_contents_and_title():
+    """Verify FreeTextAnnotation supports contents and title kwargs."""
+    from aspose_pdf.annotations import DefaultAppearance
+    from aspose_pdf.geometry import Rectangle
+    _, page = _page()
+    da = DefaultAppearance("Helv", 12, None)
+    rect = Rectangle(100, 100, 100, 50)
+    ft = FreeTextAnnotation(page, rect, da, contents="Test text", title="Test Title")
+    assert ft.annotation_type == AnnotationType.FREE_TEXT
+    assert len(page.annotations) == 0  # Not added by constructor
+    page.annotations.add(ft)
+    assert len(page.annotations) == 1
+    # The annotation added to the page is a copy - check it has the same data
+    page_ft = page.annotations[0]
+    assert page_ft.contents == "Test text"
+    assert page_ft.title == "Test Title"
+
+
 def test_annotation_type_roundtrip_preserves_type():
     """Verify annotation_type is preserved after save/load roundtrip."""
     document, page = _page()

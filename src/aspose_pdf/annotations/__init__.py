@@ -2154,6 +2154,258 @@ class FreeTextAnnotation(MarkupAnnotation):
 
     __slots__ = ()
 
+    def __init__(
+        self,
+        page_or_document: Any,
+        rect_or_appearance: Any,
+        appearance: Any | None = None,
+        ref: Any = None,
+        *,
+        contents: str = "",
+        title: str | None = None,
+    ) -> None:
+        """Initialize a free text annotation.
+
+        This constructor provides compatibility with Aspose.PDF for Python via .NET.
+        It supports two calling forms:
+
+        1. ``FreeTextAnnotation(page, rect, appearance)`` - creates a new free text
+           annotation on the given page with the specified rectangle and appearance.
+        2. ``FreeTextAnnotation(document, appearance)`` - creates a new free text
+           annotation on the first page of the document with default rectangle.
+
+        For internal use, the constructor also accepts the standard form
+        ``FreeTextAnnotation(page, index, data, ref)``.
+
+        Parameters
+        ----------
+        page_or_document : Page or Document
+            The page to add the annotation to (form 1), or the document (form 2).
+        rect_or_appearance : Rectangle or tuple or DefaultAppearance
+            The annotation rectangle (form 1), or the appearance object (form 2).
+        appearance : DefaultAppearance, optional
+            The default appearance object (form 1). Required when rect_or_appearance
+            is a rectangle.
+        contents : str, optional
+            The annotation contents text. Default is empty string.
+        title : str, optional
+            The annotation's title (T entry).
+
+        Raises
+        ------
+        TypeError
+            If the arguments don't match any expected form.
+        """
+        # Reject extra positional arguments for public forms (A4)
+        # Only 3 positional args are allowed: page_or_document, rect_or_appearance, appearance
+        # The 4th positional arg (ref) is only for internal use
+        # Check if ref was provided for public forms (when rect_or_appearance is not an int)
+        if not isinstance(rect_or_appearance, int) and ref is not None:
+            raise TypeError(
+                "FreeTextAnnotation() does not accept 'ref' argument for public forms. "
+                "The 'ref' argument is for internal use only."
+            )
+
+        # Import here to avoid circular imports
+        from aspose_pdf import Document
+        from aspose_pdf.geometry import Rectangle as GeometryRectangle
+
+        # Check if this is the internal form: FreeTextAnnotation(page, index, data, ref)
+        # Index is an int, and rect_or_appearance is not a Rectangle or tuple
+        if isinstance(rect_or_appearance, int):
+            # Internal form: call parent __init__
+            super().__init__(page_or_document, rect_or_appearance, appearance if appearance is not None else {}, ref)
+            return
+
+        # Check if rect_or_appearance is a DefaultAppearance (form 2: document, appearance)
+        if isinstance(rect_or_appearance, DefaultAppearance):
+            # Form 2: FreeTextAnnotation(document, appearance)
+            if not isinstance(page_or_document, Document):
+                raise TypeError(
+                    f"First argument must be a Document for this form, got {type(page_or_document).__name__}"
+                )
+            appearance_obj = rect_or_appearance
+            # Default rectangle: 100x100 at position 50,50
+            rect = (50.0, 50.0, 150.0, 150.0)
+            # Create annotation on the first page
+            page = page_or_document.pages[1]
+        # Check if rect_or_appearance is a Rectangle-like object or tuple (form 1: page, rect, appearance)
+        elif isinstance(rect_or_appearance, GeometryRectangle):
+            # Form 1: FreeTextAnnotation(page, rect, appearance)
+            if appearance is None:
+                raise TypeError(
+                    "appearance argument is required when rect_or_appearance is a Rectangle"
+                )
+            # Convert Rectangle to tuple (geometry.Rectangle: left, bottom, right, top)
+            rect = (
+                rect_or_appearance.left,
+                rect_or_appearance.bottom,
+                rect_or_appearance.right,
+                rect_or_appearance.top,
+            )
+            appearance_obj = appearance
+            page = page_or_document
+        elif isinstance(rect_or_appearance, tuple):
+            # Form 1: FreeTextAnnotation(page, rect, appearance)
+            if appearance is None:
+                raise TypeError(
+                    "appearance argument is required when rect_or_appearance is a tuple"
+                )
+            rect = tuple(float(v) for v in rect_or_appearance)
+            appearance_obj = appearance
+            page = page_or_document
+        else:
+            # Check if rect_or_appearance is an Aspose.PDF .NET proxy Rectangle
+            # Try to extract coordinates using common attribute patterns
+            rect_tuple = None
+            if hasattr(rect_or_appearance, "llx") and hasattr(rect_or_appearance, "lly"):
+                # Aspose.NET style: llx, lly, urx, ury
+                rect_tuple = (
+                    float(rect_or_appearance.llx),
+                    float(rect_or_appearance.lly),
+                    float(rect_or_appearance.urx),
+                    float(rect_or_appearance.ury),
+                )
+            elif hasattr(rect_or_appearance, "left") and hasattr(rect_or_appearance, "right"):
+                # Geometry style: left, bottom, right, top
+                rect_tuple = (
+                    float(rect_or_appearance.left),
+                    float(rect_or_appearance.bottom),
+                    float(rect_or_appearance.right),
+                    float(rect_or_appearance.top),
+                )
+            elif hasattr(rect_or_appearance, "x") and hasattr(rect_or_appearance, "width"):
+                # Forms style: x, y, width, height
+                rect_tuple = (
+                    float(rect_or_appearance.x),
+                    float(rect_or_appearance.y),
+                    float(rect_or_appearance.x + rect_or_appearance.width),
+                    float(rect_or_appearance.y + rect_or_appearance.height),
+                )
+            elif hasattr(rect_or_appearance, "X1") and hasattr(rect_or_appearance, "Y1"):
+                # .NET style: X1, Y1, X2, Y2
+                rect_tuple = (
+                    float(rect_or_appearance.X1),
+                    float(rect_or_appearance.Y1),
+                    float(rect_or_appearance.X2),
+                    float(rect_or_appearance.Y2),
+                )
+
+            if rect_tuple is not None:
+                # Form 1: FreeTextAnnotation(page, rect, appearance)
+                if appearance is None:
+                    raise TypeError(
+                        "appearance argument is required when rect_or_appearance is a Rectangle"
+                    )
+                rect = rect_tuple
+                appearance_obj = appearance
+                page = page_or_document
+            else:
+                # Unknown form - raise TypeError
+                raise TypeError(
+                    f"FreeTextAnnotation() takes 2-3 positional arguments but was given "
+                    f"{2 + (1 if appearance is not None else 0)} arguments with types "
+                    f"{type(page_or_document).__name__}, {type(rect_or_appearance).__name__}"
+                )
+
+        # Validate that page is a Page
+        if not hasattr(page, '_document') or not hasattr(page, 'annotations'):
+            raise TypeError(
+                f"page must be a Page, got {type(page).__name__}"
+            )
+
+        # Convert DefaultAppearance to DA string
+        da_string = self._default_appearance_to_da(appearance_obj)
+
+        # Store the annotation data without adding to page
+        # Set _index = -1 as a sentinel to indicate the annotation is not yet on the page
+        # This follows the pattern used by LineAnnotation
+        annotation_data: dict[str, Any] = {
+            "Subtype": "FreeText",
+            "Rect": tuple(float(v) for v in rect),
+            "Type": "Annot",
+        }
+        if contents:
+            annotation_data["Contents"] = contents
+        if title:
+            annotation_data["T"] = title
+        if da_string:
+            annotation_data["DA"] = da_string
+
+        object.__setattr__(self, "_page", page)
+        object.__setattr__(self, "_index", -1)  # Sentinel: annotation not yet on page
+        object.__setattr__(self, "_data", annotation_data)
+        object.__setattr__(self, "_ref", None)
+
+    def _update(self, **changes: Any) -> None:
+        """Update annotation properties. For Aspose.NET-style annotations not yet on a page,
+        store changes directly in _data instead of calling the engine."""
+        if self._index == -1 or self._index is None:
+            # Annotation not yet on page - store directly in _data
+            # Handle the "Properties" special case: store type-specific entries
+            # in _data["Properties"], not at the top level of _data
+            for key, value in changes.items():
+                if key == "Properties":
+                    # Merge properties dict
+                    if "Properties" not in self._data:
+                        self._data["Properties"] = {}
+                    self._data["Properties"].update(value)
+                else:
+                    self._data[key] = value
+        else:
+            # Annotation on page - use normal update flow
+            super()._update(**changes)
+
+    @staticmethod
+    def _default_appearance_to_da(appearance: DefaultAppearance) -> str | None:
+        """Convert a DefaultAppearance object to a DA string.
+
+        The DA string has the form "/FontName font_size Tf color_space color".
+
+        Parameters
+        ----------
+        appearance : DefaultAppearance
+            The appearance object to convert.
+
+        Returns
+        -------
+        str or None
+            The DA string, or None if the appearance is not fully specified.
+        """
+        if appearance.font_name is None or appearance.font_size is None:
+            return None
+
+        # Build the DA string
+        da = f"/{appearance.font_name} {appearance.font_size} Tf"
+
+        # Add color if specified
+        if appearance.text_color is not None:
+            from aspose_pdf.color import Color
+            from aspose_pdf.engine.content_authoring import normalize_color
+
+            try:
+                if isinstance(appearance.text_color, Color):
+                    components = normalize_color(appearance.text_color.to_rgb())
+                elif isinstance(appearance.text_color, str):
+                    components = normalize_color(appearance.text_color)
+                elif isinstance(appearance.text_color, (tuple, list)):
+                    components = normalize_color(appearance.text_color)
+                else:
+                    components = None
+
+                if components is not None and len(components) in (1, 3, 4):
+                    if len(components) == 1:
+                        da += f" {components[0]} g"
+                    elif len(components) == 3:
+                        da += f" {components[0]} {components[1]} {components[2]} rg"
+                    elif len(components) == 4:
+                        da += f" {components[0]} {components[1]} {components[2]} {components[3]} k"
+            except Exception:
+                # If color conversion fails, skip the color
+                pass
+
+        return da
+
     default_appearance = _text_property(
         "DA",
         """The appearance string the text is set with (``/DA``).
@@ -2585,6 +2837,27 @@ class AnnotationCollection:
             refs = self._page._document._engine_pdf._annotation_refs(self._page._index)
             ref = refs[index] if index < len(refs) else None
         return annotation_cls(self._page, index, data, ref)
+
+    def append(self, annotation: Annotation, consider_rotation: bool = False) -> None:
+        """Add an annotation to the page using append().
+
+        This method provides compatibility with Aspose.PDF for Python via .NET,
+        which uses ``annotations.append(annotation)`` instead of ``annotations.add()``.
+
+        Parameters
+        ----------
+        annotation : Annotation
+            The annotation object to add.
+        consider_rotation : bool, optional
+            Whether to recalculate the rectangle based on this page's rotation.
+            Default is False.
+
+        Returns
+        -------
+        None
+            This method returns None (unlike add() which returns the annotation).
+        """
+        self.add(annotation, consider_rotation)
 
     def add(
         self,
