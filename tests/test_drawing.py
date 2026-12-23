@@ -105,10 +105,25 @@ class TestShape:
         assert isinstance(shape.graph_info, GraphInfo)
 
     def test_shape_text_removed(self):
-        """Test that Shape.text property was removed (was settable but not used)."""
+        """Test that Shape.text property is available (was previously missing)."""
         shape = Shape()
-        # Text property should not exist
-        assert not hasattr(shape, 'text') or shape.__class__.__dict__.get('text') is None
+        # Text property should now exist - this is the fix for the issue
+        assert hasattr(shape, 'text')
+        assert shape.text is None
+
+    def test_shape_text_setter(self):
+        """Test setting text on Shape."""
+        shape = Shape()
+        from aspose_pdf.text import TextFragment
+        text_fragment = TextFragment("Test")
+        shape.text = text_fragment
+        assert shape.text is text_fragment
+
+    def test_shape_text_invalid_type(self):
+        """Test that setting invalid text type raises TypeError."""
+        shape = Shape()
+        with pytest.raises(TypeError):
+            shape.text = "not a text fragment"
 
 
 class TestRectangle:
@@ -135,6 +150,17 @@ class TestRectangle:
         rect = Rectangle(0, 0, 50, 50)
         assert isinstance(rect.graph_info, GraphInfo)
 
+    def test_rectangle_text_property(self):
+        """Test setting and getting text on a Rectangle."""
+        rect = Rectangle(10, 20, 100, 50)
+        assert rect.text is None
+
+        from aspose_pdf.text import TextFragment
+        text_fragment = TextFragment("Rectangle Text")
+        rect.text = text_fragment
+        assert rect.text is text_fragment
+        assert rect.text.text == "Rectangle Text"
+
 
 class TestCircle:
     """Tests for the Circle shape."""
@@ -145,6 +171,17 @@ class TestCircle:
         assert circle.x == 25.0
         assert circle.y == 25.0
         assert circle.radius == 10.0
+
+    def test_circle_text_property(self):
+        """Test setting and getting text on a Circle."""
+        circle = Circle(50, 50, 25)
+        assert circle.text is None
+
+        from aspose_pdf.text import TextFragment
+        text_fragment = TextFragment("Circle Text")
+        circle.text = text_fragment
+        assert circle.text is text_fragment
+        assert circle.text.text == "Circle Text"
 
 
 class TestLine:
@@ -208,6 +245,34 @@ class TestEllipse:
         assert ellipse.y == 25.0
         assert ellipse.width == 40.0
         assert ellipse.height == 20.0
+
+    def test_ellipse_text_property(self):
+        """Test setting and getting text on an Ellipse."""
+        ellipse = Ellipse(50, 50, 100, 50)
+        assert ellipse.text is None
+
+        # Test setting text
+        from aspose_pdf.text import TextFragment
+        text_fragment = TextFragment("Test Text")
+        ellipse.text = text_fragment
+        assert ellipse.text is text_fragment
+        assert ellipse.text.text == "Test Text"
+
+    def test_ellipse_text_property_none(self):
+        """Test setting text to None on an Ellipse."""
+        ellipse = Ellipse(50, 50, 100, 50)
+        from aspose_pdf.text import TextFragment
+        text_fragment = TextFragment("Test")
+        ellipse.text = text_fragment
+        assert ellipse.text is not None
+        ellipse.text = None
+        assert ellipse.text is None
+
+    def test_ellipse_text_invalid_type(self):
+        """Test that setting invalid text type raises TypeError."""
+        ellipse = Ellipse(50, 50, 100, 50)
+        with pytest.raises(TypeError):
+            ellipse.text = "not a text fragment"
 
 
 class TestGraph:
@@ -620,3 +685,53 @@ class TestPageParagraphsTextFragment:
         assert len(absorber.text_fragments) == 1
         frag = absorber.text_fragments[0]
         assert frag.text_state.font_size == 24.0
+
+    def test_graph_ellipse_with_text(self):
+        """Test that an ellipse with text is correctly rendered in the PDF."""
+        document = Document()
+        page = document.pages.add()
+        graph = Graph(200, 200)
+        page.paragraphs.add(graph)
+
+        ellipse = Ellipse(100, 100, 80, 40)
+        ellipse.graph_info.fill_color = Color.green_yellow
+        from aspose_pdf.text import TextFragment
+        text_fragment = TextFragment("Ellipse")
+        text_fragment.text_state.font_size = 14.0
+        ellipse.text = text_fragment
+        graph.shapes.add(ellipse)
+
+        buffer = io.BytesIO()
+        document.save(buffer)
+        buffer.seek(0)
+
+        # Reload and verify the document was saved and text is rendered
+        document2 = Document(buffer)
+        assert len(document2.pages) == 1
+        # Verify the text is actually rendered in the PDF content
+        page_content = document2.pages[1].content
+        assert b"Ellipse" in page_content
+
+    def test_graph_rectangle_with_text(self):
+        """Test that a rectangle with text is correctly rendered in the PDF."""
+        document = Document()
+        page = document.pages.add()
+        graph = Graph(200, 200)
+        page.paragraphs.add(graph)
+
+        rect = Rectangle(50, 50, 100, 60)
+        rect.graph_info.fill_color = Color.blue
+        from aspose_pdf.text import TextFragment
+        text_fragment = TextFragment("Rectangle")
+        rect.text = text_fragment
+        graph.shapes.add(rect)
+
+        buffer = io.BytesIO()
+        document.save(buffer)
+        buffer.seek(0)
+
+        document2 = Document(buffer)
+        assert len(document2.pages) == 1
+        # Verify the text is actually rendered in the PDF content
+        page_content = document2.pages[1].content
+        assert b"Rectangle" in page_content

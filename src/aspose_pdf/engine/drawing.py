@@ -5,6 +5,76 @@ from __future__ import annotations
 from typing import Any
 
 
+def _draw_shape_text(
+    engine: Any,
+    page_index: int,
+    shape: Any,
+    center_x: float,
+    center_y: float,
+) -> None:
+    """Draw text centered inside a shape.
+
+    Args:
+        engine: The PDF engine instance.
+        page_index: The zero-based page index.
+        shape: The shape object with text to draw.
+        center_x: X-coordinate of the center of the shape.
+        center_y: Y-coordinate of the center of the shape.
+    """
+    text_fragment = shape.text
+    if text_fragment is None:
+        return
+
+    # Get text content
+    text = getattr(text_fragment, "text", "")
+    if not text or not str(text).strip():
+        return
+
+    # Get font properties from text_fragment's text_state
+    font_name = None
+    font_size = 12.0
+    text_color = (0.0, 0.0, 0.0)
+
+    text_state = getattr(text_fragment, "text_state", None)
+    if text_state is not None:
+        font_name = getattr(text_state, "font_name", None)
+        font_size = getattr(text_state, "font_size", 12.0) or 12.0
+        # Color can be a Color object or tuple
+        color = getattr(text_state, "color", None)
+        if color is not None:
+            if isinstance(color, tuple) and len(color) == 3:
+                text_color = color
+            # Try to get RGB values from Color object
+            elif hasattr(color, "_red") and hasattr(color, "_green") and hasattr(color, "_blue"):
+                text_color = (
+                    getattr(color, "_red", 0.0) or 0.0,
+                    getattr(color, "_green", 0.0) or 0.0,
+                    getattr(color, "_blue", 0.0) or 0.0,
+                )
+
+    # Normalize color
+    try:
+        from aspose_pdf.engine.content_authoring import normalize_color
+        color = normalize_color(text_color)
+    except Exception:
+        color = (0.0, 0.0, 0.0)
+
+    # Use center of shape for text position (centered)
+    x = center_x
+    y = center_y
+
+    # Add text to page
+    engine.add_text_to_page(
+        page_index,
+        text=str(text),
+        x=float(x),
+        y=float(y),
+        font_name=str(font_name) if font_name else None,
+        font_size=float(font_size),
+        color=color,
+    )
+
+
 def draw_graph_on_page(
     engine: Any,
     page_index: int,
@@ -200,6 +270,12 @@ def _draw_rectangle(
         **graph_info_dict,
     )
 
+    # Draw text if set (centered in rectangle)
+    center_x = x + width / 2
+    center_y = y + height / 2
+    if hasattr(shape, "text") and shape.text is not None:
+        _draw_shape_text(engine, page_index, shape, center_x, center_y)
+
 
 def _draw_circle(
     engine: Any,
@@ -233,6 +309,10 @@ def _draw_circle(
         path,
         **graph_info_dict,
     )
+
+    # Draw text if set (centered in circle)
+    if hasattr(shape, "text") and shape.text is not None:
+        _draw_shape_text(engine, page_index, shape, x, y)
 
 
 def _draw_line(
@@ -270,6 +350,19 @@ def _draw_line(
         **graph_info_dict,
     )
 
+    # Draw text if set (centered on the line)
+    if hasattr(shape, "text") and shape.text is not None:
+        center_x = (x1 + x2) / 2
+        center_y = (y1 + y2) / 2
+        width = abs(x2 - x1)
+        height = abs(y2 - y1)
+        # Ensure minimum size for text visibility
+        if width < 50:
+            width = 50
+        if height < 30:
+            height = 30
+        _draw_shape_text(engine, page_index, shape, center_x, center_y)
+
 
 def _draw_arc(
     engine: Any,
@@ -305,6 +398,10 @@ def _draw_arc(
         path,
         **graph_info_dict,
     )
+
+    # Draw text if set (centered in the arc's bounding area)
+    if hasattr(shape, "text") and shape.text is not None:
+        _draw_shape_text(engine, page_index, shape, x, y)
 
 
 def _draw_curve(
@@ -346,6 +443,13 @@ def _draw_curve(
         **graph_info_dict,
     )
 
+    # Draw text if set (centered in the curve's bounding area)
+    if hasattr(shape, "text") and shape.text is not None:
+        # Calculate approximate bounding box
+        center_x = (x1 + x4) / 2
+        center_y = (y1 + y4) / 2
+        _draw_shape_text(engine, page_index, shape, center_x, center_y)
+
 
 def _draw_ellipse(
     engine: Any,
@@ -380,6 +484,10 @@ def _draw_ellipse(
         path,
         **graph_info_dict,
     )
+
+    # Draw text if set
+    if hasattr(shape, "text") and shape.text is not None:
+        _draw_shape_text(engine, page_index, shape, x, y)
 
 
 def draw_floating_box_on_page(

@@ -172,6 +172,7 @@ class Shape:
 
     Attributes:
         graph_info: Graphical properties to apply when rendering the shape.
+        text: Text to display inside the shape.
     """
 
     def __init__(self) -> None:
@@ -183,6 +184,28 @@ class Shape:
     def graph_info(self) -> GraphInfo:
         """Get the GraphInfo object containing rendering properties."""
         return self._graph_info
+
+    @property
+    def text(self) -> Any:
+        """Get or set the text to display inside the shape.
+
+        Returns:
+            The TextFragment object set for this shape, or None if no text is set.
+        """
+        return self._text
+
+    @text.setter
+    def text(self, value: Any) -> None:
+        """Set the text to display inside the shape.
+
+        Args:
+            value: A TextFragment object containing the text to display.
+        """
+        if value is not None and not hasattr(value, "text"):
+            raise TypeError(
+                f"text must be a TextFragment or None, got {type(value).__name__}"
+            )
+        self._text = value
 
 
 class Rectangle(Shape):
