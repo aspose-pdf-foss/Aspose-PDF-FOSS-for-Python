@@ -1,6 +1,11 @@
 import pytest
 
-from aspose_pdf.images import ImagePlacement, ImagePlacementAbsorber, Rectangle
+from aspose_pdf.images import (
+    ColorType,
+    ImagePlacement,
+    ImagePlacementAbsorber,
+    Rectangle,
+)
 
 
 class DummyPage:
@@ -137,3 +142,88 @@ def test_replace_invalid_image_data_type():
         placement.replace("not bytes")
     with pytest.raises(Exception):
         placement.replace(b"")
+
+
+def test_image_placement_image_property_returns_ximage():
+    """ImagePlacement.image returns an XImage object with color type and name."""
+    placement = ImagePlacement(name="test_img", image_data=b"xxx")
+    ximage = placement.image
+
+    assert ximage is not None
+    assert ximage.get_name_in_collection() == "test_img"
+    assert ximage.get_color_type() == ColorType.RGB  # Default when no metadata
+
+
+def test_image_placement_image_get_color_type_grayscale():
+    """get_color_type returns GRAYSCALE for gray color space."""
+    placement = ImagePlacement(
+        name="gray_img", image_data=b"yyy", meta={"cs_kind": "gray"}
+    )
+    ximage = placement.image
+
+    assert ximage.get_color_type() == ColorType.GRAYSCALE
+
+
+def test_image_placement_image_get_color_type_rgb():
+    """get_color_type returns RGB for rgb color space."""
+    placement = ImagePlacement(
+        name="rgb_img", image_data=b"zzz", meta={"cs_kind": "rgb"}
+    )
+    ximage = placement.image
+
+    assert ximage.get_color_type() == ColorType.RGB
+
+
+def test_image_placement_image_get_color_type_default_rgb():
+    """get_color_type returns RGB when no metadata is available."""
+    placement = ImagePlacement(name="no_meta_img", image_data=b"abc")
+    ximage = placement.image
+
+    assert ximage.get_color_type() == ColorType.RGB
+
+
+def test_image_placement_image_get_alternative_text_empty_when_no_page():
+    """get_alternative_text returns empty list when page is None."""
+    placement = ImagePlacement(name="img", image_data=b"xxx")
+    ximage = placement.image
+
+    assert ximage.get_alternative_text(None) == []
+
+
+def test_image_placement_image_get_alternative_text_from_xobject():
+    """get_alternative_text returns Alt text from XObject dictionary."""
+    from aspose_pdf.engine.cos import PdfName, PdfString
+    from aspose_pdf.images import ImagePlacement
+
+    # Create a mock engine that returns resources with XObject containing /Alt
+    class MockXObject:
+        """Mock XObject with /Alt entry in mapping."""
+        def __init__(self, alt_text):
+            self.mapping = {}
+            self.mapping[PdfName("Alt")] = PdfString(alt_text)
+
+    class MockEngine:
+        def _get_page_resources(self, page_idx):
+            # Return resources dict with PdfName keys (as _convert_cos_to_dict does)
+            return {
+                PdfName("XObject"): {
+                    "alt_img": MockXObject("Line 1\nLine 2")
+                }
+            }
+
+    placement = ImagePlacement(
+        name="alt_img",
+        image_data=b"xxx",
+        meta={"cs_kind": "rgb"},
+        engine=MockEngine(),
+    )
+    ximage = placement.image
+
+    # Create a mock page (not used directly since engine._get_page_resources is called)
+    class MockPage:
+        pass
+
+    mock_page = MockPage()
+    result = ximage.get_alternative_text(mock_page)
+
+    assert result == ["Line 1", "Line 2"]

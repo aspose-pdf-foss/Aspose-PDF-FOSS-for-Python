@@ -94,7 +94,7 @@ from .forms import (
 )
 from .html import HtmlSaveOptions
 from .image_resolution import ImageResolutionIssue
-from .images import Image, ImagePlacementAbsorber
+from .images import ColorType, Image, ImagePlacementAbsorber
 from .interactive import (
     Action,
     Destination,
@@ -260,6 +260,7 @@ __all__ = [
     "CheckBoxField",
     "CircleAnnotation",
     "Color",
+    "ColorType",
     "ComboBoxField",
     "ContentChange",
     "CryptoAlgorithm",

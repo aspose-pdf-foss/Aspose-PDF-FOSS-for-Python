@@ -23,14 +23,28 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    pass
+    from aspose_pdf.pages import Page
 
 from aspose_pdf.exceptions import AsposePdfException, PdfValidationException
 from aspose_pdf.load_limits import PdfLoadLimits, _coerce_limits
+
+
+class ColorType(Enum):
+    """Color type of an image.
+
+    Specifies whether an image is grayscale or RGB.
+    """
+
+    GRAYSCALE = "Grayscale"
+    """Grayscale image."""
+    RGB = "RGB"
+    """RGB (color) image."""
+
 
 # PDF default resolution (points per inch)
 DEFAULT_IMAGE_DPI = 72.0
@@ -336,6 +350,147 @@ class ImagePlacement:
         if self._disposed:
             return f"ImagePlacement(name={self.name!r}, disposed=True)"
         return f"ImagePlacement(name={self.name!r}, size={len(self._image_data)} bytes)"
+
+    @property
+    def image(self) -> XImage:
+        """Return the related XImage resource object.
+
+        Returns
+        -------
+        XImage
+            An object representing the image XObject, providing access to
+            image properties such as color type and alternate text.
+        """
+        self._ensure_not_disposed()
+        return XImage(self)
+
+
+class XImage:
+    """Represents an XImage resource object.
+
+    Provides methods to query image properties derived from the image XObject
+    and its metadata.
+    """
+
+    def __init__(self, placement: ImagePlacement) -> None:
+        """Initialize with an ImagePlacement.
+
+        Parameters
+        ----------
+        placement : ImagePlacement
+            The image placement whose XImage is represented.
+        """
+        self._placement = placement
+        self._name = placement.name
+
+    def get_color_type(self) -> ColorType:
+        """Return the color type of the image.
+
+        Determines whether the image is grayscale or RGB based on the
+        color space stored in the image's reconstruction metadata.
+
+        Returns
+        -------
+        ColorType
+            ColorType.GRAYSCALE for gray images, ColorType.RGB for RGB images.
+        """
+        meta = self._placement._meta
+        if meta is None:
+            # Default to RGB when no metadata is available
+            return ColorType.RGB
+
+        cs_kind = meta.get("cs_kind")
+        if cs_kind == "gray":
+            return ColorType.GRAYSCALE
+        # rgb, cmyk, indexed, or unknown all map to RGB for color type purposes
+        return ColorType.RGB
+
+    def get_name_in_collection(self) -> str:
+        """Return the image's resource name in the XObject dictionary.
+
+        Returns
+        -------
+        str
+            The name of the image as it appears in the PDF's /Resources /XObject.
+        """
+        return self._name
+
+    def get_alternative_text(self, page: Page) -> list[str]:
+        """Return the alternative text for the image on the given page.
+
+        Parameters
+        ----------
+        page : Page
+            The page on which the image is placed. Used to look up the
+            image's /Alt text from the page's XObject resources.
+
+        Returns
+        -------
+        list[str]
+            A list of lines from the alternative text, or an empty list
+            if no alternate text is defined.
+        """
+        # Get the engine from the placement
+        engine = self._placement._engine
+        if engine is None:
+            return []
+
+        # Access the page's resources via engine's _get_page_resources method
+        page_idx = self._placement.page_index - 1  # Convert to 0-based
+        try:
+            resources = engine._get_page_resources(page_idx)
+        except Exception:
+            return []
+
+        # Use PdfName('XObject') if present, otherwise fall back to string 'XObject'
+        # since _get_page_resources uses _convert_cos_to_dict which may produce either
+        from aspose_pdf.engine.cos import PdfName
+
+        xobjects = resources.get(PdfName("XObject"))
+        if xobjects is None:
+            xobjects = resources.get("XObject")
+        if not isinstance(xobjects, dict):
+            return []
+
+        xobject = xobjects.get(self._name)
+        if xobject is None:
+            return []
+
+        # Get the Alt text from the XObject
+        alt = None
+        if hasattr(xobject, "mapping"):
+            # It's a COS object with a mapping
+            from aspose_pdf.engine.cos import PdfName
+
+            alt_obj = xobject.mapping.get(PdfName("Alt"))
+            if alt_obj is not None:
+                if hasattr(alt_obj, "value"):
+                    alt = alt_obj.value
+                else:
+                    alt = str(alt_obj)
+        elif hasattr(xobject, "__getitem__"):
+            # Try dict-style access
+            try:
+                alt_obj = xobject.get("Alt")
+                if alt_obj is not None:
+                    alt = str(alt_obj)
+            except Exception:
+                pass
+
+        # Convert to list of lines
+        if alt:
+            # Decode if it's a byte string
+            if isinstance(alt, bytes):
+                try:
+                    alt = alt.decode("utf-8")
+                except UnicodeDecodeError:
+                    alt = alt.decode("latin-1", errors="replace")
+
+            # Split into lines
+            lines = alt.splitlines()
+            return lines
+
+        return []
 
 
 class ImagePlacementAbsorber:
