@@ -1710,3 +1710,131 @@ def test_encrypt_file_accepts_algorithm_aes():
     assert info is not None
     assert info["algorithm"] == "AES-256"
     security.close()
+
+
+# ---------------------------------------------------------------------------
+# PdfContentEditor - Document Attachments
+# ---------------------------------------------------------------------------
+
+
+def test_pdf_content_editor_add_document_attachment_file_path(tmp_path):
+    """add_document_attachment works with file path."""
+    from aspose_pdf import Document, PdfContentEditor
+
+    # Create a test PDF
+    doc = Document()
+    doc.pages.add()
+    input_pdf = tmp_path / "input.pdf"
+    doc.save(str(input_pdf))
+    doc.dispose()
+
+    # Create attachment file
+    attachment_path = tmp_path / "attachment.txt"
+    attachment_path.write_text("Test attachment content")
+
+    # Test add_document_attachment with file path
+    editor = PdfContentEditor()
+    editor.bind_pdf(str(input_pdf))
+    editor.add_document_attachment(str(attachment_path), "Test attachment")
+    output_pdf = tmp_path / "output.pdf"
+    editor.save(str(output_pdf))
+    editor.close()
+
+    # Verify attachment was added
+    with Document(str(output_pdf)) as doc:
+        assert len(doc.embedded_files) == 1
+        assert doc.embedded_files[0].name == "attachment.txt"
+        assert doc.embedded_files[0].description == "Test attachment"
+        assert doc.embedded_files[0].contents == b"Test attachment content"
+
+
+def test_pdf_content_editor_add_document_attachment_stream():
+    """add_document_attachment works with binary stream (3-arg overload)."""
+    from aspose_pdf import Document, PdfContentEditor
+
+    # Create a test PDF
+    doc = Document()
+    doc.pages.add()
+    buffer = io.BytesIO()
+    doc.save(buffer)
+    buffer.seek(0)
+
+    # Create attachment content as stream
+    attachment_content = b"Test attachment from stream"
+    attachment_stream = io.BytesIO(attachment_content)
+
+    # Test add_document_attachment with stream (3-arg: stream, name, description)
+    editor = PdfContentEditor()
+    editor.bind_pdf(buffer)
+    editor.add_document_attachment(
+        attachment_stream, "Stream attachment", "Description for stream attachment"
+    )
+    output = io.BytesIO()
+    editor.save(output)
+    editor.close()
+
+    # Verify attachment was added
+    output.seek(0)
+    with Document(output) as doc:
+        assert len(doc.embedded_files) == 1
+        assert doc.embedded_files[0].name == "Stream attachment"
+        assert doc.embedded_files[0].description == "Description for stream attachment"
+        assert doc.embedded_files[0].contents == b"Test attachment from stream"
+
+
+def test_pdf_content_editor_add_document_attachment_mime_type(tmp_path):
+    """add_document_attachment respects MIME type parameter."""
+    from aspose_pdf import Document, PdfContentEditor
+
+    # Create a test PDF
+    doc = Document()
+    doc.pages.add()
+    input_pdf = tmp_path / "input.pdf"
+    doc.save(str(input_pdf))
+    doc.dispose()
+
+    # Create attachment file
+    attachment_path = tmp_path / "attachment.txt"
+    attachment_path.write_text("Test attachment content")
+
+    # Test with MIME type
+    editor = PdfContentEditor()
+    editor.bind_pdf(str(input_pdf))
+    editor.add_document_attachment(str(attachment_path), "Text attachment", mime="text/plain")
+    output_pdf = tmp_path / "output.pdf"
+    editor.save(str(output_pdf))
+    editor.close()
+
+    # Verify MIME type was set
+    with Document(str(output_pdf)) as doc:
+        assert len(doc.embedded_files) == 1
+        assert doc.embedded_files[0].mime_type == "text/plain"
+
+
+def test_pdf_content_editor_add_document_attachment_no_document():
+    """add_document_attachment raises AsposePdfException when no document is bound."""
+    from aspose_pdf import PdfContentEditor
+
+    editor = PdfContentEditor()
+    with pytest.raises(AsposePdfException, match="No document is bound"):
+        editor.add_document_attachment("nonexistent.txt", "Test")
+
+
+def test_pdf_content_editor_add_document_attachment_disposed():
+    """add_document_attachment raises AsposePdfException when facade is disposed."""
+    from aspose_pdf import Document, PdfContentEditor
+
+    # Create a test PDF
+    doc = Document()
+    doc.pages.add()
+    buffer = io.BytesIO()
+    doc.save(buffer)
+    buffer.seek(0)
+
+    editor = PdfContentEditor()
+    editor.bind_pdf(buffer)
+    editor.close()
+
+    # After close, facade is disposed - should raise exception
+    with pytest.raises(AsposePdfException, match="disposed"):
+        editor.add_document_attachment("nonexistent.txt", "Test")

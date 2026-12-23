@@ -5724,6 +5724,131 @@ class PdfContentEditor(_BoundFacade):
         return (border_width, border_style, border_dash)
 
 
+    def add_document_attachment(
+        self,
+        file_attachment_path: Any,
+        description_or_name: str,
+        description: str | None = None,
+        *,
+        mime: str | None = None,
+        creation_date=None,
+        mod_date=None,
+        relationship: str | None = None,
+        compress: bool = True,
+    ) -> None:
+        """Add a document-level file attachment.
+
+        This method supports two overloads that mirror Aspose.PDF for Python via .NET:
+
+        **Overload 1: From file path**
+        ``add_document_attachment(file_attachment_path, description)``
+
+        **Overload 2: From stream with explicit name**
+        ``add_document_attachment(attachment_stream, name, description)``
+
+        Parameters
+        ----------
+        file_attachment_path : str, Path, or BinaryIO
+            The file path (str or Path) or a binary stream (file-like object)
+            containing the attachment data.
+        description_or_name : str
+            When *file_attachment_path* is a file path, this is the description.
+            When *file_attachment_path* is a stream, this is the filename to use
+            for the attachment (the description must be provided as the third argument).
+        description : str, optional
+            A human-readable description of the attachment (``/Desc`` entry).
+            Required when *file_attachment_path* is a stream; ignored when it's a path.
+        mime : str, optional
+            The MIME type of the file (``/Subtype`` entry for the embedded file).
+            Defaults to ``"application/octet-stream"``.
+        creation_date : datetime or str, optional
+            Creation date for the embedded file (stored in ``/Params``).
+        mod_date : datetime or str, optional
+            Modification date for the embedded file (stored in ``/Params``).
+        relationship : str, optional
+            The associated-file relationship (``/AFRelationship``).
+            Must be one of: ``"Source"``, ``"Data"``, ``"Alternative"``,
+            ``"Supplement"``, ``"EncryptedPayload"``, ``"FormData"``,
+            ``"Schema"``, or ``"Unspecified"``. Defaults to ``"Unspecified"``.
+        compress : bool, optional
+            Whether to compress the attachment payload with Flate compression.
+            Defaults to ``True``.
+
+        Raises
+        ------
+        AsposePdfException
+            If the facade is disposed or no document is bound.
+        TypeError
+            If file_attachment_path is not a file path or binary stream.
+
+        Examples
+        --------
+        Add attachment from file path::
+
+            editor = PdfContentEditor()
+            editor.bind_pdf("document.pdf")
+            editor.add_document_attachment("attachment.txt", "Attachment description")
+            editor.save("output.pdf")
+
+        Add attachment from stream with explicit name and description::
+
+            editor = PdfContentEditor()
+            editor.bind_pdf("document.pdf")
+            with open("attachment.txt", "rb") as f:
+                editor.add_document_attachment(f, "attachment.txt", "Attachment description")
+            editor.save("output.pdf")
+        """
+        self._ensure_not_disposed()
+        self._operation_start()
+
+        if self._document is None:
+            raise AsposePdfException("No document is bound; call bind_pdf first")
+
+        # Determine if this is the 2-arg or 3-arg overload
+        # Overload 1: (file_path, description)
+        # Overload 2: (stream, name, description)
+        if isinstance(file_attachment_path, (str, Path)):
+            # Overload 1: file path
+            file_path = Path(file_attachment_path)
+            name = file_path.name
+            content_path = file_attachment_path
+            # Read file content
+            with open(content_path, "rb") as f:
+                content = f.read()
+            desc = description_or_name
+        elif hasattr(file_attachment_path, "read"):
+            # Overload 2: stream
+            # description_or_name is the filename, description is the description
+            name = description_or_name
+            content = file_attachment_path.read()
+            desc = description
+        else:
+            raise TypeError(
+                f"file_attachment_path must be a file path or binary stream, "
+                f"got {type(file_attachment_path).__name__}"
+            )
+
+        # Ensure name is a string
+        if not isinstance(name, str):
+            raise TypeError(f"Filename must be a string, got {type(name).__name__}")
+
+        # Ensure description is a string
+        if desc is not None and not isinstance(desc, str):
+            raise TypeError(f"Description must be a string, got {type(desc).__name__}")
+
+        # Add the attachment to the document
+        self._document.add_attachment(
+            name=name,
+            content=content,
+            mime=mime,
+            description=desc,
+            creation_date=creation_date,
+            mod_date=mod_date,
+            relationship=relationship,
+            compress=compress,
+        )
+
+
 class LineInfo:
     """Represents the information of a line for polygon and polyline annotations.
 
