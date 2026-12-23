@@ -927,3 +927,80 @@ class TestFloatingBox:
         # Should not raise - the add method should handle FloatingBox
         page.paragraphs.add(fb)
         document.close()
+
+    def test_column_info_property_exists(self):
+        from aspose_pdf import FloatingBox
+
+        fb = FloatingBox()
+        assert hasattr(fb, "column_info")
+        assert fb.column_info is not None
+
+    def test_column_info_returns_column_info_instance(self):
+        from aspose_pdf import ColumnInfo, FloatingBox
+
+        fb = FloatingBox()
+        assert isinstance(fb.column_info, ColumnInfo)
+
+    def test_column_info_column_widths(self):
+        from aspose_pdf import FloatingBox
+
+        fb = FloatingBox()
+        fb.column_info.column_widths = "100 100 100"
+        assert fb.column_info.column_widths == "100 100 100"
+
+    def test_column_info_column_spacing(self):
+        from aspose_pdf import FloatingBox
+
+        fb = FloatingBox()
+        fb.column_info.column_spacing = "10"
+        assert fb.column_info.column_spacing == "10"
+
+    def test_column_info_column_count(self):
+        from aspose_pdf import FloatingBox
+
+        fb = FloatingBox()
+        fb.column_info.column_count = 3
+        assert fb.column_info.column_count == 3
+
+    def test_column_info_column_count_rejects_non_int(self):
+        from aspose_pdf import FloatingBox
+
+        fb = FloatingBox()
+        with pytest.raises(TypeError, match="column_count"):
+            fb.column_info.column_count = "three"
+
+    def test_column_info_column_count_rejects_bool(self):
+        from aspose_pdf import FloatingBox
+
+        fb = FloatingBox()
+        with pytest.raises(TypeError, match="column_count"):
+            fb.column_info.column_count = True
+
+    def test_column_info_setter_replaces_instance(self):
+        from aspose_pdf import ColumnInfo, FloatingBox
+
+        fb = FloatingBox()
+        fb.column_info.column_widths = "50 50"
+        new_ci = ColumnInfo()
+        new_ci.column_widths = "100 100"
+        new_ci.column_count = 2
+        fb.column_info = new_ci
+        assert fb.column_info.column_widths == "100 100"
+        assert fb.column_info.column_count == 2
+        assert fb.column_info.column_spacing == ""
+
+    def test_column_info_setter_rejects_invalid_type(self):
+        from aspose_pdf import FloatingBox
+
+        fb = FloatingBox()
+        with pytest.raises(TypeError, match="column_info"):
+            fb.column_info = "not a column info"
+
+    def test_column_info_default_values(self):
+        from aspose_pdf import FloatingBox
+
+        fb = FloatingBox()
+        ci = fb.column_info
+        assert ci.column_widths == ""
+        assert ci.column_spacing == ""
+        assert ci.column_count == 0

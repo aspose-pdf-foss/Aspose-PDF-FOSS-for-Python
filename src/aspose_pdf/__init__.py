@@ -191,6 +191,7 @@ from .text import (
     TextWord,
 )
 from .text_block import (
+    ColumnInfo,
     FloatingBox,
     MarginInfo,
     PageInfo,
@@ -267,6 +268,7 @@ __all__ = [
     "CircleAnnotation",
     "Color",
     "ColorType",
+    "ColumnInfo",
     "ComboBoxField",
     "ContentChange",
     "CryptoAlgorithm",

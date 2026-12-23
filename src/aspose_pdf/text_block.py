@@ -42,7 +42,7 @@ from aspose_pdf.exceptions import PdfValidationException
 from aspose_pdf.page_size import PageSize
 from aspose_pdf.tables import BorderInfo
 
-__all__ = ["FloatingBox", "MarginInfo", "PageInfo", "Paragraph", "TextBlock"]
+__all__ = ["ColumnInfo", "FloatingBox", "MarginInfo", "PageInfo", "Paragraph", "TextBlock"]
 
 #: How a paragraph's lines sit across the measure. ``justify`` spreads every
 #: line but the last of each hard-break segment; see :mod:`.engine.text_blocks`.
@@ -336,6 +336,79 @@ class _FloatingBoxParagraphsCollection:
         del self._items[index]
 
 
+class ColumnInfo:
+    """Represents column information for a FloatingBox.
+
+    This class provides compatibility with Aspose.PDF for Python via .NET's
+    FloatingBox.column_info API. It stores column layout properties
+    including column widths, spacing, and count.
+
+    Attributes:
+        column_widths: String defining column widths (e.g., "100 100 100").
+        column_spacing: String defining spacing between columns (e.g., "10").
+        column_count: Number of columns as an integer.
+    """
+
+    __slots__ = ("_column_count", "_column_spacing", "_column_widths")
+
+    def __init__(self) -> None:
+        """Initialize a ColumnInfo with default values.
+
+        Defaults are empty strings for widths and spacing, and 0 for count.
+        These values are set by the user when configuring multi-column layout.
+        """
+        self._column_widths: str = ""
+        self._column_spacing: str = ""
+        self._column_count: int = 0
+
+    @property
+    def column_widths(self) -> str:
+        """Get or set the column widths as a space-separated string."""
+        return self._column_widths
+
+    @column_widths.setter
+    def column_widths(self, value: str) -> None:
+        """Set the column widths.
+
+        Args:
+            value: A space-separated string of width values (e.g., "100 100 100").
+        """
+        self._column_widths = str(value)
+
+    @property
+    def column_spacing(self) -> str:
+        """Get or set the column spacing as a string."""
+        return self._column_spacing
+
+    @column_spacing.setter
+    def column_spacing(self, value: str) -> None:
+        """Set the column spacing.
+
+        Args:
+            value: A string representing the spacing value (e.g., "10").
+        """
+        self._column_spacing = str(value)
+
+    @property
+    def column_count(self) -> int:
+        """Get or set the number of columns."""
+        return self._column_count
+
+    @column_count.setter
+    def column_count(self, value: int) -> None:
+        """Set the number of columns.
+
+        Args:
+            value: The number of columns as an integer.
+
+        Raises:
+            TypeError: If value is not an integer.
+        """
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise TypeError(f"column_count must be an integer, got {type(value).__name__}")
+        self._column_count = value
+
+
 class FloatingBox:
     """A floating box container for paragraph-like content.
 
@@ -383,6 +456,7 @@ class FloatingBox:
         self._border: BorderInfo | None = None
         self._is_need_repeating: bool = False
         self._paragraphs: _FloatingBoxParagraphsCollection = _FloatingBoxParagraphsCollection(self)
+        self._column_info: ColumnInfo = ColumnInfo()
 
     @property
     def border(self) -> BorderInfo | None:
@@ -409,6 +483,25 @@ class FloatingBox:
     def paragraphs(self) -> _FloatingBoxParagraphsCollection:
         """Get the collection of paragraphs in the floating box."""
         return self._paragraphs
+
+    @property
+    def column_info(self) -> ColumnInfo:
+        """Get the column information for multi-column layout."""
+        return self._column_info
+
+    @column_info.setter
+    def column_info(self, value: ColumnInfo) -> None:
+        """Set the column information.
+
+        Args:
+            value: The ColumnInfo object with column layout settings.
+
+        Raises:
+            TypeError: If value is not a ColumnInfo instance.
+        """
+        if not isinstance(value, ColumnInfo):
+            raise TypeError(f"column_info must be a ColumnInfo, got {type(value).__name__}")
+        self._column_info = value
 
 
 class MarginInfo:

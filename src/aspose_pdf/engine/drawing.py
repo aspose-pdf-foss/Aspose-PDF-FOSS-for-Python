@@ -616,8 +616,92 @@ def _draw_floating_box_paragraphs(
         paragraphs: List of paragraphs to draw.
         is_need_repeating: Whether the box should repeat on subsequent pages.
     """
-    # For now, draw the first paragraph's text at the top-left of the box
-    # This can be expanded based on actual needs
+    # Check if column_info is present and valid for multi-column layout
+    column_info = getattr(floating_box, "_column_info", None)
+    if column_info is not None:
+        column_count = getattr(column_info, "column_count", 0)
+        column_widths_str = getattr(column_info, "column_widths", "")
+        column_spacing_str = getattr(column_info, "column_spacing", "")
+
+        # Parse column widths and spacing
+        column_widths = []
+        if column_widths_str:
+            try:
+                column_widths = [float(w.strip()) for w in column_widths_str.split()]
+            except (ValueError, TypeError):
+                column_widths = []
+
+        column_spacing = 0.0
+        if column_spacing_str:
+            try:
+                column_spacing = float(column_spacing_str.strip())
+            except (ValueError, TypeError):
+                column_spacing = 0.0
+
+        # If we have valid column settings, use multi-column layout
+        if column_count > 1 and len(column_widths) >= column_count:
+            # Calculate total column width and spacing
+            total_columns_width = sum(column_widths[:column_count])
+            total_spacing = (column_count - 1) * column_spacing
+
+            # Calculate starting x position to center the columns
+            total_width_needed = total_columns_width + total_spacing
+            column_start_x = left + (width - total_width_needed) / 2
+
+            # Pre-compute X positions for each column based on cumulative widths and spacing
+            col_x = [column_start_x]
+            for i in range(1, column_count):
+                prev_width = column_widths[i - 1]
+                col_x.append(col_x[i - 1] + prev_width + column_spacing)
+
+            # Track y position for each column
+            column_y = [top + height - 15.0] * column_count  # Start from top with padding
+            line_height = 15.0  # Approximate line height
+
+            # Draw each paragraph in its column (round-robin distribution)
+            for i, paragraph in enumerate(paragraphs):
+                if hasattr(paragraph, "text") and paragraph.text:
+                    text = str(paragraph.text)
+                    if not text.strip():
+                        continue
+
+                    # Determine which column this paragraph goes to
+                    col_index = i % column_count
+
+                    # Get text properties from paragraph
+                    font_name = getattr(paragraph, "font_name", None) or "Helvetica"
+                    font_size = getattr(paragraph, "font_size", 11.0) or 11.0
+                    text_color = getattr(paragraph, "text_color", (0.0, 0.0, 0.0))
+
+                    # Normalize color
+                    try:
+                        from aspose_pdf.engine.content_authoring import normalize_color
+                        color = normalize_color(text_color)
+                    except Exception:
+                        color = (0.0, 0.0, 0.0)
+
+                    # Position in the current column using pre-computed X
+                    x = col_x[col_index] + 5.0  # Small margin from left
+
+                    # Add text to page using the engine's text rendering
+                    engine.add_text_to_page(
+                        page_index,
+                        text=text,
+                        x=float(x),
+                        y=float(column_y[col_index]),
+                        font_name=str(font_name),
+                        font_size=float(font_size),
+                        color=color,
+                    )
+
+                    # Move y position down for next paragraph in this column
+                    column_y[col_index] -= line_height
+            return
+
+    # Fallback: draw all paragraphs vertically (one below another)
+    y_offset = height - 15.0  # Start from top with some padding
+    line_height = 15.0  # Approximate line height
+
     for paragraph in paragraphs:
         if hasattr(paragraph, "text") and paragraph.text:
             text = str(paragraph.text)
@@ -638,10 +722,9 @@ def _draw_floating_box_paragraphs(
 
             # Apply position offset
             x = left + 5.0  # Small margin from left
-            y = top + height - 15.0  # Start from top with some padding
+            y = top + y_offset
 
             # Add text to page using the engine's text rendering
-            # Note: alignment is not supported by add_text_to_page, so we skip it
             engine.add_text_to_page(
                 page_index,
                 text=text,
@@ -651,4 +734,5 @@ def _draw_floating_box_paragraphs(
                 font_size=float(font_size),
                 color=color,
             )
-            break  # For now, only draw first paragraph
+
+            y_offset -= line_height  # Move down for next paragraph
