@@ -1726,6 +1726,61 @@ def test_annotation_type_link_annotation():
     assert link_anno.annotation_type == AnnotationType.LINK
 
 
+def test_link_annotation_with_rectangle_constructor():
+    """Verify LinkAnnotation works with geometry.Rectangle (Aspose.NET style).
+
+    This tests the fix for the bug where passing a Rectangle object to
+    LinkAnnotation(page, Rectangle(...)) would store the Rectangle in
+    self._index instead of converting it to a tuple, causing a TypeError
+    when setting annotation properties like color.
+    """
+    from aspose_pdf import Color
+    from aspose_pdf.annotations import LinkAnnotation
+    from aspose_pdf.geometry import Rectangle
+    _, page = _page()
+
+    # Create a Rectangle (x, y, width, height) = (10, 580, 120, 60)
+    rect = Rectangle(10, 580, 120, 60, True)
+
+    # Create link with Rectangle - this should not raise TypeError
+    link_anno = LinkAnnotation(page, rect)
+
+    # Verify the annotation was created correctly
+    assert link_anno.annotation_type == AnnotationType.LINK
+
+    # Verify the color can be set without TypeError (the original bug)
+    link_anno.color = Color.green
+
+    # Verify the rectangle was converted correctly
+    # Rectangle(10, 580, 120, 60, True) -> (10, 580, 130, 640)
+    rect_tuple = link_anno.rect
+    assert rect_tuple[0] == 10.0  # x0
+    assert rect_tuple[1] == 580.0  # y0
+    assert rect_tuple[2] == 130.0  # x1 = x + width
+    assert rect_tuple[3] == 640.0  # y1 = y + height
+
+
+def test_link_annotation_with_rectangle_no_normalize():
+    """Verify LinkAnnotation works with Rectangle without normalize_coordinates."""
+    from aspose_pdf.annotations import LinkAnnotation
+    from aspose_pdf.geometry import Rectangle
+    _, page = _page()
+
+    # Create a Rectangle without normalize (x, y, width, height) = (50, 300, 100, 50)
+    rect = Rectangle(50, 300, 100, 50, False)
+
+    # Create link with Rectangle
+    link_anno = LinkAnnotation(page, rect)
+
+    # Verify the rectangle was converted correctly
+    # Rectangle(50, 300, 100, 50, False) -> (50, 300, 150, 350)
+    rect_tuple = link_anno.rect
+    assert rect_tuple[0] == 50.0  # x0
+    assert rect_tuple[1] == 300.0  # y0
+    assert rect_tuple[2] == 150.0  # x1 = x + width
+    assert rect_tuple[3] == 350.0  # y1 = y + height
+
+
 def test_annotation_type_popup_annotation():
     """Verify PopupAnnotation has annotation_type POPUP."""
     _, page = _page()

@@ -1179,6 +1179,23 @@ class LinkAnnotation(Annotation):
             object.__setattr__(self, "_data", dict(page._document._engine_pdf.get_annotation(page._index, len(page.annotations) - 1)))
             object.__setattr__(self, "_ref", None)
             return
+        # Handle Rectangle object from geometry module (Aspose.NET style)
+        from aspose_pdf.geometry import Rectangle
+        if isinstance(rect_or_index, Rectangle):
+            # Convert Rectangle (x, y, width, height) to (x0, y0, x1, y1)
+            rect = (
+                float(rect_or_index.left),
+                float(rect_or_index.bottom),
+                float(rect_or_index.right),
+                float(rect_or_index.top),
+            )
+            page.annotations.add("Link", rect, "")
+            object.__setattr__(self, "_page", page)
+            object.__setattr__(self, "_index", len(page.annotations) - 1)
+            object.__setattr__(self, "_data", dict(page._document._engine_pdf.get_annotation(page._index, len(page.annotations) - 1)))
+            object.__setattr__(self, "_ref", None)
+            return
+
 
         # Internal style: LinkAnnotation(page, index, data, ref)
         # Call parent __init__ with all arguments
