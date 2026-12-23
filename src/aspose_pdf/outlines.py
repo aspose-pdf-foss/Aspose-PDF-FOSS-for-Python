@@ -449,6 +449,35 @@ class OutlineCollection:
         """Remove all items from the collection."""
         self._items.clear()
 
+    def delete(self, title: str | None = None) -> None:
+        """Remove outline items from the collection.
+
+        If *title* is ``None``, removes all outline items from the collection.
+
+        If *title* is provided, removes all outline items whose title matches
+        *title*.
+
+        Parameters
+        ----------
+        title : str or None
+            The title of the outline items to remove, or ``None`` to remove all
+            items.
+
+        Raises
+        ------
+        ValueError
+            If *title* is provided and no outline item with that title exists.
+        """
+        if title is None:
+            self._items.clear()
+            return
+
+        original_count = len(self._items)
+        self._items = [item for item in self._items if item.title != title]
+
+        if len(self._items) == original_count:
+            raise ValueError(f"Outline item with title '{title}' not found")
+
     # ------------------------------------------------------------------
     # Sequence protocol
     # ------------------------------------------------------------------

@@ -232,6 +232,80 @@ def test_outlines_clear():
     assert len(doc.outlines) == 0
 
 
+def test_outlines_delete():
+    doc = Document()
+    doc.outlines.add(OutlineItem("A"))
+    doc.outlines.add(OutlineItem("B"))
+    doc.outlines.delete()
+    assert len(doc.outlines) == 0
+
+
+def test_outlines_delete_and_save_reload(tmp_path):
+    """Outlines deleted via delete() are removed after save/reload."""
+    doc = Document()
+    doc.load_from(_minimal_pdf())
+    doc.outlines.add(OutlineItem("A"))
+    doc.outlines.add(OutlineItem("B"))
+    doc.outlines.delete()
+
+    reloaded = _save_and_reload(doc, tmp_path)
+    assert len(reloaded.outlines) == 0
+
+
+def test_outlines_delete_by_title():
+    """delete(title) removes the outline item with matching title."""
+    doc = Document()
+    doc.outlines.add(OutlineItem("A"))
+    doc.outlines.add(OutlineItem("B"))
+    doc.outlines.add(OutlineItem("C"))
+
+    doc.outlines.delete("B")
+
+    assert len(doc.outlines) == 2
+    assert doc.outlines[0].title == "A"
+    assert doc.outlines[1].title == "C"
+
+
+def test_outlines_delete_by_title_duplicate_titles():
+    """delete(title) removes all outline items with matching title."""
+    doc = Document()
+    doc.outlines.add(OutlineItem("Chapter"))
+    doc.outlines.add(OutlineItem("Chapter"))
+    doc.outlines.add(OutlineItem("Appendix"))
+
+    doc.outlines.delete("Chapter")
+
+    assert len(doc.outlines) == 1
+    assert doc.outlines[0].title == "Appendix"
+
+
+def test_outlines_delete_by_title_not_found():
+    """delete(title) raises ValueError if title not found."""
+    doc = Document()
+    doc.outlines.add(OutlineItem("A"))
+
+    with pytest.raises(ValueError, match="not found"):
+        doc.outlines.delete("NonExistent")
+
+
+def test_outlines_delete_and_save_reload_by_title(tmp_path):
+    """Outlines deleted by title via delete() are removed after save/reload."""
+    doc = Document()
+    doc.load_from(_minimal_pdf())
+    doc.outlines.add(OutlineItem("A"))
+    doc.outlines.add(OutlineItem("B"))
+    doc.outlines.add(OutlineItem("C"))
+
+    doc.outlines.delete("B")
+
+    reloaded = _save_and_reload(doc, tmp_path)
+    assert len(reloaded.outlines) == 2
+    titles = [item.title for item in reloaded.outlines]
+    assert "A" in titles
+    assert "C" in titles
+    assert "B" not in titles
+
+
 def test_outlines_add_and_save_reload(tmp_path):
     """Outlines survive a save/reload roundtrip."""
     doc = Document()
