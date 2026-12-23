@@ -4031,6 +4031,7 @@ class FormEditor(_BoundFacade):
     - ``save()``: Saves changes into destination file.
     - ``save(dest_file)``: Saves changes to a destination file.
     - ``save(dest_stream)``: Saves changes to a destination stream.
+    - ``items``: Gets or sets items which will be added to newly created list box or combo box.
 
     Field types supported: ``text``, ``checkbox``, ``radio``, ``listbox``,
     ``combobox``, ``pushbutton``, ``signature``.
@@ -4074,6 +4075,7 @@ class FormEditor(_BoundFacade):
         """
         super().__init__()
         self._dest: Any = None
+        self._items: list[str] | None = None
         total_positional = 1 + len(args)  # source + args
 
         if total_positional == 1:
@@ -4138,6 +4140,55 @@ class FormEditor(_BoundFacade):
             If the facade is disposed or no document is provided.
         """
         super().bind_pdf(source, password, limits=limits)
+
+    @property
+    def items(self) -> list[str] | None:
+        """Get items which will be added to newly created list box or combo box.
+
+        Returns
+        -------
+        list[str] | None
+            The stored items, or ``None`` if no items have been set.
+
+        Examples
+        --------
+        >>> editor = FormEditor()
+        >>> editor.items = ["Australia", "New Zealand", "Malaysia"]
+        >>> items = editor.items
+        """
+        return self._items
+
+    @items.setter
+    def items(self, value: list[str] | None) -> None:
+        """Set items which will be added to newly created list box or combo box.
+
+        Parameters
+        ----------
+        value : list[str] | None
+            The items to store. If ``None``, clears any stored items.
+
+        Examples
+        --------
+        >>> editor = FormEditor()
+        >>> editor.items = ["Australia", "New Zealand", "Malaysia"]
+        """
+        if value is None:
+            self._items = None
+        else:
+            items_list = list(value)
+            for item in items_list:
+                if isinstance(item, str):
+                    continue
+                elif isinstance(item, (list, tuple)) and len(item) == 2:
+                    if not all(isinstance(s, str) for s in item):
+                        raise TypeError(
+                            "items elements must be strings or (export, display) string pairs"
+                        )
+                else:
+                    raise TypeError(
+                        "items elements must be strings or (export, display) string pairs"
+                    )
+            self._items = items_list
 
     def _parse_add_field_args(
         self, num_args: int, args: tuple[Any, ...]
@@ -4249,6 +4300,9 @@ class FormEditor(_BoundFacade):
               ``page_num, llx, lly, urx, ury, options`` or
               ``page_num, llx, lly, urx, ury, options, init_value``
 
+            If ``options`` is omitted for listbox or combobox, the ``items``
+            property (if set) will be used as the options.
+
         Returns
         -------
         bool
@@ -4335,12 +4389,14 @@ class FormEditor(_BoundFacade):
 
             elif field_type_str == "listbox":
                 # For listbox, we need at least one option
-                if options is not None:
-                    # Use provided options
+                # Use stored items if no explicit options provided
+                effective_options = options if options is not None else self._items
+                if effective_options is not None:
+                    # Use provided or stored options
                     if init_value is None:
-                        form.add_list_box(field_name, page_num, rect, options)
+                        form.add_list_box(field_name, page_num, rect, effective_options)
                     else:
-                        form.add_list_box(field_name, page_num, rect, options, value=init_value)
+                        form.add_list_box(field_name, page_num, rect, effective_options, value=init_value)
                 else:
                     # Use default option
                     if init_value is None:
@@ -4349,12 +4405,14 @@ class FormEditor(_BoundFacade):
                         form.add_list_box(field_name, page_num, rect, ["Option 1"], value=init_value)
 
             elif field_type_str == "combobox":
-                if options is not None:
-                    # Use provided options
+                # For combobox, use stored items if no explicit options provided
+                effective_options = options if options is not None else self._items
+                if effective_options is not None:
+                    # Use provided or stored options
                     if init_value is None:
-                        form.add_combo_box(field_name, page_num, rect, options)
+                        form.add_combo_box(field_name, page_num, rect, effective_options)
                     else:
-                        form.add_combo_box(field_name, page_num, rect, options, value=init_value)
+                        form.add_combo_box(field_name, page_num, rect, effective_options, value=init_value)
                 else:
                     # Use default option
                     if init_value is None:

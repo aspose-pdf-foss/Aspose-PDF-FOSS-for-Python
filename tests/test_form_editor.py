@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import io
 
+import pytest
+
 from aspose_pdf import Document
 from aspose_pdf.exceptions import AsposePdfException
 from aspose_pdf.facades import FieldType, FormEditor
@@ -549,3 +551,136 @@ class TestFormEditorContextManager:
 
         # After exiting context, editor should be disposed
         assert editor._disposed is True
+
+
+class TestFormEditorItems:
+    """Test FormEditor.items property."""
+
+    def test_items_property_default_none(self):
+        """FormEditor.items defaults to None."""
+        editor = FormEditor()
+        assert editor.items is None
+
+    def test_items_property_set_list(self, tmp_path):
+        """FormEditor.items can be set to a list of strings."""
+        editor = FormEditor()
+        editor.items = ["Australia", "New Zealand", "Malaysia"]
+        assert editor.items == ["Australia", "New Zealand", "Malaysia"]
+
+    def test_items_property_set_empty_list(self):
+        """FormEditor.items can be set to an empty list."""
+        editor = FormEditor()
+        editor.items = []
+        assert editor.items == []
+
+    def test_items_property_set_none(self):
+        """FormEditor.items can be set to None."""
+        editor = FormEditor()
+        editor.items = ["Australia", "New Zealand"]
+        editor.items = None
+        assert editor.items is None
+
+    def test_items_used_for_listbox_without_explicit_options(self, tmp_path):
+        """FormEditor.items are used for listbox when no explicit options provided."""
+        pdf_path = tmp_path / "test.pdf"
+        out_path = tmp_path / "output.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path, out_path)
+        editor.items = ["Australia", "New Zealand", "Malaysia"]
+        # No explicit options - should use editor.items
+        result = editor.add_field("listbox", "listbox1", 1, 50, 600, 250, 680, "Australia")
+
+        assert result is True
+        assert editor.save() is True
+
+        with Document(out_path) as doc:
+            field = doc.form["listbox1"]
+            assert field.options == [("Australia", "Australia"), ("New Zealand", "New Zealand"), ("Malaysia", "Malaysia")]
+            assert field.value == "Australia"
+
+    def test_items_used_for_combobox_without_explicit_options(self, tmp_path):
+        """FormEditor.items are used for combobox when no explicit options provided."""
+        pdf_path = tmp_path / "test.pdf"
+        out_path = tmp_path / "output.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path, out_path)
+        editor.items = ["Option A", "Option B", "Option C"]
+        # No explicit options - should use editor.items
+        result = editor.add_field("combobox", "combobox1", 1, 50, 600, 250, 680, "Option B")
+
+        assert result is True
+        assert editor.save() is True
+
+        with Document(out_path) as doc:
+            field = doc.form["combobox1"]
+            assert field.options == [("Option A", "Option A"), ("Option B", "Option B"), ("Option C", "Option C")]
+            assert field.value == "Option B"
+
+    def test_explicit_options_override_items(self, tmp_path):
+        """Explicit options override FormEditor.items."""
+        pdf_path = tmp_path / "test.pdf"
+        out_path = tmp_path / "output.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path, out_path)
+        editor.items = ["Item A", "Item B"]
+        # Explicit options should override items
+        result = editor.add_field("listbox", "listbox1", 1, 50, 600, 250, 680, ["Explicit1", "Explicit2"], "Explicit2")
+
+        assert result is True
+        assert editor.save() is True
+
+        with Document(out_path) as doc:
+            field = doc.form["listbox1"]
+            assert field.options == [("Explicit1", "Explicit1"), ("Explicit2", "Explicit2")]
+            assert field.value == "Explicit2"
+
+    def test_items_with_field_type_enum(self, tmp_path):
+        """FormEditor.items works with FieldType enum for listbox."""
+        pdf_path = tmp_path / "test.pdf"
+        out_path = tmp_path / "output.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path, out_path)
+        editor.items = ["Option1", "Option2", "Option3"]
+        result = editor.add_field(FieldType.LISTBOX, "listbox1", 1, 50, 600, 250, 680, "Option2")
+
+        assert result is True
+        assert editor.save() is True
+
+        with Document(out_path) as doc:
+            field = doc.form["listbox1"]
+            assert field.options == [("Option1", "Option1"), ("Option2", "Option2"), ("Option3", "Option3")]
+            assert field.value == "Option2"
+
+    def test_items_validation_rejects_non_strings(self):
+        """FormEditor.items setter rejects non-string elements."""
+        editor = FormEditor()
+        with pytest.raises(TypeError, match="items elements must be strings"):
+            editor.items = ["valid", 123]
+        with pytest.raises(TypeError, match="items elements must be strings"):
+            editor.items = ["valid", ["only_one_string"]]
+        with pytest.raises(TypeError, match="items elements must be strings"):
+            editor.items = [123, "valid"]
+        with pytest.raises(TypeError, match="items elements must be strings"):
+            editor.items = ["valid", ["a", "b", "c"]]
+
+    def test_items_validation_accepts_tuples_of_strings(self):
+        """FormEditor.items setter accepts (export, display) string pairs."""
+        editor = FormEditor()
+        editor.items = [("export_a", "display_a"), ("export_b", "display_b")]
+        assert editor.items == [("export_a", "display_a"), ("export_b", "display_b")]
