@@ -190,7 +190,7 @@ from .text import (
     TextState,
     TextWord,
 )
-from .text_block import FloatingBox, Paragraph, TextBlock
+from .text_block import FloatingBox, MarginInfo, PageInfo, Paragraph, TextBlock
 from .text_comparison import PageTextComparison
 from .text_layout import TextLayoutOptions
 from .validation import (
@@ -328,6 +328,7 @@ __all__ = [
     "LinkValidationIssue",
     "ListBoxField",
     "ListItem",
+    "MarginInfo",
     "MarkupAnnotation",
     "MemoryFontSource",
     "MergeOptions",
@@ -347,6 +348,7 @@ __all__ = [
     "Page",
     "PageBoundary",
     "PageCollection",
+    "PageInfo",
     "PageLabel",
     "PageLabelCollection",
     "PageLayout",

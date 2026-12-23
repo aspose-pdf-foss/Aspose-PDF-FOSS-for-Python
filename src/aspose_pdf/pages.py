@@ -50,6 +50,9 @@ if TYPE_CHECKING:
     from aspose_pdf.text_layout import TextLayoutOptions
 
 
+from aspose_pdf.text_block import PageInfo
+
+
 def _box_name(boundary: PageBoundary | str) -> str:
     """The ``/`` entry name *boundary* stands for, however it was spelled."""
     try:
@@ -175,11 +178,19 @@ class Page:
     # taken and quietly lost. These objects are rebuilt on demand -- ``pages[1]``
     # hands back a new one each time -- so an attribute set on a misspelling used
     # to vanish before the next statement, with the document saved unchanged.
-    __slots__ = ("_annotations", "_artifacts_collection", "_document", "_index", "_paragraphs")
+    __slots__ = (
+        "_annotations",
+        "_artifacts_collection",
+        "_document",
+        "_index",
+        "_page_info",
+        "_paragraphs",
+    )
 
     def __init__(self, document: Document, index: int):
         self._document = document
         self._index = page_index(index)
+        self._page_info: Any = None
 
     @classmethod
     def _from_index(cls, document: Document, index: int) -> Page:
@@ -190,6 +201,21 @@ class Page:
     def number(self) -> int:
         """The one-based number of this page, matching the .NET API."""
         return self._index + 1
+
+    @property
+    def page_info(self) -> PageInfo:
+        """Get page information including size and margin.
+
+        This property provides compatibility with Aspose.PDF for Python via .NET's
+        page.page_info API. It returns a PageInfo object with width, height, and
+        margin properties.
+
+        Returns:
+            PageInfo: Object containing page dimensions and margin information.
+        """
+        if self._page_info is None:
+            self._page_info = PageInfo(self)
+        return self._page_info
 
     @property
     def index(self) -> int:

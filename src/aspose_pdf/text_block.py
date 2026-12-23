@@ -33,12 +33,15 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from aspose_pdf.pages import Page
 
 from aspose_pdf.exceptions import PdfValidationException
 from aspose_pdf.tables import BorderInfo
 
-__all__ = ["FloatingBox", "Paragraph", "TextBlock"]
+__all__ = ["FloatingBox", "MarginInfo", "PageInfo", "Paragraph", "TextBlock"]
 
 #: How a paragraph's lines sit across the measure. ``justify`` spreads every
 #: line but the last of each hard-break segment; see :mod:`.engine.text_blocks`.
@@ -405,3 +408,90 @@ class FloatingBox:
     def paragraphs(self) -> _FloatingBoxParagraphsCollection:
         """Get the collection of paragraphs in the floating box."""
         return self._paragraphs
+
+
+class MarginInfo:
+    """This class represents a margin for different objects.
+
+    The constructor accepts four numeric arguments in the order:
+    left, bottom, right, top (matching Aspose.PDF for Python via .NET).
+    """
+
+    __slots__ = ("bottom", "left", "right", "top")
+
+    def __init__(self, left: float, bottom: float, right: float, top: float) -> None:
+        """Initialize margin with left, bottom, right, top values.
+
+        Args:
+            left: Left margin in points.
+            bottom: Bottom margin in points.
+            right: Right margin in points.
+            top: Top margin in points.
+
+        Raises:
+            TypeError: If any argument is not a number.
+        """
+        for name, value in [("left", left), ("bottom", bottom), ("right", right), ("top", top)]:
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise TypeError(f"{name} must be a number, got {type(value).__name__}")
+            # Check for NaN and infinity
+            if value != value or value in (float("inf"), float("-inf")):
+                raise TypeError(f"{name} must be finite, got {value!r}")
+        self.left = float(left)
+        self.bottom = float(bottom)
+        self.right = float(right)
+        self.top = float(top)
+
+
+class PageInfo:
+    """Page information including size and margin.
+
+    This class provides page dimensions and margin information for compatibility
+    with Aspose.PDF for Python via .NET's page.page_info API.
+    """
+
+    __slots__ = ("_margin", "_page")
+
+    def __init__(self, page: Page) -> None:
+        """Initialize PageInfo with a reference to a Page.
+
+        Args:
+            page: The Page instance to get size and margin information from.
+        """
+        self._page = page
+        self._margin: MarginInfo = MarginInfo(0.0, 0.0, 0.0, 0.0)
+
+    @property
+    def width(self) -> float:
+        """Get the page width in points from the MediaBox."""
+        rect = self._page.rect
+        return abs(rect[2] - rect[0])
+
+    @property
+    def height(self) -> float:
+        """Get the page height in points from the MediaBox."""
+        rect = self._page.rect
+        return abs(rect[3] - rect[1])
+
+    @property
+    def margin(self) -> MarginInfo:
+        """Get the page margin.
+
+        Returns:
+            MarginInfo: The current margin settings.
+        """
+        return self._margin
+
+    @margin.setter
+    def margin(self, value: MarginInfo) -> None:
+        """Set the page margin.
+
+        Args:
+            value: The MarginInfo object containing margin values.
+
+        Raises:
+            TypeError: If value is not a MarginInfo instance.
+        """
+        if not isinstance(value, MarginInfo):
+            raise TypeError(f"margin must be a MarginInfo, got {type(value).__name__}")
+        self._margin = value
