@@ -2159,3 +2159,39 @@ def test_pdf_content_editor_delete_image_overload_validation():
     assert editor.delete_image(index=[1]) is False
     assert editor.last_exception is not None
     assert "Both page_number and index must be provided" in str(editor.last_exception)
+
+
+def test_pdf_content_editor_get_viewer_preference_no_document():
+    """get_viewer_preference raises AsposePdfException when no document is bound."""
+    editor = PdfContentEditor()
+    result = editor.get_viewer_preference()
+    assert result is False
+    assert editor.last_exception is not None
+    assert "No document is bound" in str(editor.last_exception)
+    editor.close()
+
+
+def test_pdf_content_editor_get_viewer_preference_bound():
+    """get_viewer_preference returns an int bitmask when document is bound."""
+    from aspose_pdf import ViewerPreference
+
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+    result = editor.get_viewer_preference()
+    assert isinstance(result, int)
+    # Result should be a valid bitmask (non-negative integer)
+    assert result >= 0
+    # Result should be usable with ViewerPreference
+    pref = ViewerPreference(result)
+    assert isinstance(pref, int)
+    editor.close()
+
+
+def test_pdf_content_editor_get_viewer_preference_disposed():
+    """get_viewer_preference raises AsposePdfException when facade is disposed."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+    editor.close()
+
+    with pytest.raises(AsposePdfException, match="disposed"):
+        editor.get_viewer_preference()

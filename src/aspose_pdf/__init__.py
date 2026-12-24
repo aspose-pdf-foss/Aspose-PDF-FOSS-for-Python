@@ -63,6 +63,7 @@ from .facades import (
     PdfFileStamp,
     PdfPageEditor,
     PdfXmpMetadata,
+    ViewerPreference,
 )
 from .font_registry import FontDescriptor
 from .font_repository import (
@@ -464,6 +465,7 @@ __all__ = [
     "ValidationResult",
     "ValidationStatus",
     "VerticalAlignment",
+    "ViewerPreference",
     "ViewerPreferences",
     "XYZDestination",
     "XmpArray",

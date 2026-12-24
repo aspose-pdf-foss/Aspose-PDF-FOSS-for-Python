@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable, Sequence
+from enum import IntFlag
 from pathlib import Path
 from typing import Any, BinaryIO, ClassVar, overload
 
@@ -5119,6 +5120,117 @@ pushbutton = FieldType.PUSHBUTTON
 signature = FieldType.SIGNATURE
 
 
+class ViewerPreference(IntFlag):
+    """Bit flags for PDF viewer preferences (IntFlag).
+
+    This class provides API compatibility with Aspose.PDF for Python via .NET.
+    It is an IntFlag that can be combined using bitwise operators.
+
+    Attributes
+    ----------
+    PAGE_LAYOUT_SINGLE_PAGE : int
+        Page layout: single page at a time.
+    PAGE_LAYOUT_ONE_COLUMN : int
+        Page layout: one column.
+    PAGE_LAYOUT_TWO_COLUMN_LEFT : int
+        Page layout: two columns, odd pages on left.
+    PAGE_LAYOUT_TWO_COLUMN_RIGHT : int
+        Page layout: two columns, odd pages on right.
+    PAGE_MODE_USE_NONE : int
+        Page mode: show no extra panels.
+    PAGE_MODE_USE_OUTLINES : int
+        Page mode: show bookmarks panel.
+    PAGE_MODE_USE_THUMBS : int
+        Page mode: show page thumbnails.
+    PAGE_MODE_FULL_SCREEN : int
+        Page mode: full screen mode.
+    PAGE_MODE_USE_OC : int
+        Page mode: show optional content panel.
+    PAGE_MODE_USE_ATTACHMENT : int
+        Page mode: show attachments panel.
+    HIDE_TOOLBAR : int
+        Hide the viewer's toolbar.
+    HIDE_MENUBAR : int
+        Hide the viewer's menu bar.
+    HIDE_WINDOW_UI : int
+        Hide window UI elements (scroll bars, navigation).
+    FIT_WINDOW : int
+        Resize window to fit first page.
+    CENTER_WINDOW : int
+        Center window on screen.
+    NON_FULL_SCREEN_PAGE_MODE_USE_NONE : int
+        Non-full-screen page mode: show no panels.
+    NON_FULL_SCREEN_PAGE_MODE_USE_OUTLINES : int
+        Non-full-screen page mode: show bookmarks.
+    NON_FULL_SCREEN_PAGE_MODE_USE_THUMBS : int
+        Non-full-screen page mode: show thumbnails.
+    NON_FULL_SCREEN_PAGE_MODE_USE_OC : int
+        Non-full-screen page mode: show optional content.
+    DIRECTION_L2R : int
+        Reading direction: left to right.
+    DIRECTION_R2L : int
+        Reading direction: right to left.
+    DISPLAY_DOC_TITLE : int
+        Display document title in window title bar.
+    SIMPLEX : int
+        Print duplex: simplex (one-sided).
+    DUPLEX_FLIP_SHORT_EDGE : int
+        Print duplex: flip on short edge.
+    DUPLEX_FLIP_LONG_EDGE : int
+        Print duplex: flip on long edge.
+    PRINT_SCALING_APP_DEFAULT : int
+        Print scaling: application default.
+    PRINT_SCALING_NONE : int
+        Print scaling: none (actual size).
+    PICK_TRAY_BY_PDF_SIZE : int
+        Print tray selection by PDF size.
+    """
+
+    # Page layout flags
+    PAGE_LAYOUT_SINGLE_PAGE = 1
+    PAGE_LAYOUT_ONE_COLUMN = 2
+    PAGE_LAYOUT_TWO_COLUMN_LEFT = 4
+    PAGE_LAYOUT_TWO_COLUMN_RIGHT = 8
+
+    # Page mode flags
+    PAGE_MODE_USE_NONE = 16
+    PAGE_MODE_USE_OUTLINES = 32
+    PAGE_MODE_USE_THUMBS = 64
+    PAGE_MODE_FULL_SCREEN = 128
+    PAGE_MODE_USE_OC = 256
+    PAGE_MODE_USE_ATTACHMENT = 512
+
+    # Window preference flags
+    HIDE_TOOLBAR = 1024
+    HIDE_MENUBAR = 2048
+    HIDE_WINDOW_UI = 4096
+    FIT_WINDOW = 8192
+    CENTER_WINDOW = 16384
+
+    # Non-full-screen page mode flags
+    NON_FULL_SCREEN_PAGE_MODE_USE_NONE = 32768
+    NON_FULL_SCREEN_PAGE_MODE_USE_OUTLINES = 65536
+    NON_FULL_SCREEN_PAGE_MODE_USE_THUMBS = 131072
+    NON_FULL_SCREEN_PAGE_MODE_USE_OC = 262144
+
+    # Direction flags
+    DIRECTION_L2R = 524288
+    DIRECTION_R2L = 1048576
+
+    # Display flag
+    DISPLAY_DOC_TITLE = 2097152
+
+    # Print settings
+    SIMPLEX = 4194304
+    DUPLEX_FLIP_SHORT_EDGE = 8388608
+    DUPLEX_FLIP_LONG_EDGE = 16777216
+    PRINT_SCALING_APP_DEFAULT = 33554432
+    PRINT_SCALING_NONE = 67108864
+
+    # Print tray
+    PICK_TRAY_BY_PDF_SIZE = 134217728
+
+
 class PdfContentEditor(_BoundFacade):
     """Represents a class to edit PDF file's content.
 
@@ -5132,6 +5244,7 @@ class PdfContentEditor(_BoundFacade):
     Methods:
         save(dest) - Saves the PDF document to the specified file or stream.
         close() - Closes the opened document.
+        get_viewer_preference() - Get current viewer preference flags as an int bitmask.
 
     Examples
     --------
@@ -5194,6 +5307,149 @@ class PdfContentEditor(_BoundFacade):
     def close(self) -> None:
         """Close the facade and the document it holds."""
         return super().close()
+
+    def get_viewer_preference(self) -> int:
+        """Return the current viewer preference flags.
+
+        This method reads all viewer preference settings from the bound document
+        and returns them as a bitmask integer compatible with Aspose.PDF for
+        Python via .NET's ViewerPreference IntFlag class.
+
+        Returns
+        -------
+        int
+            Bitmask of viewer preference flags. Each bit or combination of bits
+            represents a specific viewer preference (page layout, page mode,
+            toolbar visibility, window settings, etc.).
+
+        Raises
+        ------
+        AsposePdfException
+            If the facade is disposed or no document is bound.
+
+        Examples
+        --------
+        Read current viewer preferences::
+
+            editor = PdfContentEditor()
+            editor.bind_pdf("document.pdf")
+            preference = ViewerPreference(editor.get_viewer_preference())
+            if preference & ViewerPreference.PAGE_MODE_USE_OUTLINES:
+                print("Bookmarks panel is enabled")
+            editor.close()
+
+        """
+        self._ensure_not_disposed()
+        self._operation_start()
+        try:
+            if self._document is None:
+                return self._operation_fail(
+                    AsposePdfException("No document is bound; call bind_pdf first")
+                )
+
+            from aspose_pdf.viewer_preferences import (
+                DuplexMode,
+                PageLayout,
+                PageMode,
+                PrintScaling,
+                ReadingDirection,
+            )
+
+            # Get document (for page_layout and page_mode) and viewer preferences
+            doc = self._document
+            doc_prefs = doc.viewer_preferences
+
+            # Build bitmask from current preferences
+            value = 0
+
+            # Page layout flags - use Document.page_layout
+            layout = doc.page_layout
+            if layout == PageLayout.SINGLE_PAGE:
+                value |= ViewerPreference.PAGE_LAYOUT_SINGLE_PAGE
+            elif layout == PageLayout.ONE_COLUMN:
+                value |= ViewerPreference.PAGE_LAYOUT_ONE_COLUMN
+            elif layout == PageLayout.TWO_COLUMN_LEFT:
+                value |= ViewerPreference.PAGE_LAYOUT_TWO_COLUMN_LEFT
+            elif layout == PageLayout.TWO_COLUMN_RIGHT:
+                value |= ViewerPreference.PAGE_LAYOUT_TWO_COLUMN_RIGHT
+            elif layout == PageLayout.TWO_PAGE_LEFT:
+                value |= ViewerPreference.PAGE_LAYOUT_TWO_COLUMN_LEFT | ViewerPreference.PAGE_LAYOUT_TWO_COLUMN_RIGHT
+            elif layout == PageLayout.TWO_PAGE_RIGHT:
+                value |= ViewerPreference.PAGE_LAYOUT_TWO_COLUMN_LEFT | ViewerPreference.PAGE_LAYOUT_TWO_COLUMN_RIGHT
+
+            # Page mode flags - use Document.page_mode
+            page_mode = doc.page_mode
+            if page_mode == PageMode.USE_NONE:
+                value |= ViewerPreference.PAGE_MODE_USE_NONE
+            elif page_mode == PageMode.USE_OUTLINES:
+                value |= ViewerPreference.PAGE_MODE_USE_OUTLINES
+            elif page_mode == PageMode.USE_THUMBS:
+                value |= ViewerPreference.PAGE_MODE_USE_THUMBS
+            elif page_mode == PageMode.FULL_SCREEN:
+                value |= ViewerPreference.PAGE_MODE_FULL_SCREEN
+            elif page_mode == PageMode.USE_OC:
+                value |= ViewerPreference.PAGE_MODE_USE_OC
+            elif page_mode == PageMode.USE_ATTACHMENTS:
+                value |= ViewerPreference.PAGE_MODE_USE_ATTACHMENT
+
+            # Window preference flags
+            if doc_prefs.hide_toolbar:
+                value |= ViewerPreference.HIDE_TOOLBAR
+            if doc_prefs.hide_menubar:
+                value |= ViewerPreference.HIDE_MENUBAR
+            if doc_prefs.hide_window_ui:
+                value |= ViewerPreference.HIDE_WINDOW_UI
+            if doc_prefs.fit_window:
+                value |= ViewerPreference.FIT_WINDOW
+            if doc_prefs.center_window:
+                value |= ViewerPreference.CENTER_WINDOW
+            if doc_prefs.display_doc_title:
+                value |= ViewerPreference.DISPLAY_DOC_TITLE
+
+            # Non-full-screen page mode
+            non_fs_mode = doc_prefs.non_full_screen_page_mode
+            if non_fs_mode == PageMode.USE_NONE:
+                value |= ViewerPreference.NON_FULL_SCREEN_PAGE_MODE_USE_NONE
+            elif non_fs_mode == PageMode.USE_OUTLINES:
+                value |= ViewerPreference.NON_FULL_SCREEN_PAGE_MODE_USE_OUTLINES
+            elif non_fs_mode == PageMode.USE_THUMBS:
+                value |= ViewerPreference.NON_FULL_SCREEN_PAGE_MODE_USE_THUMBS
+            elif non_fs_mode == PageMode.USE_OC:
+                value |= ViewerPreference.NON_FULL_SCREEN_PAGE_MODE_USE_OC
+
+            # Direction
+            direction = doc_prefs.direction
+            if direction == ReadingDirection.LEFT_TO_RIGHT:
+                value |= ViewerPreference.DIRECTION_L2R
+            elif direction == ReadingDirection.RIGHT_TO_LEFT:
+                value |= ViewerPreference.DIRECTION_R2L
+
+            # Print scaling
+            print_scaling = doc_prefs.print_scaling
+            if print_scaling == PrintScaling.APP_DEFAULT:
+                value |= ViewerPreference.PRINT_SCALING_APP_DEFAULT
+            elif print_scaling == PrintScaling.NONE:
+                value |= ViewerPreference.PRINT_SCALING_NONE
+
+            # Duplex
+            duplex = doc_prefs.duplex
+            if duplex == DuplexMode.SIMPLEX:
+                value |= ViewerPreference.SIMPLEX
+            elif duplex == DuplexMode.FLIP_SHORT_EDGE:
+                value |= ViewerPreference.DUPLEX_FLIP_SHORT_EDGE
+            elif duplex == DuplexMode.FLIP_LONG_EDGE:
+                value |= ViewerPreference.DUPLEX_FLIP_LONG_EDGE
+
+            # Pick tray by PDF size
+            if doc_prefs.pick_tray_by_pdf_size:
+                value |= ViewerPreference.PICK_TRAY_BY_PDF_SIZE
+
+            return value
+
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+        except Exception as exc:
+            return self._operation_fail(exc)
 
     def delete_image(self, page_number: Any = None, index: Any = None) -> bool:
         """Delete images from the bound document.
