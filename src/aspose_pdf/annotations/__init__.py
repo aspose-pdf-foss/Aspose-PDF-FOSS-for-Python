@@ -2244,6 +2244,29 @@ class RedactionAnnotation(RedactAnnotation):
 
     __slots__ = ()
 
+    fill_color = _color_property(
+        "C",
+        """The fill color of the redaction annotation (``/C``).
+
+        In redaction annotations, the ``/C`` entry stores the color used to
+        fill the annotation area. This property provides .NET-compatible
+        access to that value.
+
+        Note: The base class ``Annotation.color`` property maps to the same
+        ``/C`` key and can also be used interchangeably with ``fill_color``
+        for redaction annotations.
+        """,
+    )
+
+    border_color = _color_property(
+        "BC",
+        """The border color of the redaction annotation (``/BC``).
+
+        This property provides Aspose.PDF for .NET-compatible access to the
+        border color setting.
+        """,
+    )
+
     def __init__(
         self,
         page: Page,
@@ -2297,6 +2320,9 @@ class RedactionAnnotation(RedactAnnotation):
         The annotation's overlay text is used as the search pattern for
         redaction. If no overlay text is set, an empty string pattern is used
         which matches nothing.
+
+        The annotation's fill_color is used as the overlay color for the
+        redaction bar (the classic redaction bar that covers the removed text).
         """
         document = self._page._document
         document._ensure_not_disposed()
@@ -2306,8 +2332,16 @@ class RedactionAnnotation(RedactAnnotation):
         # Get the overlay text to use as the search pattern
         overlay_text = self.get_property("OverlayText")
         if overlay_text is not None:
-            # Redact text matching the overlay text
-            document.redact_text(overlay_text, overlay=True)
+            # Get the fill_color to use as the overlay color
+            fill_color = self.get_property("C")
+            if isinstance(fill_color, (list, tuple)) and len(fill_color) >= 3:
+                # Convert to RGB tuple for redact_text
+                overlay_color = tuple(float(c) for c in fill_color[:3])
+            else:
+                # Default to black if no fill_color or invalid format
+                overlay_color = (0.0, 0.0, 0.0)
+            # Redact text matching the overlay text with the fill_color
+            document.redact_text(overlay_text, overlay=True, overlay_color=overlay_color)
 
 
 class FreeTextAnnotation(MarkupAnnotation):
