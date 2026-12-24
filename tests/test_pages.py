@@ -4,7 +4,7 @@ import pytest
 
 from aspose_pdf.document import Document
 from aspose_pdf.engine.cos import PdfArray, PdfDictionary, PdfName
-from aspose_pdf.exceptions import AsposePdfException
+from aspose_pdf.exceptions import AsposePdfException, PdfValidationException
 from aspose_pdf.page_size import PageSize
 from aspose_pdf.pages import Page
 from aspose_pdf.text import TextAbsorber
@@ -778,6 +778,26 @@ def test_page_rotate_multiple_of_90_required(document):
     with pytest.raises(Exception) as exc_info:
         page.add_rotation(45)
     assert "multiple of 90" in str(exc_info.value).lower()
+
+
+def test_page_rotate_rejects_float_non_multiple(document):
+    """rotate() rejects float values that are not exact multiples of 90."""
+    page = document.pages.add()
+
+    # 90.5 is not an exact multiple of 90, should raise
+    with pytest.raises(PdfValidationException) as exc_info:
+        page.add_rotation(90.5)
+    assert "multiple of 90" in str(exc_info.value).lower()
+
+
+def test_page_rotate_accepts_float_exact_multiple(document):
+    """rotate() accepts float values that are exact multiples of 90."""
+    page = document.pages.add()
+
+    # 90.0 is an exact multiple of 90, should work
+    result = page.add_rotation(90.0)
+    assert result is page
+    assert page.rotation == 90
 
 
 def test_page_rotate_returns_self(document):

@@ -364,6 +364,7 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `Page.add_rotation()` now rejects float values that are not exact multiples of 90 degrees. Previously, values like `90.5` were silently truncated to `90`, contradicting the documented requirement that rotation must be a multiple of 90 degrees. Now calling `page.add_rotation(90.5)` raises `PdfValidationException` with a clear message. Exact float multiples like `90.0` continue to work correctly.
 - `Field.alternate_name` and `Field.mapping_name` setters now work when called on a field before it's added to the form. Previously, setting these properties on a newly created field (e.g., `SignatureField(document.pages[1], ...)`) before adding it to the form raised `KeyError: "Field '<name>' is no longer in the form"`. The setters now store pending values that are returned by the getter until the field is added to the form, matching Aspose.PDF for Python via .NET's API where code like `signature_field.alternate_name = "tooltip"` before the field is added runs without error. This change extends the existing API: existing code that sets these properties on fields already in the form continues to work unchanged, and the change only affects code that sets these properties on fields before they are added.
 
 - `Field.partial_name` getter now returns the pending value when the field hasn't been added to the form yet, matching the setter's behavior. This ensures consistency when setting `partial_name` before adding the field.

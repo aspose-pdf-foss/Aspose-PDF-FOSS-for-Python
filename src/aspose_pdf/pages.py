@@ -460,12 +460,29 @@ class Page:
             page.add_rotation(90).scale_content(0.9)
         """
         self._document._ensure_not_disposed()
-        try:
-            delta = int(degrees)
-        except (TypeError, ValueError):
-            raise PdfValidationException("Rotation degrees must be an integer number.")
-        if delta % 90 != 0:
-            raise PdfValidationException("Rotation must be a multiple of 90 degrees.")
+        # Validate that the original value is a numeric type
+        # Accept int, float, and any numeric type with __int__ (e.g., numpy.int64, Decimal)
+        if isinstance(degrees, bool):
+            raise PdfValidationException("Rotation degrees must be a numeric value.")
+        if not (isinstance(degrees, (int, float)) or hasattr(degrees, "__int__")):
+            raise PdfValidationException("Rotation degrees must be a numeric value.")
+
+        # Validate that the value is a multiple of 90 before truncation
+        # For floats, check the original value directly
+        if isinstance(degrees, float):
+            if degrees % 90 != 0.0:
+                raise PdfValidationException("Rotation must be a multiple of 90 degrees.")
+        # For other numeric types (int, Decimal, numpy types), convert to float for modulo check
+        # to catch cases like Decimal('90.5') or numpy.int64(90) with fractional component
+        else:
+            try:
+                degrees_float = float(degrees)
+                if degrees_float % 90 != 0.0:
+                    raise PdfValidationException("Rotation must be a multiple of 90 degrees.")
+            except (TypeError, ValueError):
+                raise PdfValidationException("Rotation degrees must be a numeric value.")
+
+        delta = int(degrees)
 
         current = self.rotation
         new_rotation = (current + delta) % 360
