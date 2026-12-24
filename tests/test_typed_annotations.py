@@ -1726,6 +1726,90 @@ def test_annotation_type_link_annotation():
     assert link_anno.annotation_type == AnnotationType.LINK
 
 
+def test_link_annotation_with_forms_rectangle():
+    """Verify LinkAnnotation works with forms.Rectangle (Aspose.NET compatibility).
+
+    This test addresses the bug where LinkAnnotation.__init__ did not handle
+    Rectangle objects from forms.py, causing a TypeError when setting color
+    because the Rectangle was incorrectly stored as the annotation index.
+    """
+    from aspose_pdf import Color
+    from aspose_pdf.annotations import LinkAnnotation
+    from aspose_pdf.forms import Rectangle
+    _, page = _page()
+
+    # Test with forms.Rectangle (x, y, width, height format)
+    rect = Rectangle(50, 300, 150, 60)
+    link = LinkAnnotation(page, rect)
+
+    # The annotation should be created with correct rect in PDF format
+    assert isinstance(link, LinkAnnotation)
+    assert link.rect == (50.0, 300.0, 200.0, 360.0)
+
+    # Setting color should work without TypeError
+    link.color = Color.green
+    assert link.color == (0.0, 0.5019607843137255, 0.0)
+
+    # Verify annotation was added to page
+    assert len(page.annotations) == 1
+
+
+def test_link_annotation_with_geometry_rectangle():
+    """Verify LinkAnnotation works with geometry.Rectangle."""
+    from aspose_pdf import Color
+    from aspose_pdf.annotations import LinkAnnotation
+    from aspose_pdf.geometry import Rectangle as GeometryRectangle
+    _, page = _page()
+
+    # Test with geometry.Rectangle (has left, bottom, right, top properties)
+    rect = GeometryRectangle(50, 300, 150, 60)
+    link = LinkAnnotation(page, rect)
+
+    # The annotation should be created with correct rect
+    assert isinstance(link, LinkAnnotation)
+    assert link.rect == (50.0, 300.0, 200.0, 360.0)
+
+    # Setting color should work without TypeError
+    link.color = Color.blue
+    assert link.color == (0.0, 0.0, 1.0)
+
+    # Verify annotation was added to page
+    assert len(page.annotations) == 1
+
+
+def test_link_annotation_color_with_forms_rectangle_round_trip():
+    """Verify color is preserved through save/load with forms.Rectangle."""
+    import io
+
+    from aspose_pdf import Color
+    from aspose_pdf.annotations import LinkAnnotation
+    from aspose_pdf.forms import Rectangle
+    doc = Document()
+    page = doc.pages.add()
+
+    rect = Rectangle(50, 300, 150, 60)
+    link = LinkAnnotation(page, rect)
+    link.color = Color.green
+
+    # Save and reload
+    output = io.BytesIO()
+    doc.save(output)
+    output.seek(0)
+
+    doc2 = Document(output)
+    page2 = doc2.pages[1]
+
+    assert len(page2.annotations) == 1
+    saved_link = page2.annotations[0]
+    # Color components may have slight precision loss during save/load
+    # Allow small tolerance (1e-5)
+    expected = (0.0, 0.5019607843137255, 0.0)
+    actual = saved_link.color
+    assert len(actual) == 3
+    for i, (a, e) in enumerate(zip(actual, expected)):
+        assert abs(a - e) < 1e-5, f"Color component {i}: expected {e}, got {a}"
+
+
 def test_annotation_type_popup_annotation():
     """Verify PopupAnnotation has annotation_type POPUP."""
     _, page = _page()

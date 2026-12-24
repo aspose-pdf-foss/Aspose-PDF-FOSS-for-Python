@@ -1158,9 +1158,9 @@ class LinkAnnotation(Annotation):
         page : Page
             The page on which to create the link annotation (Aspose.NET style), or
             the page containing an existing annotation (internal style).
-        rect_or_index : int or tuple or None, optional
+        rect_or_index : int or tuple or Rectangle or None, optional
             When an int, it's the annotation index (internal style).
-            When a tuple, it's the rectangle ``(x0, y0, x1, y1)`` for the link
+            When a tuple or Rectangle, it's the rectangle for the link
             (Aspose.NET style), and a new annotation is created.
             When None, data must be provided (internal style).
         data : dict or None, optional
@@ -1168,7 +1168,22 @@ class LinkAnnotation(Annotation):
         ref : Any, optional
             PDF object reference (internal style).
         """
-        # Aspose.NET style: LinkAnnotation(page, rect)
+        from aspose_pdf.forms import Rectangle as FormsRectangle
+        from aspose_pdf.geometry import Rectangle as GeometryRectangle
+
+        # Handle Rectangle objects from forms.py and geometry.py
+        if isinstance(rect_or_index, (FormsRectangle, GeometryRectangle)):
+            rect = self._rectangle_to_pdf_rect(rect_or_index)
+            # Create a new link annotation and call parent __init__ with the created annotation's data
+            page.annotations.add("Link", rect, "")
+            # Initialize with the newly created annotation's data
+            object.__setattr__(self, "_page", page)
+            object.__setattr__(self, "_index", len(page.annotations) - 1)
+            object.__setattr__(self, "_data", dict(page._document._engine_pdf.get_annotation(page._index, len(page.annotations) - 1)))
+            object.__setattr__(self, "_ref", None)
+            return
+
+        # Aspose.NET style: LinkAnnotation(page, rect) with tuple
         if isinstance(rect_or_index, tuple):
             rect = tuple(float(v) for v in rect_or_index)
             # Create a new link annotation and call parent __init__ with the created annotation's data
@@ -1183,6 +1198,56 @@ class LinkAnnotation(Annotation):
         # Internal style: LinkAnnotation(page, index, data, ref)
         # Call parent __init__ with all arguments
         super().__init__(page, rect_or_index, data if data is not None else {}, ref)
+
+    @staticmethod
+    def _rectangle_to_pdf_rect(rect) -> tuple[float, float, float, float]:
+        """Convert a Rectangle object to PDF rect format (x0, y0, x1, y1).
+
+        Args:
+            rect: A forms.Rectangle or geometry.Rectangle object.
+
+        Returns:
+            A tuple (x0, y0, x1, y1) in PDF coordinate system.
+        """
+        from aspose_pdf.forms import Rectangle as FormsRectangle
+        from aspose_pdf.geometry import Rectangle as GeometryRectangle
+
+        # forms.Rectangle: (x, y, width, height) -> (x, y, x+width, y+height)
+        if isinstance(rect, FormsRectangle):
+            return (
+                float(rect.x),
+                float(rect.y),
+                float(rect.x + rect.width),
+                float(rect.y + rect.height),
+            )
+        # geometry.Rectangle: has left, bottom, right, top properties
+        elif isinstance(rect, GeometryRectangle):
+            return (
+                float(rect.left),
+                float(rect.bottom),
+                float(rect.right),
+                float(rect.top),
+            )
+        else:
+            # Fallback: try to extract common attributes
+            if hasattr(rect, "x") and hasattr(rect, "width"):
+                return (
+                    float(rect.x),
+                    float(rect.y),
+                    float(rect.x + rect.width),
+                    float(rect.y + rect.height),
+                )
+            elif hasattr(rect, "left") and hasattr(rect, "right"):
+                return (
+                    float(rect.left),
+                    float(rect.bottom),
+                    float(rect.right),
+                    float(rect.top),
+                )
+            else:
+                raise TypeError(
+                    f"Cannot convert {type(rect).__name__} to PDF rect format"
+                )
 
     @classmethod
     def create(
