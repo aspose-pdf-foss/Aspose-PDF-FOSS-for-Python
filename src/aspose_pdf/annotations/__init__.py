@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 from enum import Enum, IntFlag
 from typing import TYPE_CHECKING, Any
 
@@ -77,6 +78,7 @@ __all__ = [
     "FreeTextAnnotation",
     "GoToAction",
     "GoToRAction",
+    "GoToURIAction",
     "HideAction",
     "HighlightAnnotation",
     "InkAnnotation",
@@ -104,6 +106,43 @@ __all__ = [
     "XYZDestination",
     "quad_from_rect",
 ]
+
+
+@dataclass(frozen=True)
+class GoToURIAction:
+    """Represents a URI action that causes a URI to be resolved.
+
+    This class provides compatibility with Aspose.PDF for Python via .NET's
+    ``aspose.pdf.annotations.GoToURIAction`` API.
+
+    Constructors
+    ----------
+    GoToURIAction(uri)
+        Creates a new URI action with the specified URI.
+
+    Parameters
+    ----------
+    uri : str
+        The URI to resolve when the action is executed.
+
+    Examples
+    --------
+    Creating a URI action::
+
+        action = GoToURIAction("https://docs.aspose.com/pdf/python")
+
+    Raises
+    ------
+    TypeError
+        If ``uri`` is not a string.
+    """
+
+    uri: str
+
+    def __post_init__(self) -> None:
+        """Validate that uri is a string."""
+        if not isinstance(self.uri, str):
+            raise TypeError(f"uri must be a string, got {type(self.uri).__name__}")
 
 
 class DefaultAppearance:
@@ -1274,6 +1313,63 @@ class LinkAnnotation(Annotation):
             A new link annotation instance.
         """
         return page.annotations.add("Link", tuple(float(v) for v in rect), "")
+
+    @property
+    def action(self) -> dict[str, Any] | None:
+        """Get or set the annotation's action.
+
+        The action is stored in the annotation's ``/A`` entry within the
+        ``Properties`` dictionary. Reading returns the raw dict as stored in
+        the document; writing accepts either a dict or a GoToURIAction instance.
+
+        Returns
+        -------
+        dict or None
+            The action dict with keys like ``"S"`` and ``"URI"``, or ``None``
+            if no action is set.
+
+        Examples
+        --------
+        Setting a URI action::
+
+            link.action = GoToURIAction("https://example.com")
+        """
+        return self.get_property("A")
+
+    @action.setter
+    def action(self, value: dict[str, Any] | GoToURIAction | None) -> None:
+        """Set the annotation's action.
+
+        Parameters
+        ----------
+        value : dict or GoToURIAction or None
+            The action to set. If a dict, it must contain ``"S"`` and ``"URI"``
+            keys. If a GoToURIAction, the URI is extracted and stored.
+            If ``None``, the action is removed.
+
+        Raises
+        ------
+        TypeError
+            If ``value`` is not a dict, GoToURIAction, or None.
+        ValueError
+            If ``value`` is a dict that does not contain valid URI action data.
+        """
+        if value is None:
+            self.set_property("A", None)
+            return
+        if isinstance(value, GoToURIAction):
+            self.set_property("A", {"S": "URI", "URI": value.uri})
+            return
+        if isinstance(value, dict):
+            if value.get("S") != "URI":
+                raise ValueError("action dict must have S='URI' for GoToURIAction")
+            if "URI" not in value:
+                raise ValueError("action dict must have URI key")
+            self.set_property("A", value)
+            return
+        raise TypeError(
+            f"action must be a dict, GoToURIAction, or None, got {type(value).__name__}"
+        )
 
 
 class _ShapeAnnotation(MarkupAnnotation):
