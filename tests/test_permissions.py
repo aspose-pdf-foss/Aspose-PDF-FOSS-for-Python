@@ -621,3 +621,174 @@ class TestIsSubsetOf:
 
         # Even comparing to itself should return False because of wrong reserved bits
         assert perms.is_subset_of(perms) is False
+
+
+# ---------------------------------------------------------------------------
+# PdfFileSecurity.set_privilege method
+# ---------------------------------------------------------------------------
+class TestPdfFileSecuritySetPrivilege:
+    """Tests for PdfFileSecurity.set_privilege method."""
+
+    def test_set_privilege_with_privilege_only_empty_passwords(self, tmp_path):
+        """set_privilege(privilege) sets privileges with empty passwords and auto owner."""
+        from aspose_pdf import DocumentPrivilege
+
+        source = tmp_path / "plain.pdf"
+        document = Document()
+        document.pages.add(PageSize.A4)
+        document.save(source)
+        document.close()
+
+        security = PdfFileSecurity()
+        security.bind_pdf(source)
+
+        # Set privileges using DocumentPrivilege (no-password form)
+        privilege = DocumentPrivilege.forbid_all
+        privilege.allow_print = True
+
+        result = security.set_privilege(privilege)
+        assert result is True
+
+        # Save and verify
+        target = tmp_path / "sealed.pdf"
+        assert security.save(target)
+        security.dispose()
+
+        # Reopen and verify permissions - need to specify empty password for user
+        # since we're using empty user password
+        with Document(target, password="") as reopened:
+            # Document should be encrypted
+            assert reopened.is_encrypted
+            assert reopened.permissions.can_print
+            assert not reopened.permissions.can_copy
+
+    def test_set_privilege_with_passwords(self, tmp_path):
+        """set_privilege(user_password, owner_password, privilege) sets with provided passwords."""
+        from aspose_pdf import DocumentPrivilege
+
+        source = tmp_path / "plain.pdf"
+        document = Document()
+        document.pages.add(PageSize.A4)
+        document.save(source)
+        document.close()
+
+        security = PdfFileSecurity()
+        security.bind_pdf(source)
+
+        # Set privileges with explicit passwords
+        privilege = DocumentPrivilege.forbid_all
+        privilege.allow_print = True
+        privilege.allow_copy = False
+
+        result = security.set_privilege("user", "owner", privilege)
+        assert result is True
+
+        # Save and verify
+        target = tmp_path / "sealed.pdf"
+        assert security.save(target)
+        security.dispose()
+
+        # Reopen with passwords and verify permissions
+        with Document(target, password="user") as reopened:
+            # Check if it's encrypted by checking permissions
+            # The permissions should be set to allow print, not copy
+            assert reopened.permissions.can_print
+            assert not reopened.permissions.can_copy
+
+    def test_set_privilege_via_document_privilege_properties(self, tmp_path):
+        """set_privilege respects all DocumentPrivilege property setters."""
+        from aspose_pdf import DocumentPrivilege
+
+        source = tmp_path / "plain.pdf"
+        document = Document()
+        document.pages.add(PageSize.A4)
+        document.save(source)
+        document.close()
+
+        security = PdfFileSecurity()
+        security.bind_pdf(source)
+
+        # Build privilege using all properties
+        privilege = DocumentPrivilege.forbid_all
+        privilege.allow_print = True
+        privilege.allow_copy = False
+        privilege.allow_modify_contents = True
+        privilege.allow_screen_readers = True
+
+        result = security.set_privilege(privilege)
+        assert result is True
+
+        target = tmp_path / "sealed.pdf"
+        assert security.save(target)
+        security.dispose()
+
+        # Verify permissions persist
+        with Document(target, password="") as reopened:
+            assert reopened.is_encrypted
+            assert reopened.permissions.can_print
+            assert not reopened.permissions.can_copy
+            assert reopened.permissions.can_modify
+
+    def test_set_privilege_after_save_roundtrip(self, tmp_path):
+        """Permissions set via set_privilege persist after save/load."""
+        from aspose_pdf import DocumentPrivilege
+
+        source = tmp_path / "plain.pdf"
+        document = Document()
+        document.pages.add(PageSize.A4)
+        document.save(source)
+        document.close()
+
+        security = PdfFileSecurity()
+        security.bind_pdf(source)
+
+        privilege = DocumentPrivilege.forbid_all
+        privilege.allow_print = True
+
+        result = security.set_privilege(privilege)
+        assert result is True
+
+        target = tmp_path / "sealed.pdf"
+        assert security.save(target)
+        security.dispose()
+
+        # Read back via Document API (not facade)
+        with Document(target, password="") as reopened:
+            # Permissions should be persisted in the file
+            assert reopened.is_encrypted
+            assert reopened.permissions.can_print
+            assert not reopened.permissions.can_copy
+
+    def test_set_privilege_with_only_user_password_raises(self, tmp_path):
+        """set_privilege('only_user') raises AsposePdfException for missing privilege."""
+        from aspose_pdf.exceptions import AsposePdfException
+
+        source = tmp_path / "plain.pdf"
+        document = Document()
+        document.pages.add(PageSize.A4)
+        document.save(source)
+        document.close()
+
+        security = PdfFileSecurity()
+        security.bind_pdf(source)
+
+        # Call with only user password - privilege is required
+        with pytest.raises(AsposePdfException, match="privilege argument is required"):
+            security.set_privilege("user")
+
+        security.dispose()
+
+    def test_self_import_works_on_python_311_plus(self):
+        """Self type is available in Python 3.11+ (the project's minimum requirement)."""
+        import sys
+        # Verify we're on Python 3.11 or higher
+        assert sys.version_info >= (3, 11), "Project requires Python 3.11+"
+
+        # Verify Self can be imported from typing
+        from typing import Self
+        assert Self is not None
+
+        # Verify bind_pdf annotation uses Self
+        from aspose_pdf import PdfFileSecurity
+        annotations = PdfFileSecurity.bind_pdf.__annotations__
+        assert annotations["return"] == "Self", "bind_pdf should return Self type"

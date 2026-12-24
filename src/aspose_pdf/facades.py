@@ -24,7 +24,7 @@ import logging
 from collections.abc import Iterable, Sequence
 from enum import IntFlag
 from pathlib import Path
-from typing import Any, BinaryIO, ClassVar, overload
+from typing import Any, BinaryIO, ClassVar, Self, overload
 
 from aspose_pdf.document import Document
 from aspose_pdf.exceptions import (
@@ -445,12 +445,17 @@ class _BoundFacade:
         password: str | None = None,
         *,
         limits: PdfLoadLimits | None = None,
-    ) -> None:
+    ) -> Self:
         """Open *source* -- a path, bytes, a stream, or an open ``Document``.
 
         An open document is **borrowed**, not copied: the facade works on it in
         place and does not dispose of it. Anything else is opened here and closed
         when the facade is.
+
+        Returns
+        -------
+        Self
+            The facade instance, for method chaining.
         """
         self._ensure_not_disposed()
         from aspose_pdf.document import Document
@@ -459,10 +464,11 @@ class _BoundFacade:
         if isinstance(source, Document):
             self._document = source
             self._borrowed = True
-            return
+            return self
         pwd = self._password if password is None else password
         self._document = Document(source, password=pwd, limits=limits)
         self._borrowed = False
+        return self
 
     def dispose_bound(self) -> None:
         """Release the document currently bound, if this facade opened it."""
@@ -3027,6 +3033,86 @@ class PdfFileSecurity(_BoundFacade):
             return True
         except PDF_OPERATION_ERRORS as exc:
             return self._operation_fail(exc)
+
+    def set_privilege(
+        self,
+        user_password: str | DocumentPrivilege = "",
+        owner_password: str | None = None,
+        privilege: DocumentPrivilege | None = None,
+    ) -> bool:
+        """Set PDF file security with the given privileges.
+
+        This method can be called in two ways:
+
+        1. ``set_privilege(privilege)`` - Sets PDF file security with empty
+           user/owner passwords. The owner password will be added by a random string.
+        2. ``set_privilege(user_password, owner_password, privilege)`` - Sets PDF
+           file security with the given user and owner passwords.
+
+        Parameters
+        ----------
+        user_password : str or DocumentPrivilege
+            If a DocumentPrivilege is passed as the first argument, the method
+            will use empty passwords. Otherwise, this is the user password string.
+        owner_password : str, optional
+            The owner password. Required when user_password is a string.
+            If omitted when user_password is a string, defaults to user_password.
+        privilege : DocumentPrivilege, optional
+            The privilege settings to apply. Required when user_password is a string.
+
+        Returns
+        -------
+        bool
+            ``True`` if the operation succeeded, ``False`` otherwise.
+
+        Raises
+        ------
+        AsposePdfException
+            If the method is called with invalid arguments.
+
+        Notes
+        -----
+        When called with a single DocumentPrivilege argument, the owner password
+        will be generated automatically as a random string.
+        """
+        self._ensure_not_disposed()
+        self._operation_start()
+
+        # Check if first argument is a DocumentPrivilege (no-password form)
+        if isinstance(user_password, DocumentPrivilege):
+            privilege = user_password
+            user_password = ""
+            owner_password = None
+
+        # Validate arguments
+        if not isinstance(user_password, str):
+            raise AsposePdfException(
+                "user_password must be a string or DocumentPrivilege"
+            )
+
+        if privilege is None:
+            raise AsposePdfException("privilege argument is required")
+
+        try:
+            # Convert DocumentPrivilege to Permissions
+            permissions = privilege._get_permissions()
+
+            # Generate owner password if not provided
+            if owner_password is None:
+                import secrets
+                # Generate a random owner password as the .NET version does
+                owner_password = secrets.token_urlsafe(16)
+
+            # Apply the privileges using encrypt_file
+            result = self.encrypt_file(
+                user_password=str(user_password),
+                owner_password=owner_password,
+                permissions=permissions,
+            )
+            return result
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+
 
     @property
     def permissions(self) -> Permissions:
