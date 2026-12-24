@@ -59,6 +59,36 @@ def _document(pages: int = 4, *, annotations: bool = False) -> bytes:
     return buffer.getvalue()
 
 
+def _png(rgb: tuple[int, int, int], size: int = 4) -> bytes:
+    """Create a simple PNG image with solid color."""
+    import struct
+    import zlib
+
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+
+    rows = b"".join(b"\x00" + bytes(rgb) * size for _ in range(size))
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(rows))
+        + chunk(b"IEND", b"")
+    )
+
+
+def _document_with_images(page_count: int = 1, images_per_page: int = 1) -> bytes:
+    """Create a document with colored images."""
+    document = Document()
+    for _ in range(page_count):
+        page = document.pages.add()
+        page.draw_rectangle(10, 10, 180, 180, fill_color=(0, 1, 0), stroke_color=None)
+        for i in range(images_per_page):
+            page.add_image(_png((0, 0, 255)), 40 + i * 100, 40, 80, 80)
+    buffer = io.BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()
+
+
 def _numbers(data: bytes) -> list[str]:
     """Which source page each page of *data* is, by the text on it."""
     with Document(io.BytesIO(data)) as document:
@@ -1908,3 +1938,224 @@ def test_pdf_content_editor_create_file_attachment_disposed():
     # After close, facade is disposed - _ensure_not_disposed raises outside try/except
     with pytest.raises(AsposePdfException, match="disposed"):
         editor.create_file_attachment((0, 0, 10, 10), "contents", "file.txt", 1, "name")
+
+
+# ---------------------------------------------------------------------------
+# PdfContentEditor.delete_image
+# ---------------------------------------------------------------------------
+
+
+def test_pdf_content_editor_delete_image_single_page_single_index(tmp_path):
+    """delete_image(page_number, [index]) deletes the specified image on the page."""
+    # Create a document with two blue images on page 1
+    editor = PdfContentEditor()
+    document = Document()
+    page = document.pages.add()
+    page.draw_rectangle(10, 10, 180, 180, fill_color=(0, 1, 0), stroke_color=None)
+    # Add two images
+    page.add_image(_png((0, 0, 255)), 40, 40, 80, 80)  # Image 1
+    page.add_image(_png((0, 0, 255)), 140, 40, 80, 80)  # Image 2
+    buffer = io.BytesIO()
+    document.save(buffer)
+    editor.bind_pdf(io.BytesIO(buffer.getvalue()))
+
+    # Delete image at index 2 on page 1
+    assert editor.delete_image(1, [2]) is True
+
+    output = tmp_path / "output.pdf"
+    editor.save(output)
+    editor.close()
+
+    # Reload and verify: image 2 should be hidden (blue=0), image 1 should still be there
+    with Document(output) as doc:
+        # Render the page and check colors
+        raster = doc.pages[1].render(antialias=False)
+        # Count pixels: should have green (background) and blue (image 1 only)
+        blue_pixels = 0
+        green_pixels = 0
+        for y in range(raster.height):
+            for x in range(raster.width):
+                r, g, b = raster.get_pixel(x, y)[:3]
+                if b > 150 and r < 90:
+                    blue_pixels += 1
+                elif g > 150 and r < 90:
+                    green_pixels += 1
+        # Blue pixels should be approximately 80*80 (one image), not 2*80*80
+        assert 80 * 80 <= blue_pixels < 2 * 80 * 80
+        # Green pixels should be the background
+        assert green_pixels > 0
+
+
+def test_pdf_content_editor_delete_image_single_page_multiple_indices(tmp_path):
+    """delete_image(page_number, [indices]) deletes multiple images."""
+    editor = PdfContentEditor()
+    document = Document()
+    page = document.pages.add()
+    page.draw_rectangle(10, 10, 180, 180, fill_color=(0, 1, 0), stroke_color=None)
+    # Add three images
+    page.add_image(_png((0, 0, 255)), 40, 40, 80, 80)
+    page.add_image(_png((0, 0, 255)), 140, 40, 80, 80)
+    page.add_image(_png((0, 0, 255)), 40, 140, 80, 80)
+    buffer = io.BytesIO()
+    document.save(buffer)
+    editor.bind_pdf(io.BytesIO(buffer.getvalue()))
+
+    # Delete images at indices 1 and 3
+    assert editor.delete_image(1, [1, 3]) is True
+
+    output = tmp_path / "output.pdf"
+    editor.save(output)
+    editor.close()
+
+    with Document(output) as doc:
+        raster = doc.pages[1].render(antialias=False)
+        blue_pixels = 0
+        green_pixels = 0
+        for y in range(raster.height):
+            for x in range(raster.width):
+                r, g, b = raster.get_pixel(x, y)[:3]
+                if b > 150 and r < 90:
+                    blue_pixels += 1
+                elif g > 150 and r < 90:
+                    green_pixels += 1
+        # Only one image (80*80 pixels) should remain
+        assert 80 * 80 <= blue_pixels < 1.5 * 80 * 80
+        assert green_pixels > 0
+
+
+def test_pdf_content_editor_delete_image_no_document():
+    """delete_image raises AsposePdfException when no document is bound."""
+    editor = PdfContentEditor()
+    assert editor.delete_image(1, [1]) is False
+    assert editor.last_exception is not None
+    assert "No document is bound" in str(editor.last_exception)
+
+
+def test_pdf_content_editor_delete_image_disposed():
+    """delete_image raises AsposePdfException when facade is disposed."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+    editor.close()
+
+    assert editor.delete_image(1, [1]) is False
+    assert editor.last_exception is not None
+    assert "disposed" in str(editor.last_exception)
+
+
+def test_pdf_content_editor_delete_all_images(tmp_path):
+    """delete_image() with no arguments deletes all images from all pages."""
+    editor = PdfContentEditor()
+    document = Document()
+    # Page 1 with 2 images
+    page1 = document.pages.add()
+    page1.draw_rectangle(10, 10, 180, 180, fill_color=(0, 1, 0), stroke_color=None)
+    page1.add_image(_png((0, 0, 255)), 40, 40, 80, 80)
+    page1.add_image(_png((0, 0, 255)), 140, 40, 80, 80)
+
+    # Page 2 with 1 image
+    page2 = document.pages.add()
+    page2.draw_rectangle(10, 10, 180, 180, fill_color=(0, 1, 0), stroke_color=None)
+    page2.add_image(_png((0, 0, 255)), 40, 40, 80, 80)
+
+    buffer = io.BytesIO()
+    document.save(buffer)
+    editor.bind_pdf(io.BytesIO(buffer.getvalue()))
+
+    # Delete all images
+    assert editor.delete_image() is True
+
+    output = tmp_path / "output.pdf"
+    editor.save(output)
+    editor.close()
+
+    with Document(output) as doc:
+        # Page 1 should have no blue pixels (all images hidden)
+        raster1 = doc.pages[1].render(antialias=False)
+        blue_pixels = 0
+        green_pixels = 0
+        for y in range(raster1.height):
+            for x in range(raster1.width):
+                r, g, b = raster1.get_pixel(x, y)[:3]
+                if b > 150 and r < 90:
+                    blue_pixels += 1
+                elif g > 150 and r < 90:
+                    green_pixels += 1
+        # No blue pixels (all images hidden)
+        assert blue_pixels == 0
+        # Green pixels (background) should be present
+        assert green_pixels > 0
+
+        # Page 2 should also have no blue pixels
+        raster2 = doc.pages[2].render(antialias=False)
+        blue_pixels2 = 0
+        green_pixels2 = 0
+        for y in range(raster2.height):
+            for x in range(raster2.width):
+                r, g, b = raster2.get_pixel(x, y)[:3]
+                if b > 150 and r < 90:
+                    blue_pixels2 += 1
+                elif g > 150 and r < 90:
+                    green_pixels2 += 1
+        assert blue_pixels2 == 0
+        assert green_pixels2 > 0
+
+
+def test_pdf_content_editor_delete_image_invalid_page():
+    """delete_image raises error for invalid page number."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    # Page 5 doesn't exist (document has only 1 page)
+    assert editor.delete_image(5, [1]) is False
+    assert editor.last_exception is not None
+    assert "does not exist" in str(editor.last_exception)
+
+
+def test_pdf_content_editor_delete_image_single_index_int(tmp_path):
+    """delete_image accepts single integer index instead of list."""
+    editor = PdfContentEditor()
+    document = Document()
+    page = document.pages.add()
+    page.draw_rectangle(10, 10, 180, 180, fill_color=(0, 1, 0), stroke_color=None)
+    page.add_image(_png((0, 0, 255)), 40, 40, 80, 80)
+    buffer = io.BytesIO()
+    document.save(buffer)
+    editor.bind_pdf(io.BytesIO(buffer.getvalue()))
+
+    # Delete using single integer instead of list
+    assert editor.delete_image(1, 1) is True
+
+    output = tmp_path / "output.pdf"
+    editor.save(output)
+    editor.close()
+
+    with Document(output) as doc:
+        raster = doc.pages[1].render(antialias=False)
+        blue_pixels = 0
+        green_pixels = 0
+        for y in range(raster.height):
+            for x in range(raster.width):
+                r, g, b = raster.get_pixel(x, y)[:3]
+                if b > 150 and r < 90:
+                    blue_pixels += 1
+                elif g > 150 and r < 90:
+                    green_pixels += 1
+        # No blue pixels (image hidden)
+        assert blue_pixels == 0
+        assert green_pixels > 0
+
+
+def test_pdf_content_editor_delete_image_overload_validation():
+    """delete_image requires both page_number and index for Overload 1."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    # Only page_number provided
+    assert editor.delete_image(1) is False
+    assert editor.last_exception is not None
+    assert "Both page_number and index must be provided" in str(editor.last_exception)
+
+    # Only index provided (no page_number)
+    assert editor.delete_image(index=[1]) is False
+    assert editor.last_exception is not None
+    assert "Both page_number and index must be provided" in str(editor.last_exception)

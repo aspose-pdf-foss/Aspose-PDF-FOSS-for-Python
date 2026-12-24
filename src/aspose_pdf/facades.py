@@ -5195,6 +5195,131 @@ class PdfContentEditor(_BoundFacade):
         """Close the facade and the document it holds."""
         return super().close()
 
+    def delete_image(self, page_number: Any = None, index: Any = None) -> bool:
+        """Delete images from the bound document.
+
+        This method supports two overloads that mirror Aspose.PDF for Python via .NET:
+
+        **Overload 1: Delete specified images on a specified page**
+        ``delete_image(page_number, index)``
+
+        **Overload 2: Delete all images from the document**
+        ``delete_image()``
+
+        Parameters
+        ----------
+        page_number : int, optional
+            1-based page index where images will be deleted. Required for Overload 1.
+        index : list or int, optional
+            Image index or list of indices (1-based) to delete from the specified page.
+            Required for Overload 1. Can be a single integer or a list of integers.
+
+        Returns
+        -------
+        bool
+            ``True`` if the operation completed (even if no images were found to delete),
+            ``False`` on failure. The method returns ``True`` as long as no error
+            occurred; it does not indicate whether any images were actually hidden.
+
+        Notes
+        -----
+        - For Overload 1, both page_number and index must be provided.
+        - For Overload 2, call with no arguments to delete all images from all pages.
+        - Image indices are 1-based and correspond to the order images appear on the page.
+        - Images are made invisible by redefining their XObject as a transparent pixel.
+
+        Examples
+        --------
+        Delete image at index 2 on page 1::
+
+            editor = PdfContentEditor()
+            editor.bind_pdf("document.pdf")
+            editor.delete_image(1, [2])
+            editor.save("output.pdf")
+
+        Delete all images from the document::
+
+            editor = PdfContentEditor()
+            editor.bind_pdf("document.pdf")
+            editor.delete_image()
+            editor.save("output.pdf")
+        """
+        try:
+            self._ensure_not_disposed()
+            self._operation_start()
+            if self._document is None:
+                return self._operation_fail(
+                    AsposePdfException("No document is bound; call bind_pdf first")
+                )
+
+            # Overload 2: delete all images from all pages
+            if page_number is None and index is None:
+                deleted = 0
+                for page_idx in range(self.document.page_count):
+                    engine = self.document._engine_pdf
+                    page_map = getattr(engine, "_page_image_map", {})
+                    image_names = page_map.get(page_idx, [])
+                    for name in image_names:
+                        if engine.hide_page_image(page_idx, name):
+                            deleted += 1
+                return True
+
+            # Overload 1: delete specified images on specified page
+            if page_number is None or index is None:
+                return self._operation_fail(
+                    AsposePdfException("Both page_number and index must be provided for Overload 1")
+                )
+
+            # Validate page number
+            if not isinstance(page_number, int) or page_number < 1:
+                raise TypeError(f"page_number must be a positive integer, got {page_number}")
+
+            # Convert to 0-based index
+            page_idx = page_number - 1
+
+            # Validate page exists
+            if page_idx >= self.document.page_count:
+                return self._operation_fail(
+                    AsposePdfException(f"Page {page_number} does not exist (document has {self.document.page_count} pages)")
+                )
+
+            # Normalize index to list
+            if isinstance(index, int):
+                indices = [index]
+            elif isinstance(index, (list, tuple)):
+                indices = list(index)
+            else:
+                raise TypeError(f"index must be an integer or list of integers, got {type(index).__name__}")
+
+            # Validate indices are positive integers
+            for i in indices:
+                if not isinstance(i, int) or i < 1:
+                    raise TypeError(f"index values must be positive integers, got {i}")
+
+            # Get images on this page
+            engine = self.document._engine_pdf
+            page_map = getattr(engine, "_page_image_map", {})
+            image_names = page_map.get(page_idx, [])
+
+            # Map 1-based index to image name
+            deleted = 0
+            for idx in indices:
+                # Convert 1-based index to 0-based
+                image_idx = idx - 1
+                if image_idx < len(image_names):
+                    name = image_names[image_idx]
+                    if engine.hide_page_image(page_idx, name):
+                        deleted += 1
+
+            return True
+
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+        except (TypeError, AsposePdfException, PdfValidationException) as exc:
+            return self._operation_fail(exc)
+        except Exception as exc:
+            return self._operation_fail(exc)
+
     def create_rubber_stamp(
         self,
         page_number: int,
