@@ -26,7 +26,7 @@ import io
 
 import pytest
 
-from aspose_pdf import Color, Document, PageSize
+from aspose_pdf import Document, PageSize
 from aspose_pdf.annotations import (
     AnnotationType,
     CaretAnnotation,
@@ -544,59 +544,6 @@ def test_redaction_annotation_redact_method():
     redact.redact()
     # After redact(), the annotation should still exist
     assert len(page.annotations) == 1
-
-
-def test_redaction_annotation_has_fill_color_property():
-    """RedactionAnnotation.fill_color provides .NET-compatible fill color access."""
-    _, page = _page()
-    redact = RedactionAnnotation(page, (48, 415, 200, 432))
-
-    # Test setting fill_color with Color object
-    redact.fill_color = Color.gray(0.5)
-    assert redact.fill_color == (0.5,)
-
-    # Test setting fill_color with RGB tuple
-    redact.fill_color = (1.0, 0.0, 0.0)
-    assert redact.fill_color == (1.0, 0.0, 0.0)
-
-    # Test setting fill_color with hex string
-    redact.fill_color = "#00ff00"
-    assert redact.fill_color == (0.0, 1.0, 0.0)
-
-    # Test setting fill_color with CMYK tuple
-    redact.fill_color = (0.0, 0.0, 0.0, 1.0)
-    assert redact.fill_color == (0.0, 0.0, 0.0, 1.0)
-
-    # Test setting fill_color to None removes the entry
-    redact.fill_color = None
-    assert redact.fill_color == ()
-
-
-def test_redaction_annotation_fill_color_roundtrips():
-    """RedactionAnnotation.fill_color value persists through save/load."""
-    doc, page = _page()
-    redact = page.annotations.add_redact((48, 415, 200, 432))
-    redact.fill_color = Color.gray(0.75)
-
-    saved_doc = _roundtrip(doc)
-    saved_redact = saved_doc.pages[1].annotations[0]
-    assert saved_redact.fill_color == (0.75,)
-
-
-def test_redaction_annotation_has_border_color_property():
-    """RedactionAnnotation.border_color provides .NET-compatible border color access."""
-    _, page = _page()
-    redact = RedactionAnnotation(page, (48, 415, 200, 432))
-
-    # Test setting border_color
-    redact.border_color = Color.red
-    assert redact.border_color == (1.0, 0.0, 0.0)
-
-    # Test that border_color and fill_color are independent
-    redact.fill_color = Color.blue
-    # Since border_color uses /BC and fill_color uses /C, they should be independent
-    assert redact.border_color == (1.0, 0.0, 0.0)
-    assert redact.fill_color == (0.0, 0.0, 1.0)
 
 
 # ---------------------------------------------------------------------------

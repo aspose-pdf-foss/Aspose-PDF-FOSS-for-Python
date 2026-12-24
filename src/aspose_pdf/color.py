@@ -73,7 +73,6 @@ _COLOR_DEFINITIONS: list[tuple[str, str]] = [
     ("ghost_white", "#FFF8F8FF"),
     ("gold", "#FFFFD700"),
     ("goldenrod", "#FFDAA520"),
-    ("gray", "#7F7F7F"),
     ("green", "#FF008000"),
     ("green_yellow", "#FFADFF2F"),
     ("honeydew", "#FFF0FFF0"),
@@ -272,21 +271,14 @@ class Color:
     # -- construction --------------------------------------------------------
 
     @classmethod
-    def from_gray(cls, value: float) -> Color:
-        """Create a DeviceGray colour from a value: ``0`` is black, ``1`` (or ``255``) is white.
-
-        Args:
-            value: Gray level in the range 0-1 or 0-255.
-
-        Returns:
-            A DeviceGray Color with the specified gray level.
-        """
-        return cls._gray_value(value)
+    def gray(cls, value: float) -> Color:
+        """A DeviceGray colour: ``0`` is black, ``1`` (or ``255``) is white."""
+        return cls._of(_channels((value,)))
 
     @classmethod
-    def _gray_value(cls, value: float) -> Color:
-        """Internal method for creating a gray color with the specified value."""
-        return cls._of(_channels((value,)))
+    def from_gray(cls, value: float) -> Color:
+        """Alias for :meth:`gray`. Accepts a gray component in the range 0-1 or 0-255 and returns a DeviceGray color."""
+        return cls.gray(value)
 
     @classmethod
     def rgb(cls, r: float, g: float, b: float) -> Color:
@@ -551,50 +543,6 @@ class _ColorClassProperty:
         return self.func(owner)
 
 
-class _GrayColorProperty:
-    """Descriptor for Color.gray that supports both property access and callable with value.
-
-    This allows both:
-    - Color.gray (static property returning default gray #7F7F7F, matching .NET)
-    - Color.gray(value) (callable returning gray with specified value)
-    """
-
-    def __get__(self, instance, owner):
-        # When accessed as Color.gray (without calling), return default gray color
-        # This returns a ColorGrayWrapper that is callable with a value
-        return ColorGrayWrapper()
-
-    def __call__(self, value: float) -> Color:
-        # When called as Color.gray(value), create gray color with specified value
-        return Color._gray_value(value)
-
-
-class ColorGrayWrapper(Color):
-    """A Color subclass that is also callable, allowing Color.gray(value) syntax.
-
-    When accessed as Color.gray, returns a ColorGrayWrapper that:
-    - Is a Color object (for property access like Color.gray, which returns the default gray)
-    - Is callable with a value (for Color.gray(value) which returns a gray with that value)
-    """
-
-    def __new__(cls):
-        # Create a ColorGrayWrapper instance (which is a Color)
-        obj = object.__new__(cls)
-        # Set the default gray color
-        obj._pattern_color_space = None
-        obj._components = Color._from_argb_hex("#7F7F7F")._components
-        return obj
-
-    def __init__(self):
-        # Don't call super().__init__ to avoid overwriting the components set in __new__
-        # This is a singleton-like pattern for the default gray color
-        pass
-
-    def __call__(self, value: float) -> Color:
-        # When called with a value, return a gray color with that value
-        return Color._gray_value(value)
-
-
 # Add system-defined color properties to match Aspose.PDF for .NET's API
 # Each entry in _COLOR_DEFINITIONS becomes a class property on Color
 def _make_color_property(name: str, argb_hex: str):
@@ -617,13 +565,6 @@ for _color_name, _color_argb in _COLOR_DEFINITIONS:
     # We follow the .NET naming convention from the issue description
     _prop_name = _color_name
     setattr(Color, _prop_name, _ColorClassProperty(lambda cls, name=_color_name, hex=_color_argb: cls._from_argb_hex(hex)))
-
-# Add gray as a callable property to match Aspose.PDF for .NET's API.
-# This must be done AFTER _COLOR_DEFINITIONS loop so that _from_argb_hex is available.
-# gray supports both:
-# - Color.gray (returns default gray #7F7F7F)
-# - Color.gray(value) (returns gray with specified value in 0..1 or 0..255)
-Color.gray = _GrayColorProperty()
 
 
 def _channels(value: str | Sequence[float]) -> tuple[float, ...]:
