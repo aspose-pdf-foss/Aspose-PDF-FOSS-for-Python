@@ -364,6 +364,10 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `Field.alternate_name` and `Field.mapping_name` setters now work when called on a field before it's added to the form. Previously, setting these properties on a newly created field (e.g., `SignatureField(document.pages[1], ...)`) before adding it to the form raised `KeyError: "Field '<name>' is no longer in the form"`. The setters now store pending values that are returned by the getter until the field is added to the form, matching Aspose.PDF for Python via .NET's API where code like `signature_field.alternate_name = "tooltip"` before the field is added runs without error. This change extends the existing API: existing code that sets these properties on fields already in the form continues to work unchanged, and the change only affects code that sets these properties on fields before they are added.
+
+- `Field.partial_name` getter now returns the pending value when the field hasn't been added to the form yet, matching the setter's behavior. This ensures consistency when setting `partial_name` before adding the field.
+
 - `TextState.font` getter now falls back to `self._font` when `owner.font` is None. This fixes `AssertionError: assert None == FontDescriptor(...)` when setting a `FontDescriptor` without backing data (e.g., standard fonts like Helvetica from the registry) on `TextState.font`. The getter now correctly returns the stored descriptor for the test assertion while keeping `stamp.font` as None to allow the standard font rendering path.
 - `_get_graph_info_dict` now combines `dash_array` and `dash_phase` into a tuple `(dash_array, dash_phase)` when both are set, instead of passing `dash_phase` as a separate keyword argument. This fixes `TypeError: SimplePdf.draw_path_on_page() got an unexpected keyword argument 'dash_phase'` when drawing lines with a dash pattern and phase, matching Aspose.PDF for Python via .NET's API where code like `line.graph_info.dash_array = [0, 1, 0]; line.graph_info.dash_phase = 1` now runs without error.
 

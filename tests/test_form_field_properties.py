@@ -422,3 +422,42 @@ def test_a_removed_field_has_nothing_to_report(authored):
         field.no_export = True
     with pytest.raises(KeyError):
         field.partial_name = "stale"
+
+
+def test_new_field_pending_alternate_name_and_mapping_name():
+    """Setting alternate_name and mapping_name on a new field before adding stores pending values."""
+    document = Document()
+    document.pages.add()
+    # Create a field using reference-style constructor (not yet in engine)
+    field = document.form.add_signature_field("Signature1", document.pages[1], (50, 50, 150, 150))
+
+    # Set properties before field is in engine (it will be after _load_fields)
+    # This should work without KeyError
+    field.alternate_name = "signature 1"
+    field.mapping_name = "mapping_1"
+
+    # Verify pending values are stored and returned
+    assert field.alternate_name == "signature 1"
+    assert field.mapping_name == "mapping_1"
+
+    # After setting, the field should be in the form
+    assert "Signature1" in document.form
+
+
+def test_new_field_pending_alternate_name_and_mapping_name_invalid_type():
+    """Setting invalid types for alternate_name and mapping_name on a new field raises TypeError."""
+    document = Document()
+    document.pages.add()
+    field = document.form.add_signature_field("Signature1", document.pages[1], (50, 50, 150, 150))
+
+    # Test invalid types for alternate_name
+    with pytest.raises(TypeError):
+        field.alternate_name = 123
+    with pytest.raises(TypeError):
+        field.alternate_name = b"bytes"
+
+    # Test invalid types for mapping_name
+    with pytest.raises(TypeError):
+        field.mapping_name = 123
+    with pytest.raises(TypeError):
+        field.mapping_name = b"bytes"

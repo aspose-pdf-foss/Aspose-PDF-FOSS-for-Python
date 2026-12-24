@@ -493,3 +493,41 @@ def test_fill_fields_invalid_field_values_type(document_with_fields):
     form = document_with_fields.form
     with pytest.raises(TypeError, match="field_values must be a sequence"):
         form.fill_fields(["Alpha"], "value")
+
+
+def test_new_field_pending_alternate_name_and_mapping_name_via_add_text_field():
+    """Setting alternate_name and mapping_name on a new field via add_text_field stores values."""
+    document = Document()
+    document.pages.add()
+    # Field created via add_text_field is already in the engine/form
+    field = document.form.add_text_field("TestField", document.pages[1], (72, 700, 272, 724))
+
+    # Set properties after field is in engine
+    field.alternate_name = "tooltip"
+    field.mapping_name = "mapping"
+
+    # Verify properties are set
+    assert field.alternate_name == "tooltip"
+    assert field.mapping_name == "mapping"
+    assert "TestField" in document.form
+
+
+def test_signature_field_pending_alternate_name():
+    """SignatureField created with reference-style has pending properties stored."""
+    from aspose_pdf import SignatureField
+    document = Document()
+    document.pages.add()
+    # Create field with reference-style (not yet in engine)
+    field = SignatureField(document.pages[1], (50, 50, 150, 150))
+    field.partial_name = "Sig1"
+
+    # Set properties before adding to form
+    field.alternate_name = "signature tooltip"
+    field.mapping_name = "sig_mapping"
+
+    # Verify pending values are stored (getter returns pending value)
+    assert field.alternate_name == "signature tooltip"
+    assert field.mapping_name == "sig_mapping"
+
+    # Field should not be in form yet
+    assert "Sig1" not in document.form

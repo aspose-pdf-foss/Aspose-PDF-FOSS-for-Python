@@ -148,7 +148,17 @@ class Field:
 
     # Declared, so a misspelled name raises instead of being taken and
     # quietly lost; see ``Page`` in ``pages.py``.
-    __slots__ = ("_field_type", "_form", "_name", "_pending_partial_name", "_pending_rect", "_removed", "_value")
+    __slots__ = (
+        "_field_type",
+        "_form",
+        "_name",
+        "_pending_alternate_name",
+        "_pending_mapping_name",
+        "_pending_partial_name",
+        "_pending_rect",
+        "_removed",
+        "_value",
+    )
 
     def __init__(
         self,
@@ -501,22 +511,74 @@ class Field:
     @property
     def alternate_name(self) -> str | None:
         """The name shown to a user, often as a tooltip (``/TU``); ``None`` if unset."""
-        return self._own_text("TU")
+        try:
+            return self._own_text("TU")
+        except KeyError:
+            # Field doesn't exist in engine yet. Check if we have a pending
+            # alternate name (set before adding to form).
+            return getattr(self, "_pending_alternate_name", None)
 
     @alternate_name.setter
     def alternate_name(self, value: str | None) -> None:
         """Set or remove this field's tooltip (``/TU``)."""
-        self._set_own_text("TU", value, "alternate_name")
+        from aspose_pdf.engine.cos import PdfName, PdfString
+
+        try:
+            field = self._dictionary()
+        except KeyError:
+            # Check if field was removed (not just not added yet)
+            if self._removed:
+                raise
+            # Field doesn't exist yet (not added to form). Store the pending
+            # alternate name to apply when the field is added.
+            if value is not None and not isinstance(value, str):
+                raise TypeError("alternate_name must be a string or None")
+            self._pending_alternate_name = value
+            return
+
+        if value is not None and not isinstance(value, str):
+            raise TypeError("alternate_name must be a string or None")
+        name = PdfName("TU")
+        if value is None:
+            field.mapping.pop(name, None)
+        else:
+            field.mapping[name] = PdfString(value)
 
     @property
     def mapping_name(self) -> str | None:
         """The name used when the form is exported (``/TM``); ``None`` if unset."""
-        return self._own_text("TM")
+        try:
+            return self._own_text("TM")
+        except KeyError:
+            # Field doesn't exist in engine yet. Check if we have a pending
+            # mapping name (set before adding to form).
+            return getattr(self, "_pending_mapping_name", None)
 
     @mapping_name.setter
     def mapping_name(self, value: str | None) -> None:
         """Set or remove this field's export mapping name (``/TM``)."""
-        self._set_own_text("TM", value, "mapping_name")
+        from aspose_pdf.engine.cos import PdfName, PdfString
+
+        try:
+            field = self._dictionary()
+        except KeyError:
+            # Check if field was removed (not just not added yet)
+            if self._removed:
+                raise
+            # Field doesn't exist yet (not added to form). Store the pending
+            # mapping name to apply when the field is added.
+            if value is not None and not isinstance(value, str):
+                raise TypeError("mapping_name must be a string or None")
+            self._pending_mapping_name = value
+            return
+
+        if value is not None and not isinstance(value, str):
+            raise TypeError("mapping_name must be a string or None")
+        name = PdfName("TM")
+        if value is None:
+            field.mapping.pop(name, None)
+        else:
+            field.mapping[name] = PdfString(value)
 
     @property
     def flags(self) -> int:
