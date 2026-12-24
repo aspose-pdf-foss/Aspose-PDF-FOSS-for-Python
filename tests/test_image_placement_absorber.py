@@ -223,3 +223,19 @@ def test_image_placement_absorber_in_all() -> None:
     import aspose_pdf
 
     assert "ImagePlacementAbsorber" in aspose_pdf.__all__
+
+
+def test_image_placement_rectangle_llx_lly(tmp_path: Path) -> None:
+    """Test that ImagePlacement.rectangle has llx and lly properties."""
+    path = _two_page_document(tmp_path)
+    with Document(path) as document:
+        absorber = ImagePlacementAbsorber()
+        absorber.visit(document.pages[1])
+
+    rect = absorber.image_placements[0].rectangle
+    # llx should equal x, lly should equal y
+    assert rect.llx == rect.x
+    assert rect.lly == rect.y
+    # Verify actual values
+    assert rect.llx == 10.0
+    assert rect.lly == 600.0

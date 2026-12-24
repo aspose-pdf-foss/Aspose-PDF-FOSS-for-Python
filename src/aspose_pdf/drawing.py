@@ -266,6 +266,26 @@ class Rectangle(Shape):
         """Get the top edge."""
         return self._y + self._height
 
+    @property
+    def llx(self) -> float:
+        """Get the X-coordinate of the lower-left corner (same as x)."""
+        return self._x
+
+    @llx.setter
+    def llx(self, value: float) -> None:
+        """Set the X-coordinate of the lower-left corner (same as x)."""
+        self._x = float(value)
+
+    @property
+    def lly(self) -> float:
+        """Get the Y-coordinate of the lower-left corner (same as y)."""
+        return self._y
+
+    @lly.setter
+    def lly(self, value: float) -> None:
+        """Set the Y-coordinate of the lower-left corner (same as y)."""
+        self._y = float(value)
+
 
 class _CenterShape(Shape):
     """Base class for shapes with a center point and radius.

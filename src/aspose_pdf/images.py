@@ -76,6 +76,26 @@ class Rectangle:
     def __repr__(self) -> str:
         return f"Rectangle(x={self.x}, y={self.y}, width={self.width}, height={self.height})"
 
+    @property
+    def llx(self) -> float:
+        """Get the X-coordinate of the lower-left corner (same as x)."""
+        return self.x
+
+    @llx.setter
+    def llx(self, value: float) -> None:
+        """Set the X-coordinate of the lower-left corner (same as x)."""
+        self.x = float(value)
+
+    @property
+    def lly(self) -> float:
+        """Get the Y-coordinate of the lower-left corner (same as y)."""
+        return self.y
+
+    @lly.setter
+    def lly(self, value: float) -> None:
+        """Set the Y-coordinate of the lower-left corner (same as y)."""
+        self.y = float(value)
+
 
 class ImagePlacement:
     """Represent an image placed on a PDF page.

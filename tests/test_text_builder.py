@@ -450,6 +450,39 @@ class TestTextParagraph:
 # ---------------------------------------------------------------------------
 
 
+class TestRectangleGeometry:
+    """Tests for the Rectangle class in geometry module."""
+
+    def test_rectangle_llx_lly_properties(self) -> None:
+        """Test llx and lly properties for lower-left corner coordinates."""
+        from aspose_pdf.geometry import Rectangle
+        rect = Rectangle(10.0, 20.0, 100.0, 50.0)
+        assert rect.llx == 10.0
+        assert rect.lly == 20.0
+        # llx should equal x, lly should equal y
+        assert rect.llx == rect.x
+        assert rect.lly == rect.y
+
+    def test_rectangle_llx_lly_setters(self) -> None:
+        """Test llx and lly setters can update position."""
+        from aspose_pdf.geometry import Rectangle
+        rect = Rectangle(0.0, 0.0, 100.0, 50.0)
+        rect.llx = 10.0
+        rect.lly = 20.0
+        # Setting llx should update x, lly should update y
+        assert rect.llx == 10.0
+        assert rect.lly == 20.0
+        assert rect.x == 10.0
+        assert rect.y == 20.0
+
+    def test_rectangle_with_zero_origin(self) -> None:
+        """Test Rectangle at origin (0, 0)."""
+        from aspose_pdf.geometry import Rectangle
+        rect = Rectangle(0.0, 0.0, 50.0, 50.0)
+        assert rect.llx == 0.0
+        assert rect.lly == 0.0
+
+
 class TestTextSegment:
     """Tests for the TextSegment class."""
 

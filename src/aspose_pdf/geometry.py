@@ -181,5 +181,25 @@ class Rectangle:
             and self._height == other._height
         )
 
+    @property
+    def llx(self) -> float:
+        """Get the X-coordinate of the lower-left corner (same as x)."""
+        return self._x
+
+    @llx.setter
+    def llx(self, value: float) -> None:
+        """Set the X-coordinate of the lower-left corner (same as x)."""
+        self._x = float(value)
+
+    @property
+    def lly(self) -> float:
+        """Get the Y-coordinate of the lower-left corner (same as y)."""
+        return self._y
+
+    @lly.setter
+    def lly(self, value: float) -> None:
+        """Set the Y-coordinate of the lower-left corner (same as y)."""
+        self._y = float(value)
+
     def __repr__(self) -> str:
         return f"Rectangle(x={self._x}, y={self._y}, width={self._width}, height={self._height})"
