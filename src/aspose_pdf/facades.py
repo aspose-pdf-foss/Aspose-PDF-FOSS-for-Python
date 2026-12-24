@@ -5848,6 +5848,119 @@ class PdfContentEditor(_BoundFacade):
             compress=compress,
         )
 
+    def create_file_attachment(
+        self,
+        rect: Any,
+        contents: str,
+        file_path: Any,
+        page: int,
+        name: str,
+    ) -> Any:
+        """Create a file attachment annotation on the page.
+
+        This method creates a file attachment annotation (also known as a
+        "paperclip" annotation) that embeds a file at a specific location
+        on a page. The annotation appears as a clickable icon on the page.
+
+        Parameters
+        ----------
+        rect : tuple[float, float, float, float] or Rectangle
+            The annotation rectangle. Accepts a 4-element tuple (x0, y0, x1, y1)
+            in user space units, or a Rectangle object from aspose.pydrawing.
+        contents : str
+            The annotation's contents (``/Contents``), a description or label text.
+        file_path : str or Path
+            The file path containing the attachment data.
+        page : int
+            1-based page index where the file attachment annotation will be placed.
+        name : str
+            The filename to use for the embedded file.
+
+        Returns
+        -------
+        FileAttachmentAnnotation
+            The created file attachment annotation object.
+
+        Raises
+        ------
+        AsposePdfException
+            If the facade is disposed or no document is bound.
+        TypeError
+            If file_path is not a file path (str or Path).
+
+        Examples
+        --------
+        Add file attachment annotation from file path::
+
+            editor = PdfContentEditor()
+            editor.bind_pdf("document.pdf")
+            editor.create_file_attachment(
+                (100, 520, 120, 540),
+                "Attachment annotation contents",
+                "attachment.txt",
+                1,
+                "PushPin"
+            )
+            editor.save("output.pdf")
+        """
+        self._ensure_not_disposed()
+        self._operation_start()
+        try:
+            # Validate page number
+            if not isinstance(page, int) or page < 1:
+                raise TypeError(f"page must be a positive integer, got {page}")
+
+            # Convert to 0-based index
+            page_index = page - 1
+
+            # Get the page
+            if page_index >= self.document.page_count:
+                raise PdfValidationException(f"Page {page} does not exist (document has {self.document.page_count} pages)")
+
+            page_obj = self.document._page_at(page_index)
+
+            # Read file content from path
+            if not isinstance(file_path, (str, Path)):
+                raise TypeError(
+                    f"file_path must be a file path (str or Path), "
+                    f"got {type(file_path).__name__}"
+                )
+
+            Path(file_path)
+            with open(file_path, "rb") as f:
+                content = f.read()
+
+            # Create FileSpecification
+            from aspose_pdf import FileSpecification
+
+            file_spec = FileSpecification(
+                name=name,
+                contents=content,
+            )
+
+            # Convert rect to tuple if it's a Rectangle object
+            rect_tuple = self._convert_rect_to_tuple(rect)
+            rect_tuple = tuple(float(v) for v in rect_tuple)
+
+            # Add file attachment annotation
+            annotation = page_obj.annotations.add_file_attachment(
+                rect=rect_tuple,
+                file=file_spec,
+                contents=contents,
+                title=name,
+                icon="PushPin",
+                compress=True,
+            )
+
+            return annotation
+
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+        except (TypeError, PdfValidationException) as exc:
+            return self._operation_fail(exc)
+        except Exception as exc:
+            return self._operation_fail(exc)
+
 
 class LineInfo:
     """Represents the information of a line for polygon and polyline annotations.

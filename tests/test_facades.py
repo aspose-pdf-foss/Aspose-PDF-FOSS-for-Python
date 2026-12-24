@@ -1838,3 +1838,73 @@ def test_pdf_content_editor_add_document_attachment_disposed():
     # After close, facade is disposed - should raise exception
     with pytest.raises(AsposePdfException, match="disposed"):
         editor.add_document_attachment("nonexistent.txt", "Test")
+
+
+def test_pdf_content_editor_create_file_attachment(tmp_path):
+    """create_file_attachment works with file path."""
+    from aspose_pdf import Document, PdfContentEditor
+
+    # Create a test PDF
+    doc = Document()
+    doc.pages.add()
+    input_pdf = tmp_path / "input.pdf"
+    doc.save(str(input_pdf))
+    doc.dispose()
+
+    # Create attachment file
+    attachment_path = tmp_path / "attachment.txt"
+    attachment_path.write_text("Test attachment content")
+
+    # Test create_file_attachment with file path
+    editor = PdfContentEditor()
+    editor.bind_pdf(str(input_pdf))
+    editor.create_file_attachment(
+        (100, 520, 120, 540),
+        "Attachment annotation contents",
+        str(attachment_path),
+        1,
+        "PushPin",
+    )
+    output_pdf = tmp_path / "output.pdf"
+    editor.save(str(output_pdf))
+    editor.close()
+
+    # Verify annotation was created
+    with Document(str(output_pdf)) as doc:
+        assert len(doc.pages[1].annotations) == 1
+        annot = doc.pages[1].annotations[0]
+        assert type(annot).__name__ == "FileAttachmentAnnotation"
+        assert annot.contents == "Attachment annotation contents"
+        assert annot.file_specification.name == "PushPin"
+        assert annot.file_specification.contents == b"Test attachment content"
+
+
+def test_pdf_content_editor_create_file_attachment_no_document():
+    """create_file_attachment returns False when no document is bound."""
+    from aspose_pdf import PdfContentEditor
+
+    editor = PdfContentEditor()
+    result = editor.create_file_attachment((0, 0, 10, 10), "contents", "file.txt", 1, "name")
+    assert result is False
+    assert editor.last_exception is not None
+    assert "No document is bound" in str(editor.last_exception)
+
+
+def test_pdf_content_editor_create_file_attachment_disposed():
+    """create_file_attachment raises AsposePdfException when facade is disposed."""
+    from aspose_pdf import Document, PdfContentEditor
+
+    # Create a test PDF
+    doc = Document()
+    doc.pages.add()
+    buffer = io.BytesIO()
+    doc.save(buffer)
+    buffer.seek(0)
+
+    editor = PdfContentEditor()
+    editor.bind_pdf(buffer)
+    editor.close()
+
+    # After close, facade is disposed - _ensure_not_disposed raises outside try/except
+    with pytest.raises(AsposePdfException, match="disposed"):
+        editor.create_file_attachment((0, 0, 10, 10), "contents", "file.txt", 1, "name")
