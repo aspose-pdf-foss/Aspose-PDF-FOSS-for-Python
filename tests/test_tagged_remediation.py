@@ -501,3 +501,47 @@ def test_tagged_content_create_table_element() -> None:
     assert table.structure_type == "Table"
     assert table.parent is None
     assert table in tagged.root_elements
+
+
+def test_struct_tree_root_element_exists() -> None:
+    """Test that TaggedContent.struct_tree_root_element returns the StructTreeRoot element."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+
+    struct_tree_root = tagged.struct_tree_root_element
+
+    assert isinstance(struct_tree_root, StructureElement)
+    assert struct_tree_root.structure_type == "Document"
+    assert struct_tree_root.parent is None
+    # StructTreeRoot contains the root_elements, it's not one of them
+    assert struct_tree_root.children == tagged.root_elements
+
+
+def test_struct_tree_root_element_child_elements() -> None:
+    """Test that struct_tree_root_element.child_elements returns child structure elements."""
+    document = _auto_tagged_document()
+    tagged = document.tagged_content
+
+    struct_tree_root = tagged.struct_tree_root_element
+    child_elements = struct_tree_root.child_elements
+
+    assert isinstance(child_elements, list)
+    assert all(isinstance(elem, StructureElement) for elem in child_elements)
+    assert len(child_elements) == len(struct_tree_root.children)
+    assert child_elements == struct_tree_root.children
+
+
+def test_struct_tree_root_element_creates_when_needed() -> None:
+    """Test that struct_tree_root_element creates the structure tree if needed."""
+    document = Document()
+    tagged = document.tagged_content
+
+    struct_tree_root = tagged.struct_tree_root_element
+
+    # After first access, the structure tree should be created
+    assert isinstance(struct_tree_root, StructureElement)
+    assert struct_tree_root.structure_type == "Document"
+    # Re-access should return the same element
+    struct_tree_root_2 = tagged.struct_tree_root_element
+    assert isinstance(struct_tree_root_2, StructureElement)
+    assert struct_tree_root_2._element is struct_tree_root._element

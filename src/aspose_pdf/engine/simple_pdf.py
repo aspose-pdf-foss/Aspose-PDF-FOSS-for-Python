@@ -6550,6 +6550,12 @@ class SimplePdf:
         return None
 
     def _tagged_require_attached(self, element: PdfDictionary) -> None:
+        # The StructTreeRoot itself is the root of the tree, not contained within it.
+        # When accessed via TaggedContent.struct_tree_root_element, the StructTreeRoot
+        # is created on demand and should not raise an exception.
+        root_data = self._tagged_struct_tree_root()
+        if root_data is not None and element is root_data[0]:
+            return  # StructTreeRoot is the tree root, always "attached"
         if self._tagged_find_location(element) is None:
             raise PdfValidationException(
                 "Structure element is no longer attached to this document."
@@ -6712,7 +6718,13 @@ class SimplePdf:
         location = self._tagged_find_location(element)
         if location is None:
             self._tagged_require_attached(element)
-        parent = location[0]
+            # StructTreeRoot has no parent
+            root_data = self._tagged_struct_tree_root()
+            if root_data is not None and element is root_data[0]:
+                return None
+            parent = None
+        else:
+            parent = location[0]
         root_data = self._tagged_struct_tree_root()
         return None if root_data is not None and parent is root_data[0] else parent
 
@@ -6959,6 +6971,11 @@ class SimplePdf:
 
     def _tagged_element_type(self, element: PdfDictionary) -> str:
         self._tagged_require_attached(element)
+        # The StructTreeRoot is a special case - it doesn't have an "S" entry
+        # but the .NET API returns "Document" for it
+        root_data = self._tagged_struct_tree_root()
+        if root_data is not None and element is root_data[0]:
+            return "Document"
         return self._get_name(element.mapping.get(PdfName("S"))) or ""
 
     def _tagged_set_element_type(

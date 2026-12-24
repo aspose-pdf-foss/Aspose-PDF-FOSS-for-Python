@@ -69,6 +69,19 @@ class TaggedContent:
         elements = self.root_elements
         return elements[0] if elements else None
 
+    @property
+    def struct_tree_root_element(self) -> StructureElement | None:
+        """Return the StructTreeRoot element of the PDF document, or ``None`` if the document engine is unavailable.
+
+        The StructTreeRoot is the root of the logical structure tree and contains
+        the top-level structure elements. If no structure tree exists, it is created.
+        """
+        root_data = self._engine._tagged_struct_tree_root(create=True)
+        if root_data is None:
+            return None
+        struct_root, _ = root_data
+        return self._wrap(struct_root)
+
     def add_element(
         self,
         structure_type: str,
@@ -313,6 +326,15 @@ class StructureElement:
             self._content._wrap(child)
             for child in self._content._engine._tagged_children(self._element)
         ]
+
+    @property
+    def child_elements(self) -> list[StructureElement]:
+        """Return direct child elements in logical reading order.
+
+        This is an alias for :attr:`children`, provided for compatibility with
+        Aspose.PDF for .NET which uses the name ``ChildElements``.
+        """
+        return self.children
 
     def add_child(
         self,
