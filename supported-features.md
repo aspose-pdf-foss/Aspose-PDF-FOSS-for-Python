@@ -9310,7 +9310,7 @@ from aspose_pdf import Document
 
 with Document("report.pdf") as document:
     document.pages[1].save_as_image("preview.webp", dpi=96, quality=75)
-    document.save_page_as_image(0, "page.webp", dpi=150, lossless=True, method=6)
+    document.save_page_as_image(1, "page.webp", dpi=150, lossless=True, method=6)
 ```
 
 ## Known Unsupported Compatibility Surfaces

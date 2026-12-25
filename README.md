@@ -1113,7 +1113,7 @@ with Document("report-cjk.pdf") as document:
     # Use the machine's own fonts; FontSubstitutionOptions(["/opt/fonts"]) or
     # FontSubstitutionOptions(fonts={"SimSun": data}) keep it reproducible.
     document.font_substitution = FontSubstitutionOptions.system()
-    document.save_page_as_image(0, "page-1.png", dpi=144)
+    document.save_page_as_image(1, "page-1.png", dpi=144)
 ```
 
 ### Strip a Document Before Sending It
