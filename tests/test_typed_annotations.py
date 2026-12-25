@@ -26,7 +26,7 @@ import io
 
 import pytest
 
-from aspose_pdf import Document, PageSize
+from aspose_pdf import Color, Document, PageSize
 from aspose_pdf.annotations import (
     AnnotationType,
     CaretAnnotation,
@@ -544,6 +544,60 @@ def test_redaction_annotation_redact_method():
     redact.redact()
     # After redact(), the annotation should still exist
     assert len(page.annotations) == 1
+
+
+def test_redaction_annotation_fill_color_is_alias():
+    """RedactionAnnotation.fill_color is an alias to interior_color for .NET compatibility."""
+    _, page = _page()
+    redact = page.annotations.add_redact((48, 415, 200, 432))
+
+    # fill_color should exist as a property on RedactionAnnotation
+    from aspose_pdf.annotations import RedactionAnnotation
+    assert hasattr(RedactionAnnotation, 'fill_color')
+    assert 'fill_color' in RedactionAnnotation.__dict__
+
+    # Setting fill_color should update interior_color (same underlying storage)
+    redact.fill_color = Color.red
+    assert redact.interior_color == (1.0, 0.0, 0.0)
+    assert redact.fill_color == (1.0, 0.0, 0.0)
+
+    # Setting interior_color should update fill_color
+    redact.interior_color = Color.blue
+    assert redact.fill_color == (0.0, 0.0, 1.0)
+    assert redact.interior_color == (0.0, 0.0, 1.0)
+
+
+def test_redaction_annotation_fill_color_with_system_colors():
+    """RedactionAnnotation.fill_color accepts system-defined Color properties like Color.gray."""
+    _, page = _page()
+    redact = page.annotations.add_redact((48, 415, 200, 432))
+
+    # Set fill_color using Color.gray (system color property)
+    redact.fill_color = Color.gray
+    # The color should be stored correctly (50% gray: 0.502 RGB)
+    assert redact.fill_color is not None
+    assert len(redact.fill_color) == 3
+    # Each component should be approximately 0.5 (50% gray)
+    assert all(abs(c - 0.5) < 0.01 for c in redact.fill_color)
+
+
+def test_redaction_annotation_fill_color_survives_round_trip():
+    """RedactionAnnotation.fill_color is preserved when saving and reloading."""
+    document, page = _page()
+    redact = page.annotations.add_redact((48, 415, 200, 432))
+
+    # Set fill_color using Color.gray
+    redact.fill_color = Color.gray
+
+    # Save and reload
+    reloaded = _roundtrip(document)
+    reloaded_redact = reloaded.pages[1].annotations[0]
+
+    # fill_color should be preserved
+    assert reloaded_redact.fill_color is not None
+    assert len(reloaded_redact.fill_color) == 3
+    # Each component should be approximately 0.5 (50% gray)
+    assert all(abs(c - 0.5) < 0.01 for c in reloaded_redact.fill_color)
 
 
 # ---------------------------------------------------------------------------

@@ -2244,6 +2244,10 @@ class RedactionAnnotation(RedactAnnotation):
 
     __slots__ = ()
 
+    # fill_color is an alias to interior_color for .NET compatibility
+    # The reference declares: public Color FillColor { get; set; }
+    fill_color = _ShapeAnnotation.interior_color
+
     def __init__(
         self,
         page: Page,

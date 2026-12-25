@@ -69,6 +69,7 @@ _COLOR_DEFINITIONS: list[tuple[str, str]] = [
     ("floral_white", "#FFFFFAF0"),
     ("forest_green", "#FF228B22"),
     ("fuchsia", "#FFFF00FF"),
+    ("gray", "#FF808080"),
     ("gainsboro", "#FFDCDCDC"),
     ("ghost_white", "#FFF8F8FF"),
     ("gold", "#FFFFD700"),
@@ -543,6 +544,52 @@ class _ColorClassProperty:
         return self.func(owner)
 
 
+class _GrayColorCallable:
+    """A Color that can also be called like a method.
+
+    Aspose.PDF for .NET declares Color.gray as a property (system color #FF808080),
+    but the library's existing code uses Color.gray(value) as a method to create
+    gray colors. This class wraps a Color to support both behaviors:
+
+    - Color.gray (no args) returns the system gray Color
+    - Color.gray(value) creates a DeviceGray color at the specified intensity
+
+    For backward compatibility, when called with a value (e.g., Color.gray(0.25)),
+    it creates a DeviceGray color at that intensity. When accessed without calling
+    (e.g., fill_color = Color.gray), it returns the system gray color (#FF808080).
+    """
+
+    # Preserve the original method's docstring for introspection tools
+    __doc__ = """A DeviceGray colour: ``0`` is black, ``1`` (or ``255``) is white.
+
+This class supports both property access (returning system gray #FF808080) and
+method calling (creating DeviceGray at specified intensity): ``Color.gray`` or
+``Color.gray(value)``.
+"""
+
+    def __init__(self, system_color: Color):
+        # Store only the components needed for normalize_color to work
+        self._components = system_color._components
+
+    @property
+    def components(self) -> tuple[float, ...]:
+        """Return the components of the system gray color."""
+        return self._components
+
+    def __call__(self, value: float) -> Color:
+        """Create a DeviceGray color at the specified intensity."""
+        from aspose_pdf.engine.content_authoring import normalize_color
+        return Color._of(normalize_color((value,)))
+
+    def __repr__(self) -> str:
+        return f"Color.rgb({self._components[0]}, {self._components[1]}, {self._components[2]})"
+
+    def __eq__(self, other) -> bool:
+        if isinstance(other, _GrayColorCallable):
+            return self._components == other._components
+        return self._components == other._components if hasattr(other, '_components') else False
+
+
 # Add system-defined color properties to match Aspose.PDF for .NET's API
 # Each entry in _COLOR_DEFINITIONS becomes a class property on Color
 def _make_color_property(name: str, argb_hex: str):
@@ -566,9 +613,15 @@ for _color_name, _color_argb in _COLOR_DEFINITIONS:
     _prop_name = _color_name
     setattr(Color, _prop_name, _ColorClassProperty(lambda cls, name=_color_name, hex=_color_argb: cls._from_argb_hex(hex)))
 
-
 def _channels(value: str | Sequence[float]) -> tuple[float, ...]:
     """*value* as 0..1 channels, by the rule every colour entry point uses."""
     from aspose_pdf.engine.content_authoring import normalize_color
 
     return normalize_color(value)
+
+
+# Add gray as a system color that is also callable for backward compatibility
+# Color.gray (no args) returns the system gray Color (#FF808080 = 50% gray)
+# Color.gray(value) creates a DeviceGray color at the specified intensity
+_gray_system_color = Color._from_argb_hex("#FF808080")
+Color.gray = _GrayColorCallable(_gray_system_color)
