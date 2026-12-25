@@ -5873,6 +5873,156 @@ class PdfContentEditor(_BoundFacade):
         except Exception as exc:
             return self._operation_fail(exc)
 
+    def delete_stamp_by_id(self, *args: Any) -> bool:
+        """Delete stamps from the bound document by their unique identifier.
+
+        This method supports two overloads that mirror Aspose.PDF for Python via .NET:
+
+        **Overload 1: Delete stamp from a specific page**
+        ``delete_stamp_by_id(page_number, stamp_id)``
+
+        **Overload 2: Delete stamp from all pages**
+        ``delete_stamp_by_id(stamp_id)``
+
+        Parameters
+        ----------
+        page_number : int, optional
+            1-based page index where the stamp will be deleted. Required for Overload 1.
+        stamp_id : int or str, optional
+            The unique stamp identifier (stored in annotation's ``/NM`` entry).
+            Can be a single string ID or a single integer (converted to "stamp_{id}").
+            Required for Overload 1.
+
+        Returns
+        -------
+        bool
+            ``True`` if the operation completed successfully, ``False`` on failure.
+
+        Notes
+        -----
+        - For Overload 1, both page_number and stamp_id must be provided.
+        - For Overload 2, call with a single stamp_id argument to delete stamps
+          with that ID from all pages.
+        - Stamp IDs are stable unique identifiers generated when stamps are created.
+          Deleting a stamp does not change the IDs of other stamps.
+        - The stamp_id parameter accepts either the unique string identifier
+          (e.g., "stamp_1") or an integer (e.g., 1 which becomes "stamp_1").
+
+        Examples
+        --------
+        Delete stamp with ID 1 from page 1::
+
+            editor = PdfContentEditor()
+            editor.bind_pdf("document.pdf")
+            editor.delete_stamp_by_id(1, 1)
+            editor.save("output.pdf")
+
+        Delete stamp with ID "stamp_2" from all pages::
+
+            editor = PdfContentEditor()
+            editor.bind_pdf("document.pdf")
+            editor.delete_stamp_by_id("stamp_2")
+            editor.save("output.pdf")
+        """
+        try:
+            self._ensure_not_disposed()
+            self._operation_start()
+            if self._document is None:
+                return self._operation_fail(
+                    AsposePdfException("No document is bound; call bind_pdf first")
+                )
+
+            # Determine which overload to use based on number of arguments
+            if len(args) == 1:
+                # Overload 2: delete stamp from all pages with single stamp_id argument
+                stamp_id = args[0]
+                if isinstance(stamp_id, int):
+                    stamp_ids = [f"stamp_{stamp_id}"]
+                elif isinstance(stamp_id, str):
+                    stamp_ids = [stamp_id]
+                else:
+                    raise TypeError(
+                        f"stamp_id must be an integer or string, got {type(stamp_id).__name__}"
+                    )
+
+                # Search all pages for stamps with these IDs
+                # We need to track indices carefully since deletion shifts them
+                # Get all annotations first, then delete from the end per page
+                annotations_to_delete = []
+                for page_idx in range(self.document.page_count):
+                    page = self.document._page_at(page_idx)
+                    for annotation in page.annotations:
+                        if annotation.get_property("NM") in stamp_ids:
+                            annotations_to_delete.append((page_idx, annotation._index))
+
+                # Delete from highest index to lowest per page to avoid index shifting issues
+                for page_idx, index in sorted(annotations_to_delete, key=lambda x: (x[0], x[1]), reverse=True):
+                    engine = self.document._engine_pdf
+                    engine.delete_annotation(page_idx, index)
+
+                return True
+
+            elif len(args) == 2:
+                # Overload 1: delete stamp from specific page
+                page_number, stamp_id = args
+
+                # Validate page number
+                if not isinstance(page_number, int) or page_number < 1:
+                    raise TypeError(f"page_number must be a positive integer, got {page_number}")
+
+                # Convert to 0-based index
+                page_idx = page_number - 1
+
+                # Validate page exists
+                if page_idx >= self.document.page_count:
+                    return self._operation_fail(
+                        AsposePdfException(f"Page {page_number} does not exist (document has {self.document.page_count} pages)")
+                    )
+
+                # Normalize stamp_id to list of IDs
+                if isinstance(stamp_id, int):
+                    stamp_ids = [f"stamp_{stamp_id}"]
+                elif isinstance(stamp_id, str):
+                    stamp_ids = [stamp_id]
+                else:
+                    raise TypeError(
+                        f"stamp_id must be an integer or string, got {type(stamp_id).__name__}"
+                    )
+
+                # Find and delete stamps with matching IDs on this page
+                page = self.document._page_at(page_idx)
+                deleted = 0
+
+                # We need to track indices carefully since deletion shifts them
+                # Get all annotations first, then delete from the end
+                annotations_to_delete = []
+                for annotation in page.annotations:
+                    if annotation.get_property("NM") in stamp_ids:
+                        annotations_to_delete.append(annotation._index)
+
+                # Delete from highest index to lowest to avoid index shifting issues
+                for index in sorted(annotations_to_delete, reverse=True):
+                    engine = self.document._engine_pdf
+                    engine.delete_annotation(page_idx, index)
+                    deleted += 1
+
+                return True
+
+            else:
+                return self._operation_fail(
+                    AsposePdfException(
+                        "delete_stamp_by_id requires 1 or 2 arguments, "
+                        f"got {len(args)} arguments"
+                    )
+                )
+
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+        except (TypeError, AsposePdfException, PdfValidationException) as exc:
+            return self._operation_fail(exc)
+        except Exception as exc:
+            return self._operation_fail(exc)
+
     def create_polygon(
         self,
         line_info: Any,

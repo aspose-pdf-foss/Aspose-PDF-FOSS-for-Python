@@ -1948,6 +1948,7 @@ class SimplePdf:
     _authored_font_cache: dict[tuple[int, str, str], _AuthoredFontResource] = field(
         default_factory=dict, init=False, repr=False
     )
+    _stamp_id_counter: int = field(default=0, init=False, repr=False)
 
     MIN_MMAP_SIZE = 50 * 1024 * 1024  # 50MB
 
@@ -1961,6 +1962,16 @@ class SimplePdf:
 
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:
         self.dispose()
+
+    def _get_next_stamp_id(self) -> str:
+        """Generate a unique stamp annotation identifier.
+
+        Returns a unique string that will be stored in the annotation's
+        ``/NM`` entry. The ID is stable: deleting one stamp does not change
+        the IDs of other stamps.
+        """
+        self._stamp_id_counter += 1
+        return f"stamp_{self._stamp_id_counter}"
 
     def _ensure_not_disposed(self) -> None:
         if self._disposed:

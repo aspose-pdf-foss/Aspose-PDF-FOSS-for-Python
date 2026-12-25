@@ -3787,8 +3787,16 @@ class AnnotationCollection:
         appearance : bytes | bytearray | None, optional
             An appearance stream (AP/N) to use instead of generating one.
             When provided, the stamp will use this custom appearance.
+
+        The stamp is assigned a unique identifier stored in its ``/NM`` entry.
+        This ID remains stable even after other stamps are deleted.
         """
+        engine = self._page._document._engine_pdf
+        stamp_id = engine._get_next_stamp_id()
+
         props: dict[str, Any] = {"Name": Name(str(icon).lstrip("/")), "CA": opacity}
+        # Add unique identifier for stable stamp identification
+        props["NM"] = stamp_id
         if properties:
             props.update(properties)
 
