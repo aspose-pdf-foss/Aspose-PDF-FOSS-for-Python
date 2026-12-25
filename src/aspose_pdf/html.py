@@ -17,8 +17,6 @@ class HtmlSaveOptions:
         """Initialize HTML save options with default values."""
         self._split_into_pages: bool = False
         self._resources_directory: str | None = None
-        self._special_folder_for_all_images: str | None = None
-        self._special_folder_for_svg_images: str | None = None
         self._xps_intermediate_file: str | Path | None = None
         self._aps_intermediate_file: str | Path | None = None
         self._use_area_clipping: bool = True
@@ -94,38 +92,6 @@ class HtmlSaveOptions:
         if not number > 0:
             raise ValueError("max_distance_between_text_lines must be positive")
         self._max_distance_between_text_lines = number
-
-    @property
-    def special_folder_for_all_images(self) -> str | None:
-        """Folder PNG images are written to, linked by relative URL.
-
-        ``None`` (the default) embeds PNG images as ``data:`` URIs, or falls back
-        to ``resources_directory`` if set. A relative path is taken from the
-        folder the HTML is written to. When set, PNG images are written to this
-        folder.
-
-        See also: :attr:`special_folder_for_svg_images`
-        """
-        return self._special_folder_for_all_images
-
-    @special_folder_for_all_images.setter
-    def special_folder_for_all_images(self, value: str | None) -> None:
-        self._special_folder_for_all_images = value
-
-    @property
-    def special_folder_for_svg_images(self) -> str | None:
-        """Folder SVG images are written to, linked by relative URL.
-
-        When set, SVG images (if present in the PDF as ``/Filter /SVG`` streams)
-        are saved to this directory during HTML export. If ``None`` (the default)
-        or empty, SVG images are embedded as data URIs. Note that most PDF images
-        are raster (PNG/JPEG) and are not affected by this setting.
-        """
-        return self._special_folder_for_svg_images
-
-    @special_folder_for_svg_images.setter
-    def special_folder_for_svg_images(self, value: str | None) -> None:
-        self._special_folder_for_svg_images = value
 
 
 class HtmlLoadOptions:

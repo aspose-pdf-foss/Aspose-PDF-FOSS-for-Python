@@ -5491,8 +5491,6 @@ class Document:
         embed_images: bool = True,
         split_into_pages: bool = False,
         resources_directory: str | Path | None = None,
-        special_folder_for_all_images: str | Path | None = None,
-        special_folder_for_svg_images: str | Path | None = None,
         paragraph_gap: float | None = None,
         clip_to_page: bool = True,
         overwrite: bool = True,
@@ -5510,19 +5508,6 @@ class Document:
         (their alternate text stays). *paragraph_gap* and *clip_to_page* are as
         for :meth:`to_html`.
 
-        *special_folder_for_all_images* is the directory where PNG images are
-        written. When set, PNG images are saved to this folder. A relative path
-        is taken from the folder the HTML is written to. ``None`` (the default)
-        falls back to *resources_directory* if set, otherwise PNG images are
-        embedded as ``data:`` URIs.
-
-        *special_folder_for_svg_images* is the directory where SVG images are
-        saved during export. If an image XObject in the PDF contains an SVG
-        stream (``/Filter /SVG``), it is written to this folder. When ``None``
-        (the default) or empty, SVG images are embedded as data URIs. Note that
-        most PDF images are raster (PNG/JPEG) and are not affected by this
-        setting.
-
         With *overwrite* ``False`` an export any of whose files exists is
         refused before anything is written. Each file is written atomically.
         """
@@ -5532,33 +5517,15 @@ class Document:
         blocks = self._export_blocks(pages, embed_images, paragraph_gap, clip_to_page)
         target = Path(destination)
         document_title = title if title is not None else self._document_title()
-
-        # Create exporter for regular (PNG) images
-        # Use special_folder_for_all_images if set, otherwise fall back to resources_directory
-        images_directory = (
-            special_folder_for_all_images
-            if special_folder_for_all_images is not None
-            else resources_directory
-        )
         images = (
             files.ExportImages(
-                files.directory_beside(target, images_directory),
+                files.directory_beside(target, resources_directory),
                 target.stem,
                 target.parent,
             )
-            if images_directory is not None
+            if resources_directory is not None
             else None
         )
-
-        # Create exporter for SVG images if special_folder_for_svg_images is set
-        svg_images = None
-        svg_directory = special_folder_for_svg_images
-        if svg_directory is not None:
-            svg_images = files.ExportSvgImages(
-                files.directory_beside(target, svg_directory),
-                target.stem,
-                target.parent,
-            )
 
         def html(selection: list[list[Any]]) -> bytes:
             return to_html(
@@ -5566,10 +5533,7 @@ class Document:
                 title=document_title,
                 embed_images=embed_images,
                 image_src=images,
-                svg_image_src=svg_images,
             ).encode("utf-8")
-
-        # The _svg_data_uri function is used when svg_image_src is None
 
         if split_into_pages:
             documents = [
@@ -5578,13 +5542,9 @@ class Document:
             ]
         else:
             documents = [(target, html(blocks))]
-        # Collect all output files: HTML documents, PNG images, and SVG images
-        output_files = list(documents)
-        if images is not None:
-            output_files.extend(images.outputs())
-        if svg_images is not None:
-            output_files.extend(svg_images.outputs())
-        files.write_files(output_files, overwrite)
+        files.write_files(
+            documents + (images.outputs() if images is not None else []), overwrite
+        )
         return [path for path, _ in documents]
 
     @page_api(selections=("pages",))
@@ -5596,8 +5556,6 @@ class Document:
         title: str | None = None,
         embed_images: bool = True,
         image_directory: str | Path | None = None,
-        special_folder_for_all_images: str | Path | None = None,
-        special_folder_for_svg_images: str | Path | None = None,
         markdown_format: str = "GFM",
         paragraph_gap: float | None = None,
         clip_to_page: bool = True,
@@ -5611,15 +5569,6 @@ class Document:
         *resources_directory*. *markdown_format*, *paragraph_gap* and
         *clip_to_page* are as for :meth:`to_markdown`; *overwrite* is as for
         :meth:`save_as_html`.
-
-        *special_folder_for_all_images* is the directory where all images are
-        written. When set, both PNG and SVG images are saved to this folder.
-        A relative path is taken from the folder the Markdown is written to.
-
-        *special_folder_for_svg_images* is the directory where SVG images would
-        be saved during export. This parameter is accepted for compatibility
-        with Aspose.PDF for Python via .NET but SVG export is not currently
-        supported - all images are converted to PNG during export.
         """
         from aspose_pdf import _export_files as files
         from aspose_pdf.engine.text_export import to_markdown
@@ -5627,27 +5576,15 @@ class Document:
         dialect = self._markdown_format(markdown_format)
         blocks = self._export_blocks(pages, embed_images, paragraph_gap, clip_to_page)
         target = Path(destination)
-
-        # Create exporter for regular (PNG) images
-        # Use special_folder_for_all_images if set, otherwise fall back to image_directory
-        images_directory = (
-            special_folder_for_all_images
-            if special_folder_for_all_images is not None
-            else image_directory
-        )
         images = (
             files.ExportImages(
-                files.directory_beside(target, images_directory),
+                files.directory_beside(target, image_directory),
                 target.stem,
                 target.parent,
             )
-            if images_directory is not None
+            if image_directory is not None
             else None
         )
-
-        # SVG images are not currently supported in Markdown export
-        # (Markdown doesn't have native SVG support)
-
         text = to_markdown(
             blocks,
             title=title if title is not None else self._document_title(),
@@ -5655,11 +5592,11 @@ class Document:
             image_src=images,
             dialect=dialect,
         )
-        # Collect all output files: Markdown document and PNG images
-        output_files = [(target, text.encode("utf-8"))]
-        if images is not None:
-            output_files.extend(images.outputs())
-        files.write_files(output_files, overwrite)
+        files.write_files(
+            [(target, text.encode("utf-8"))]
+            + (images.outputs() if images is not None else []),
+            overwrite,
+        )
         return target
 
     @page_api(selections=("pages",))
