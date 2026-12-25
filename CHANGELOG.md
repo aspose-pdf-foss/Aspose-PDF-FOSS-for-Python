@@ -390,6 +390,7 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `add_text_field` signature in README.md now includes the `font` parameter that exists in the implementation and is documented in the docstring.
 - `Document.validate_pdfa()` docstring now lists all supported PDF/A levels (1a, 1b, 2a, 2b, 2u, 3a, 3b, 3u, 4, 4e, 4f) instead of only 1b, 2b, 4, clarifying that level 3b is supported.
 - `LinkAnnotation(page, rect)` constructor no longer adds the annotation to the page. This matches Aspose.PDF for Python via .NET's API where the constructor creates the annotation object but the user must explicitly add it to the page (e.g., via `page.annotations.append(link)`). Previously, the constructor added the annotation to the page, and calling `append()` afterwards added a second copy, resulting in the same annotation appearing twice in `page.annotations`. This is a breaking change: code written for the library that relied on the annotation being added automatically must now explicitly add it before saving or using the document. Code written for Aspose.PDF for Python via .NET continues to work unchanged.
 

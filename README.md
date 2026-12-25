@@ -2605,7 +2605,7 @@ and delete workflows. 277 public types are organized by module below.
   for each template/record pair. Add template data sources and optional paired outputs.
 
 - `Form`
-  - `add_text_field(name, page=None, rect=None, *, widgets=None, value="", font_size=12, multiline=False, alignment="left", read_only=False, required=False) -> Field`
+  - `add_text_field(name, page=None, rect=None, *, widgets=None, value="", font_size=12, font=None, multiline=False, alignment="left", read_only=False, required=False) -> Field`
     accepts either one `page` / `rect` pair or `widgets=[(page, rect), ...]` to repeat
     a text field across pages or several places on one page. All occurrences share
     one value, so filling a customer name once updates every occurrence.
