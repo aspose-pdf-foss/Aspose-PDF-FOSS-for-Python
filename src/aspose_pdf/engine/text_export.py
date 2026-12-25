@@ -87,6 +87,9 @@ class Block:
     image: bytes | None = None
     """A figure's PNG bytes, when images are being carried over."""
 
+    svg_image: bytes | None = None
+    """A figure's SVG bytes, when SVG images are being exported."""
+
     x: float = 0.0
     y: float = 0.0
     """Where the block starts on the page: the baseline origin of its first
@@ -272,7 +275,7 @@ class _ContentSource:
 
 
 def _figure_png(pdf: Any, source: _ContentSource, name: str) -> bytes | None:
-    """Reconstruct the image in this content stream's resource scope."""
+    """Reconstruct the image in this content stream's resource scope as PNG."""
     from .image_export import reconstruct_image_file
     from .simple_pdf import CosExtractor
 
@@ -309,7 +312,51 @@ def _figure_png(pdf: Any, source: _ContentSource, name: str) -> bytes | None:
         raise
     except PDF_OPERATION_ERRORS:
         return None
+    # produced can be "png", "jpg", etc. Only PNG is exported.
     return data if produced == "png" else None
+
+
+def _figure_svg(pdf: Any, source: _ContentSource, name: str) -> bytes | None:
+    """Reconstruct the SVG image in this content stream's resource scope, if any."""
+    from .image_export import reconstruct_image_file
+    from .simple_pdf import CosExtractor
+
+    ref, obj = source.xobject(pdf, name)
+    if obj is None:
+        return None
+    try:
+        extractor = CosExtractor(
+            pdf._cos_doc, b"", limits=pdf._load_limits, budget=pdf._load_budget
+        )
+        metadata_stream = obj
+        colour_space = pdf._resolve(obj.mapping.get(PdfName("ColorSpace")))
+        if isinstance(colour_space, PdfName) and source.resources is not None:
+            spaces = pdf._resolve(
+                source.resources.mapping.get(PdfName("ColorSpace"))
+            )
+            if isinstance(spaces, PdfDictionary) and colour_space in spaces.mapping:
+                metadata_stream = PdfStream(
+                    content=b"",
+                    mapping={
+                        **obj.mapping,
+                        PdfName("ColorSpace"): spaces.mapping[colour_space],
+                    },
+                )
+        # Try to extract as SVG first
+        data, produced = reconstruct_image_file(
+            extractor._resolve_image_meta(metadata_stream),
+            pdf._decode_cos_stream(obj, ref),
+            ".svg",
+            limits=pdf._load_limits,
+        )
+        # Only return if it's actually an SVG image
+        if produced == "svg":
+            return data
+    except PdfResourceLimitException:
+        raise
+    except PDF_OPERATION_ERRORS:
+        pass
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -520,7 +567,7 @@ def _form_matrix(raw: Any) -> Matrix:
 
 def _has_content(block: Block) -> bool:
     if block.kind == "figure":
-        return bool(block.image) or bool(block.alt)
+        return bool(block.image) or bool(block.svg_image) or bool(block.alt)
     if block.kind == "table":
         return any(any(cell for cell in row) for row in block.rows)
     if block.kind == "list":
@@ -656,10 +703,13 @@ def _strip_marker(text: str, kind: str | None) -> str:
 
 def _figure_block(pdf: Any, source: _ContentSource, element: LayoutElement) -> Block:
     name = (element.name or "").lstrip("/")
+    image_data = _figure_png(pdf, source, name) if name else None
+    svg_data = _figure_svg(pdf, source, name) if name else None
     return Block(
         kind="figure",
         alt=element.alt or name,
-        image=_figure_png(pdf, source, name) if name else None,
+        image=image_data,
+        svg_image=svg_data,
         x=element.x,
         y=element.y,
     )
@@ -674,6 +724,11 @@ ImageSource = Callable[[bytes], str]
 
 def _data_uri(png: bytes) -> str:
     return "data:image/png;base64," + base64.b64encode(png).decode("ascii")
+
+
+def _svg_data_uri(svg: bytes) -> str:
+    """Embed an SVG image as a data URI."""
+    return "data:image/svg+xml;base64," + base64.b64encode(svg).decode("ascii")
 
 
 _HTML_PREAMBLE = """<!DOCTYPE html>
@@ -701,13 +756,16 @@ def to_html(
     language: str = "en",
     embed_images: bool = True,
     image_src: ImageSource | None = None,
+    svg_image_src: Callable[[bytes], str] | None = None,
 ) -> str:
     """Render exported blocks as one HTML document.
 
     Pages are separated by a horizontal rule rather than kept apart: HTML has
     no page model, and a document that reads as one flow is the point of
     converting to it. *image_src* gives the URL a figure's PNG is found at;
-    by default the PNG is embedded as a ``data:`` URI.
+    by default the PNG is embedded as a ``data:`` URI. *svg_image_src* gives
+    the URL a figure's SVG is found at; by default SVGs are embedded as a
+    ``data:`` URI.
     """
     parts = [
         _HTML_PREAMBLE.format(
@@ -719,12 +777,17 @@ def to_html(
         if index:
             parts.append("<hr>")
         for block in blocks:
-            parts.append(_html_block(block, embed_images, image_src or _data_uri))
+            parts.append(_html_block(block, embed_images, image_src or _data_uri, svg_image_src))
     parts.append("</body>\n</html>\n")
     return "\n".join(part for part in parts if part)
 
 
-def _html_block(block: Block, embed_images: bool, image_src: ImageSource = _data_uri) -> str:
+def _html_block(
+    block: Block,
+    embed_images: bool,
+    image_src: ImageSource = _data_uri,
+    svg_image_src: Callable[[bytes], str] | None = None,
+) -> str:
     escape = html_module.escape
     if block.kind == "heading":
         level = min(max(block.level, 1), 6)
@@ -755,8 +818,20 @@ def _html_block(block: Block, embed_images: bool, image_src: ImageSource = _data
         return f"<table>\n{body}\n</table>"
     if block.kind == "figure":
         alt = escape(block.alt, quote=True)
+        # SVG images take precedence over PNG when available
+        if block.svg_image and embed_images:
+            if svg_image_src is not None:
+                src = escape(svg_image_src(block.svg_image), quote=True)
+            else:
+                src = escape(_svg_data_uri(block.svg_image), quote=True)
+            return f'<figure><img src="{src}" alt="{alt}"></figure>'
         if block.image and embed_images:
-            src = escape(image_src(block.image), quote=True)
+            # When image_src is provided (resources_directory set), use it to write images
+            # Otherwise embed as data URI
+            if image_src is not None:
+                src = escape(image_src(block.image), quote=True)
+            else:
+                src = escape(_data_uri(block.image), quote=True)
             return f'<figure><img src="{src}" alt="{alt}"></figure>'
         return f"<figure><figcaption>{escape(block.alt)}</figcaption></figure>"
     return ""
@@ -828,7 +903,9 @@ def _md_escape(text: str) -> str:
     return _MD_LINE_START.sub(lambda m: m.group(1) + "\\" + m.group(2), escaped)
 
 
-def _markdown_block(block: Block, embed_images: bool, image_src: ImageSource = _data_uri) -> str:
+def _markdown_block(
+    block: Block, embed_images: bool, image_src: ImageSource = _data_uri
+) -> str:
     if block.kind == "heading":
         level = min(max(block.level, 1), 6)
         return "#" * level + " " + _md_escape(block.text)

@@ -868,6 +868,10 @@ def reconstruct_image_file(
         else:
             return decoded, "jp2"
 
+    if filt in ("SVGDecode", "SVG"):
+        # SVG image stream - pass through as-is
+        return decoded, "svg"
+
     width = int(meta.get("width") or 0)
     height = int(meta.get("height") or 0)
     if width <= 0 or height <= 0:

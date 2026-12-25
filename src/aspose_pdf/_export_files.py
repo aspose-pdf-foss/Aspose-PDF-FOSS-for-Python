@@ -58,6 +58,30 @@ class ExportImages:
         return [(path, png) for png, path in self.files.items()]
 
 
+class ExportSvgImages:
+    """SVG figures written to *directory*, each distinct SVG once.
+
+    Called with an SVG's bytes, it names the file the SVG goes to and
+    returns the URL the document at *base* refers to it by.
+    """
+
+    def __init__(self, directory: Path, stem: str, base: Path) -> None:
+        self.directory = directory
+        self.stem = stem
+        self.base = base
+        self.files: dict[bytes, Path] = {}
+
+    def __call__(self, svg: bytes) -> str:
+        path = self.files.get(svg)
+        if path is None:
+            path = self.directory / f"{self.stem}-image-{len(self.files) + 1}.svg"
+            self.files[svg] = path
+        return relative_url(path, self.base)
+
+    def outputs(self) -> list[tuple[Path, bytes]]:
+        return [(path, svg) for svg, path in self.files.items()]
+
+
 def check_targets(paths: list[Path], overwrite: bool) -> None:
     """Refuse the whole export when one of its files exists and may not be replaced."""
     if overwrite:
@@ -87,6 +111,8 @@ def html_arguments(options: Any) -> dict[str, Any]:
     return {
         "split_into_pages": bool(getattr(options, "split_into_pages", False)),
         "resources_directory": getattr(options, "resources_directory", None),
+        "special_folder_for_all_images": getattr(options, "special_folder_for_all_images", None),
+        "special_folder_for_svg_images": getattr(options, "special_folder_for_svg_images", None),
         "clip_to_page": bool(getattr(options, "use_area_clipping", True)),
         "paragraph_gap": None if gap is None else float(gap),
     }
