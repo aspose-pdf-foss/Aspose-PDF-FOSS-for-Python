@@ -146,7 +146,9 @@ class TestLinkAnnotationActionProperty:
         uri = "https://docs.aspose.com/pdf/python"
         link.action = GoToURIAction(uri)
 
-        # Save - note: LinkAnnotation(page, rect) already adds the annotation to the page
+        # Add the annotation to the page before saving
+        page.annotations.append(link)
+
         source = tmp_path / "gotourilink.pdf"
         document.save(source)
 
@@ -176,3 +178,63 @@ class TestGoToURIActionInAnnotationsModule:
         import aspose_pdf.annotations as annotations
 
         assert "GoToURIAction" in annotations.__all__
+
+
+class TestLinkAnnotationNotDuplicate:
+    """Test that LinkAnnotation does not add annotations twice to page.annotations."""
+
+    @pytest.fixture
+    def document(self):
+        """Create a new Document for testing."""
+        with Document() as doc:
+            doc.pages.add()
+            yield doc
+
+    def test_link_annotation_not_added_twice(self, document):
+        """LinkAnnotation constructor does not add annotation to page, append adds once."""
+        page = document.pages[1]
+        initial_count = len(page.annotations)
+
+        # Create a link annotation - should NOT add to page
+        rect = Rectangle(10, 580, 120, 600, True)
+        link = LinkAnnotation(page, rect)
+
+        # After constructor, count should be unchanged
+        assert len(page.annotations) == initial_count
+
+        # The annotation should have _index=None (not added yet)
+        assert link._index is None
+
+        # Set action before adding to page (should work with pending data)
+        link.action = GoToURIAction("https://docs.aspose.com/pdf/python")
+        assert link.get_property("A") == {"S": "URI", "URI": "https://docs.aspose.com/pdf/python"}
+
+        # Add to page via append
+        page.annotations.append(link)
+
+        # After append, count should be one more
+        assert len(page.annotations) == initial_count + 1
+
+        # Verify the annotation can be read back
+        (retrieved_link,) = (a for a in page.annotations if a.subtype == "Link")
+        assert retrieved_link.get_property("A") == {"S": "URI", "URI": "https://docs.aspose.com/pdf/python"}
+
+    def test_link_annotation_tuple_rect_not_added_twice(self, document):
+        """LinkAnnotation with tuple rect also does not add annotation to page."""
+        page = document.pages[1]
+        initial_count = len(page.annotations)
+
+        # Create a link annotation with tuple rect - should NOT add to page
+        link = LinkAnnotation(page, (10, 580, 120, 600))
+
+        # After constructor, count should be unchanged
+        assert len(page.annotations) == initial_count
+
+        # The annotation should have _index=None (not added yet)
+        assert link._index is None
+
+        # Add to page via append
+        page.annotations.append(link)
+
+        # After append, count should be one more
+        assert len(page.annotations) == initial_count + 1
