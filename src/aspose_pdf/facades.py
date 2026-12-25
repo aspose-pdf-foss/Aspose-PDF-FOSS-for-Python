@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any, BinaryIO, ClassVar, Self, overload
 
 from aspose_pdf.document import Document
+from aspose_pdf.engine.cos import PdfDictionary, PdfIndirectReference, PdfName
 from aspose_pdf.exceptions import (
     PDF_OPERATION_ERRORS,
     AsposePdfException,
@@ -5661,6 +5662,137 @@ class PdfContentEditor(_BoundFacade):
             return self._operation_fail(exc)
         except Exception as exc:
             return self._operation_fail(exc)
+
+    def delete_stamp_by_id(self, arg1: Any = None, arg2: Any = None) -> None:
+        """Delete stamps with specified IDs from the bound document.
+
+        This method supports two overloads that mirror Aspose.PDF for Python via .NET:
+
+        **Overload 1: Delete a stamp on a specified page**
+        ``delete_stamp_by_id(page_number, stamp_id)``
+
+        **Overload 2: Delete stamps from all pages**
+        ``delete_stamp_by_id(stamp_id)``
+
+        Parameters
+        ----------
+        arg1 : int
+            For Overload 1: 1-based page index where the stamp will be deleted.
+            For Overload 2: 1-based stamp index (position) to delete from all pages.
+        arg2 : int, optional
+            1-based stamp index (position) on the page. Required for Overload 1.
+
+        Notes
+        -----
+        - For Overload 1, both page_number (arg1) and stamp_id (arg2) must be provided.
+        - For Overload 2, call with only stamp_id (arg1) to delete stamps with that ID from all pages.
+        - Stamp IDs are 1-based indices into the page's stamp annotations (not all annotations).
+        - After a stamp is deleted, the remaining stamps are re-indexed (ID positions shift).
+
+        Examples
+        --------
+        Delete the first stamp on page 1::
+
+            editor = PdfContentEditor()
+            editor.bind_pdf("document.pdf")
+            editor.delete_stamp_by_id(1, 1)
+            editor.save("output.pdf")
+
+        Delete stamps at ID 1 from all pages::
+
+            editor = PdfContentEditor()
+            editor.bind_pdf("document.pdf")
+            editor.delete_stamp_by_id(1)
+            editor.save("output.pdf")
+        """
+        try:
+            self._ensure_not_disposed()
+            self._operation_start()
+            if self._document is None:
+                self._operation_fail(
+                    AsposePdfException("No document is bound; call bind_pdf first")
+                )
+                return
+
+            engine = self.document._engine_pdf
+
+            # Detect overload based on whether arg2 is provided
+            # Overload 2: only stamp_id provided (arg1 is stamp_id, arg2 is None)
+            if arg2 is None:
+                # arg1 is stamp_id, delete from all pages
+                if not isinstance(arg1, int) or arg1 < 1:
+                    self._operation_fail(
+                        TypeError(f"stamp_id must be a positive integer, got {arg1}")
+                    )
+                    return
+
+                for page_idx in range(self.document.page_count):
+                    self._delete_stamp_by_id_on_page(engine, page_idx, arg1)
+                return
+
+            # Overload 1: both page_number and stamp_id provided
+            page_number = arg1
+            stamp_id = arg2
+
+            # Validate page_number
+            if not isinstance(page_number, int) or page_number < 1:
+                self._operation_fail(
+                    TypeError(f"page_number must be a positive integer, got {page_number}")
+                )
+                return
+
+            # Validate stamp_id
+            if not isinstance(stamp_id, int) or stamp_id < 1:
+                self._operation_fail(
+                    TypeError(f"stamp_id must be a positive integer, got {stamp_id}")
+                )
+                return
+
+            # Convert to 0-based index
+            page_idx = page_number - 1
+
+            # Validate page exists
+            if page_idx >= self.document.page_count:
+                self._operation_fail(
+                    AsposePdfException(
+                        f"Page {page_number} does not exist (document has {self.document.page_count} pages)"
+                    )
+                )
+                return
+
+            self._delete_stamp_by_id_on_page(engine, page_idx, stamp_id)
+
+        except PDF_OPERATION_ERRORS as exc:
+            self._operation_fail(exc)
+        except (TypeError, AsposePdfException, PdfValidationException) as exc:
+            self._operation_fail(exc)
+        except Exception as exc:
+            self._operation_fail(exc)
+
+    def _delete_stamp_by_id_on_page(self, engine: Any, page_idx: int, stamp_id: int) -> None:
+        """Delete a stamp by its 1-based ID on a specific page."""
+        # Get all annotation references on the page
+        all_refs = engine._annotation_refs(page_idx)
+
+        # Filter for stamp annotations only
+        stamp_indices = []
+        for idx, ref in enumerate(all_refs):
+            if isinstance(ref, PdfIndirectReference):
+                annot = engine._resolve(ref)
+                if isinstance(annot, PdfDictionary):
+                    subtype = engine._get_cos_name(annot.mapping.get(PdfName("Subtype")))
+                    if subtype == "Stamp":
+                        stamp_indices.append(idx)
+
+        # Validate stamp_id is within range of stamp annotations
+        if stamp_id > len(stamp_indices):
+            return
+
+        # Convert 1-based stamp_id to 0-based index in stamp list
+        actual_annot_index = stamp_indices[stamp_id - 1]
+
+        # Delete the annotation
+        engine.delete_annotation(page_idx, actual_annot_index)
 
     def create_rubber_stamp(
         self,
