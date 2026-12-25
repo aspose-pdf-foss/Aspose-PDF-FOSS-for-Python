@@ -6428,6 +6428,116 @@ class PdfContentEditor(_BoundFacade):
         except Exception as exc:
             return self._operation_fail(exc)
 
+    def create_square_circle(
+        self,
+        rect: Any,
+        contents: str,
+        clr: Any,
+        square: bool,
+        page: int,
+        border_width: float,
+    ) -> Any:
+        """Create a square-circle annotation on the page.
+
+        This method creates either a SquareAnnotation (when square=True) or a
+        CircleAnnotation (when square=False) on the specified page.
+
+        Parameters
+        ----------
+        rect : tuple[float, float, float, float] or Rectangle
+            The annotation rectangle. Accepts a 4-element tuple (x0, y0, x1, y1)
+            in user space units, or a Rectangle object from aspose.pydrawing.
+        contents : str
+            The annotation's contents (``/Contents``), a description or label text.
+        clr : Color or tuple
+            The color for the annotation border.
+        square : bool
+            If True, creates a SquareAnnotation; if False, creates a CircleAnnotation.
+        page : int
+            1-based page index where the annotation will be placed.
+        border_width : float
+            The width of the annotation border.
+
+        Returns
+        -------
+        SquareAnnotation or CircleAnnotation
+            The created annotation object.
+
+        Examples
+        --------
+        Add a square annotation::
+
+            editor = PdfContentEditor()
+            editor.bind_pdf("document.pdf")
+            editor.create_square_circle(
+                (100, 300, 200, 400),
+                "This is square annotation",
+                Color.blue,
+                True,
+                1,
+                3
+            )
+            editor.save("output.pdf")
+
+        Add a circle annotation::
+
+            editor = PdfContentEditor()
+            editor.bind_pdf("document.pdf")
+            editor.create_square_circle(
+                (100, 300, 200, 400),
+                "This is circle annotation",
+                Color.blue,
+                False,
+                1,
+                3
+            )
+            editor.save("output.pdf")
+        """
+        self._ensure_not_disposed()
+        self._operation_start()
+        try:
+            # Validate page number
+            if not isinstance(page, int) or page < 1:
+                raise TypeError(f"page must be a positive integer, got {page}")
+
+            # Convert to 0-based index
+            page_index = page - 1
+
+            # Get the page
+            if page_index >= self.document.page_count:
+                raise PdfValidationException(f"Page {page} does not exist (document has {self.document.page_count} pages)")
+
+            page_obj = self.document._page_at(page_index)
+
+            # Convert rect to tuple if it's a Rectangle object
+            rect_tuple = self._convert_rect_to_tuple(rect)
+            rect_tuple = tuple(float(v) for v in rect_tuple)
+
+            # Determine the annotation subtype and call the appropriate method
+            if square:
+                annotation = page_obj.annotations.add_square(
+                    rect=rect_tuple,
+                    contents=contents,
+                    color=clr,
+                    border_width=float(border_width),
+                )
+            else:
+                annotation = page_obj.annotations.add_circle(
+                    rect=rect_tuple,
+                    contents=contents,
+                    color=clr,
+                    border_width=float(border_width),
+                )
+
+            return annotation
+
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+        except (TypeError, PdfValidationException) as exc:
+            return self._operation_fail(exc)
+        except Exception as exc:
+            return self._operation_fail(exc)
+
 
 class LineInfo:
     """Represents the information of a line for polygon and polyline annotations.

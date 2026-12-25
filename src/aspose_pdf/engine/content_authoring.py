@@ -142,6 +142,23 @@ def normalize_color(color: Any) -> tuple[float, ...]:
         color = _hex_components(color)
     elif isinstance(color, (int, float)) and not isinstance(color, bool):
         color = (color,)
+    else:
+        # Handle aspose.pydrawing.Color objects (e.g., apd.Color.blue)
+        # These have r/g/b or R/G/B properties (0-255 each)
+        try:
+            r = getattr(color, "r", None)
+            g = getattr(color, "g", None)
+            b = getattr(color, "b", None)
+            # Also check uppercase R/G/B for .NET compatibility
+            if r is None or g is None or b is None:
+                r = getattr(color, "R", None)
+                g = getattr(color, "G", None)
+                b = getattr(color, "B", None)
+            # Try to convert to float
+            if r is not None and g is not None and b is not None:
+                color = (float(r), float(g), float(b))
+        except (TypeError, AttributeError, ValueError, Exception):
+            pass
 
     if isinstance(color, (bytes, bytearray)):
         raise PdfValidationException(

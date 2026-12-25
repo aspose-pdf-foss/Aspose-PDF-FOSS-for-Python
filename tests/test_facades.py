@@ -1941,6 +1941,127 @@ def test_pdf_content_editor_create_file_attachment_disposed():
 
 
 # ---------------------------------------------------------------------------
+# PdfContentEditor.create_square_circle
+# ---------------------------------------------------------------------------
+
+
+def test_pdf_content_editor_create_square_circle(tmp_path):
+    """create_square_circle creates a SquareAnnotation with correct properties."""
+    from aspose_pdf import Document, PdfContentEditor
+
+    # Create a test PDF
+    doc = Document()
+    doc.pages.add()
+    input_pdf = tmp_path / "input.pdf"
+    doc.save(str(input_pdf))
+    doc.dispose()
+
+    editor = PdfContentEditor()
+    editor.bind_pdf(str(input_pdf))
+
+    # Create a square annotation
+    annotation = editor.create_square_circle(
+        (100, 300, 200, 400),
+        "This is square annotation",
+        Color.blue,
+        True,
+        1,
+        3,
+    )
+
+    assert type(annotation).__name__ == "SquareAnnotation"
+    assert annotation.contents == "This is square annotation"
+    # Color should be blue - check the color property
+    assert len(annotation.color) == 3  # RGB
+    assert annotation.color[0] == 0.0  # Red
+    assert annotation.color[1] == 0.0  # Green
+    assert annotation.color[2] == 1.0  # Blue
+    assert annotation.border_width == 3.0
+
+    output_pdf = tmp_path / "output.pdf"
+    editor.save(str(output_pdf))
+    editor.close()
+
+    # Verify the annotation persists after save/load
+    with Document(str(output_pdf)) as doc:
+        assert len(doc.pages[1].annotations) == 1
+        annot = doc.pages[1].annotations[0]
+        assert type(annot).__name__ == "SquareAnnotation"
+        assert annot.contents == "This is square annotation"
+
+
+def test_pdf_content_editor_create_circle_annotation(tmp_path):
+    """create_square_circle creates a CircleAnnotation when square=False."""
+    from aspose_pdf import Document, PdfContentEditor
+
+    # Create a test PDF
+    doc = Document()
+    doc.pages.add()
+    input_pdf = tmp_path / "input.pdf"
+    doc.save(str(input_pdf))
+    doc.dispose()
+
+    editor = PdfContentEditor()
+    editor.bind_pdf(str(input_pdf))
+
+    # Create a circle annotation
+    annotation = editor.create_square_circle(
+        (100, 300, 200, 400),
+        "This is circle annotation",
+        Color.red,
+        False,
+        1,
+        2,
+    )
+
+    assert type(annotation).__name__ == "CircleAnnotation"
+    assert annotation.contents == "This is circle annotation"
+    assert len(annotation.color) == 3  # RGB
+    assert annotation.border_width == 2.0
+
+    output_pdf = tmp_path / "output.pdf"
+    editor.save(str(output_pdf))
+    editor.close()
+
+    # Verify the annotation persists after save/load
+    with Document(str(output_pdf)) as doc:
+        assert len(doc.pages[1].annotations) == 1
+        annot = doc.pages[1].annotations[0]
+        assert type(annot).__name__ == "CircleAnnotation"
+
+
+def test_pdf_content_editor_create_square_circle_no_document():
+    """create_square_circle returns False when no document is bound."""
+    from aspose_pdf import PdfContentEditor
+
+    editor = PdfContentEditor()
+    result = editor.create_square_circle((0, 0, 10, 10), "contents", Color.blue, True, 1, 1)
+    assert result is False
+    assert editor.last_exception is not None
+    assert "No document is bound" in str(editor.last_exception)
+
+
+def test_pdf_content_editor_create_square_circle_disposed():
+    """create_square_circle raises AsposePdfException when facade is disposed."""
+    from aspose_pdf import Document, PdfContentEditor
+
+    # Create a test PDF
+    doc = Document()
+    doc.pages.add()
+    buffer = io.BytesIO()
+    doc.save(buffer)
+    buffer.seek(0)
+
+    editor = PdfContentEditor()
+    editor.bind_pdf(buffer)
+    editor.close()
+
+    # After close, facade is disposed - _ensure_not_disposed raises outside try/except
+    with pytest.raises(AsposePdfException, match="disposed"):
+        editor.create_square_circle((0, 0, 10, 10), "contents", Color.blue, True, 1, 1)
+
+
+# ---------------------------------------------------------------------------
 # PdfContentEditor.delete_image
 # ---------------------------------------------------------------------------
 
