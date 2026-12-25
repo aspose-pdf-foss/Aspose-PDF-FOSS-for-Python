@@ -356,15 +356,68 @@ class FontRepository(metaclass=_FontRepositoryMeta):
 
 
     @classmethod
-    def open_font(cls, font_name: str) -> bytes | None:
+    def open_font(cls, font_name_or_stream: str | object | None = None, font_type: str | None = None, *, font_name: str | None = None) -> bytes | FontDescriptor | None:
         """Return embeddable font bytes for *font_name*, or ``None``.
 
-        Standard-font matches that have no backing program return ``None``.
+        This method has two overloads:
+
+        * ``open_font(font_name)`` - Return embeddable font bytes for a named font.
+        * ``open_font(font_stream, font_type)`` - Return a :class:`FontDescriptor` for a font from a stream.
+
+        For the first overload, standard-font matches that have no backing program return ``None``.
+
+        For the second overload, *font_stream* should be a file-like object with a ``read()`` method,
+        and *font_type* should be one of the :class:`FontTypes` constants (``TTF`` or ``OTF``).
+
+        Args:
+            font_name_or_stream: Either a font name string, or a file-like object containing font data.
+            font_type: The font type when using the stream overload (one of :class:`FontTypes` constants).
+                Not used when the first argument is a string.
+            font_name: Keyword-only argument for backward compatibility with the string overload.
+
+        Returns:
+            For the string overload: the embeddable font bytes, or ``None`` if the font cannot be loaded.
+            For the stream overload: a :class:`FontDescriptor` for the font, or ``None`` if the font cannot be loaded.
+
+        Raises:
+            TypeError: If font_type is None when using the stream overload, or if font_name_or_stream
+                is not a string or file-like object.
         """
-        descriptor = cls.find_font(font_name)
-        if descriptor is None:
+        # Handle font_name keyword argument for backward compatibility
+        # If font_name is provided, use it instead of font_name_or_stream
+        if font_name is not None:
+            font_name_or_stream = font_name
+
+        # Overload 1: open_font(font_name) - backward compatible
+        if isinstance(font_name_or_stream, str):
+            descriptor = cls.find_font(font_name_or_stream)
+            if descriptor is None:
+                return None
+            try:
+                return descriptor.get_font_bytes()
+            except FontEmbeddingException:
+                return None
+
+        # Overload 2: open_font(font_stream, font_type)
+        if font_type is None:
+            raise TypeError("font_type must be specified when passing a stream to open_font()")
+
+        # Read font data from stream
+        if hasattr(font_name_or_stream, 'read'):
+            font_data = font_name_or_stream.read()
+        elif isinstance(font_name_or_stream, bytes):
+            font_data = font_name_or_stream
+        else:
+            raise TypeError(
+                f"font_stream must be a file-like object or bytes, got {type(font_name_or_stream).__name__}"
+            )
+
+        # Create a MemoryFontSource with the font data
+        source = MemoryFontSource(font_data, name="StreamFont")
+        descriptors = source.get_font_definitions()
+
+        if not descriptors:
             return None
-        try:
-            return descriptor.get_font_bytes()
-        except FontEmbeddingException:
-            return None
+
+        # Return the FontDescriptor (not bytes) for the stream overload
+        return descriptors[0]

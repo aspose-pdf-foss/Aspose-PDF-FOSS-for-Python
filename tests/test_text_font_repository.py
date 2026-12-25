@@ -140,3 +140,19 @@ def test_text_state_font_in_equality():
         # No font vs font should be unequal
         state4 = aspose_pdf.text.TextState()
         assert state1 != state4
+
+
+def test_font_types_exists():
+    """FontTypes must be accessible from aspose_pdf.text."""
+    assert hasattr(aspose_pdf.text, "FontTypes")
+
+
+def test_font_types_in_text_all():
+    """FontTypes must be listed in aspose_pdf.text.__all__."""
+    assert "FontTypes" in aspose_pdf.text.__all__
+
+
+def test_font_types_values():
+    """FontTypes must have TTF and OTF constants."""
+    assert aspose_pdf.text.FontTypes.TTF == "TTF"
+    assert aspose_pdf.text.FontTypes.OTF == "OTF"

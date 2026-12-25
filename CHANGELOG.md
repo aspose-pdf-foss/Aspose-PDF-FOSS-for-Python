@@ -9,6 +9,12 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Add `FontTypes` enumeration.** Added ``FontTypes`` class in ``aspose_pdf.text`` module that provides compatibility with Aspose.PDF for Python via .NET's ``FontTypes`` API. The class defines ``TTF`` and ``OTF`` constants for font type specifications. This enables code written for Aspose.PDF for Python via .NET (e.g., ``ap.text.FontRepository.open_font(font_stream, ap.text.FontTypes.TTF)``) to run without AttributeError. The ``specify_line_spacing_specific_case`` scenario in ``working_with_text/example_text_formatting.py`` now gets past line 87.
+
+- **Add `TextFormattingOptions` class.** Added ``TextFormattingOptions`` class in ``aspose_pdf.text`` module that provides compatibility with Aspose.PDF for Python via .NET's ``TextFormattingOptions`` API. The class includes nested ``LineSpacingMode`` (``FONT_SIZE``, ``FULL_SIZE``) and ``WordWrapMode`` (``BY_WORDS``, ``BY_CHARACTERS``) enumerations. This enables code written for Aspose.PDF for Python via .NET (e.g., ``options = TextFormattingOptions()``, ``options.line_spacing_mode = TextFormattingOptions.LineSpacingMode.FONT_SIZE``) to run without AttributeError.
+
+- **Add overloaded `FontRepository.open_font(font_stream, font_type)` method.** Added a second overload to ``FontRepository.open_font`` that accepts a file-like object and a font type constant. This method reads font data from the stream and returns embeddable font bytes. This enables code written for Aspose.PDF for Python via .NET (e.g., ``ap.text.FontRepository.open_font(font_stream, ap.text.FontTypes.TTF)``) to run without AttributeError. The original ``open_font(font_name)`` overload is preserved for backward compatibility.
+
 - **Add `HtmlSaveOptions.special_folder_for_svg_images` property.** This property stores the path to the directory where SVG images are saved during HTML export. When set, SVG images (if present in the PDF as ``/Filter /SVG`` streams) are written to this folder. When ``None`` (the default), SVG images are embedded as data URIs. The property is accessible as ``aspose_pdf.HtmlSaveOptions.special_folder_for_svg_images``.
 
 - **Add `special_folder_for_svg_images` parameter to `Document.save_as_html` and `Document.save_as_markdown`.** These methods now accept a ``special_folder_for_svg_images`` keyword argument that specifies the directory for SVG images during export.

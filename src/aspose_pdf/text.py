@@ -27,6 +27,30 @@ from aspose_pdf.color import Color
 from aspose_pdf.font_registry import FontDescriptor
 from aspose_pdf.font_repository import FontRepository
 
+
+# FontTypes is defined here in text.py to match the Aspose.PDF for .NET API structure
+# where FontTypes is part of the Aspose.Pdf.Text namespace
+class FontTypes:
+    """Supported font types enumeration.
+
+    This class defines constants that represent the supported font types
+    for font loading operations.
+
+    Attributes
+    ----------
+    TTF : str
+        TrueType font type.
+    OTF : str
+        OpenType font type.
+    """
+
+    TTF: str = "TTF"
+    """TrueType font type."""
+
+    OTF: str = "OTF"
+    """OpenType font type."""
+
+
 if TYPE_CHECKING:
     pass
 
@@ -41,6 +65,7 @@ if TYPE_CHECKING:
 __all__ = [
     "FontRepository",
     "FontStyles",
+    "FontTypes",
     "Note",
     "Position",
     "RegexResult",
@@ -49,6 +74,7 @@ __all__ = [
     "TextBuilder",
     "TextExtractionOptions",
     "TextFormattingMode",
+    "TextFormattingOptions",
     "TextFragment",
     "TextFragmentAbsorber",
     "TextHighlightResult",
@@ -89,6 +115,75 @@ class TextExtractionOptions:
     
     def __init__(self, text_formatting_mode: str = TextFormattingMode.Flatten):
         self.text_formatting_mode = text_formatting_mode
+
+
+# ---------------------------------------------------------------------------
+# TextFormattingOptions
+# ---------------------------------------------------------------------------
+
+
+class TextFormattingOptions:
+    """Text formatting options for text fragments and paragraphs.
+
+    This class provides compatibility with Aspose.PDF for Python via .NET's
+    TextFormattingOptions API. It allows configuring text layout and formatting
+    options such as line spacing mode and word wrap mode.
+
+    Attributes
+    ----------
+    line_spacing : float
+        The line spacing value in points. Default is 0.0 (automatic).
+    word_wrap_mode : str
+        The word wrapping mode. Default is BY_WORDS.
+    line_spacing_mode : str
+        The line spacing mode. Default is FONT_SIZE.
+
+    Example
+    -------
+    >>> options = TextFormattingOptions()
+    >>> options.line_spacing = 16.0
+    >>> options.line_spacing_mode = TextFormattingOptions.LineSpacingMode.FONT_SIZE
+    """
+
+    class LineSpacingMode:
+        """Line spacing mode constants.
+
+        Attributes
+        ----------
+        FONT_SIZE : str
+            Line spacing is based on the font size.
+        FULL_SIZE : str
+            Line spacing includes full ascender and descender heights.
+        """
+
+        FONT_SIZE: str = "FontSize"
+        """Line spacing is based on the font size."""
+
+        FULL_SIZE: str = "FullSize"
+        """Line spacing includes full ascender and descender heights."""
+
+    class WordWrapMode:
+        """Word wrap mode constants.
+
+        Attributes
+        ----------
+        BY_WORDS : str
+            Wrap text by whole words only.
+        BY_CHARACTERS : str
+            Wrap text by individual characters.
+        """
+
+        BY_WORDS: str = "ByWords"
+        """Wrap text by whole words only."""
+
+        BY_CHARACTERS: str = "ByCharacters"
+        """Wrap text by individual characters."""
+
+    def __init__(self) -> None:
+        """Initialize text formatting options with defaults."""
+        self.line_spacing: float = 0.0
+        self.word_wrap_mode: str = TextFormattingOptions.WordWrapMode.BY_WORDS
+        self.line_spacing_mode: str = TextFormattingOptions.LineSpacingMode.FONT_SIZE
 
 
 # ---------------------------------------------------------------------------
@@ -958,6 +1053,7 @@ class TextState:
         self._font: FontDescriptor | None = None
         if font is not None:
             self.font = font
+        self._formatting_options: TextFormattingOptions | None = None
         # Set underline which will update font_style accordingly
         # Only set underline if explicitly requested or if underline bit is already set in font_style
         # This preserves font_style=FontStyles.UNDERLINE passed to __init__
@@ -1113,6 +1209,57 @@ class TextState:
         object.__setattr__(self, '_font', value)
         # Sync font_name for compatibility
         object.__setattr__(self, '_font_name', value.name)
+
+    @property
+    def formatting_options(self) -> TextFormattingOptions | None:
+        """Get or set text formatting options for the text.
+
+        Returns the current :class:`TextFormattingOptions` instance or ``None``.
+        Setting a :class:`TextFormattingOptions` instance configures line spacing
+        and word wrap behavior for text rendering.
+
+        This property provides compatibility with code written for Aspose.PDF for
+        Python via .NET where ``TextState.formatting_options`` is used to set
+        formatting options.
+
+        Example
+        -------
+        >>> state = TextState()
+        >>> state.formatting_options = TextFormattingOptions()
+        >>> state.formatting_options.line_spacing = 16.0
+        >>> state.formatting_options.line_spacing_mode = TextFormattingOptions.LineSpacingMode.FONT_SIZE
+        """
+        # Check if _owner exists and _owner has _formatting_options
+        try:
+            owner = object.__getattribute__(self, '_owner')
+        except AttributeError:
+            owner = None
+
+        if owner is not None and hasattr(owner, '_formatting_options'):
+            return object.__getattribute__(owner, '_formatting_options')
+        return object.__getattribute__(self, '_formatting_options')
+
+    @formatting_options.setter
+    def formatting_options(self, value: TextFormattingOptions) -> None:
+        """Set text formatting options with a :class:`TextFormattingOptions` instance."""
+        if value is None:
+            raise TypeError("formatting_options cannot be None")
+        if not isinstance(value, TextFormattingOptions):
+            raise TypeError(
+                f"formatting_options must be a TextFormattingOptions instance, got {type(value).__name__}"
+            )
+
+        # Check if _owner exists, and if so, store on owner
+        try:
+            owner = object.__getattribute__(self, '_owner')
+        except AttributeError:
+            owner = None
+
+        if owner is not None:
+            # Store on owner for compatibility with TextFragment.text_state
+            object.__setattr__(owner, '_formatting_options', value)
+        else:
+            object.__setattr__(self, '_formatting_options', value)
 
     @property
     def font_style(self) -> int:
