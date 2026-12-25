@@ -7232,8 +7232,9 @@ class Document:
         ----------
         level : str
             PDF/A conformance level to check (e.g. ``"1b"``, ``"2b"``,
-            ``"4"``). ISO 19005-4 has no accessible/basic/unicode split: its
-            levels are ``"4"``, ``"4e"`` (engineering, which permits 3D and
+            ``"3b"``, ``"4"``). Supported levels are ``"1a"``, ``"1b"``,
+            ``"2a"``, ``"2b"``, ``"2u"``, ``"3a"``, ``"3b"``, ``"3u"``,
+            ``"4"``, ``"4e"`` (engineering, which permits 3D and
             rich media) and ``"4f"`` (embedded files of any type).
 
         Returns

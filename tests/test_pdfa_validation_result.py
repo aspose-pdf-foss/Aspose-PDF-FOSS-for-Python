@@ -211,6 +211,28 @@ class TestDocumentValidatePdfa:
             result = doc.validate_pdfa(level)
             assert result.level == level
 
+    def test_all_documented_pdfa_levels_are_accepted(self):
+        """Validate that all documented PDF/A levels are accepted without error.
+
+        The docstring of Document.validate_pdfa() documents the following levels:
+        1a, 1b, 2a, 2b, 2u, 3a, 3b, 3u, 4, 4e, 4f. This test verifies each level
+        is accepted by validate_pdfa() and returns a result with the correct level.
+
+        A minimal PDF without fonts, metadata, or proper structure is not valid
+        PDF/A at any level, so all levels should return is_valid=False for the
+        _minimal_pdf_bytes() fixture. Levels that would require specific fixes
+        (e.g., 1a/2a/3a needing tagged PDF) will report corresponding errors.
+        """
+        doc = Document()
+        doc.load_from(_minimal_pdf_bytes())
+        documented_levels = ("1a", "1b", "2a", "2b", "2u", "3a", "3b", "3u", "4", "4e", "4f")
+        for level in documented_levels:
+            result = doc.validate_pdfa(level)
+            assert result.level == level, f"Level {level} not preserved in result"
+            assert isinstance(result, PdfAValidationResult)
+            # All levels should be invalid for a minimal PDF (no fonts, no metadata, etc.)
+            assert result.is_valid is False, f"Level {level} should be invalid for minimal PDF"
+
     def test_errors_is_list_of_strings(self):
         doc = Document()
         doc.load_from(_minimal_pdf_bytes())

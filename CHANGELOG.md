@@ -388,6 +388,7 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `Document.validate_pdfa()` docstring now lists all supported PDF/A levels (1a, 1b, 2a, 2b, 2u, 3a, 3b, 3u, 4, 4e, 4f) instead of only 1b, 2b, 4, clarifying that level 3b is supported.
 - `LinkAnnotation(page, rect)` constructor no longer adds the annotation to the page. This matches Aspose.PDF for Python via .NET's API where the constructor creates the annotation object but the user must explicitly add it to the page (e.g., via `page.annotations.append(link)`). Previously, the constructor added the annotation to the page, and calling `append()` afterwards added a second copy, resulting in the same annotation appearing twice in `page.annotations`. This is a breaking change: code written for the library that relied on the annotation being added automatically must now explicitly add it before saving or using the document. Code written for Aspose.PDF for Python via .NET continues to work unchanged.
 
 - `Annotation.__init__` signature now accepts `index: int | None` instead of `index: int` to support pending annotations (not yet added to a page). Previously, all annotation constructors required a valid page index. This is a breaking change for code that uses `inspect.signature` or type-checking that depends on the exact signature. The internal change enables `LinkAnnotation(page, rect)` to create annotations without immediately adding them to the page.
