@@ -26,7 +26,7 @@ import io
 
 import pytest
 
-from aspose_pdf import Document, PageSize
+from aspose_pdf import Color, Document, PageSize
 from aspose_pdf.annotations import (
     AnnotationType,
     CaretAnnotation,
@@ -544,6 +544,32 @@ def test_redaction_annotation_redact_method():
     redact.redact()
     # After redact(), the annotation should still exist
     assert len(page.annotations) == 1
+
+
+def test_redaction_annotation_has_fill_color():
+    """RedactionAnnotation has fill_color property matching Aspose.NET API."""
+    _, page = _page()
+    redact = RedactionAnnotation(page, (48, 415, 200, 432))
+    # fill_color should be accessible and initially empty (default)
+    assert hasattr(redact, "fill_color")
+    # fill_color maps to interior_color (same /IC entry)
+    assert redact.fill_color == redact.interior_color
+    # Setting fill_color updates the /IC entry
+    redact.fill_color = Color.gray(0.5)
+    assert redact.fill_color == (0.5,)
+    assert redact.interior_color == (0.5,)
+
+
+def test_redaction_annotation_fill_color_survives_round_trip():
+    """fill_color value is persisted and restored correctly."""
+    document, page = _page()
+    redact = RedactionAnnotation(page, (48, 415, 200, 432))
+    redact.fill_color = Color.rgb(1.0, 0.0, 0.0)  # red
+    redact.overlay_text = "REDACTED"
+    # Save and reload
+    reloaded = _roundtrip(document).pages[1].annotations[0]
+    assert isinstance(reloaded, RedactionAnnotation)
+    assert reloaded.fill_color == (1.0, 0.0, 0.0)
 
 
 # ---------------------------------------------------------------------------

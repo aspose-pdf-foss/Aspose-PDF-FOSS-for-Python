@@ -74,6 +74,7 @@ _COLOR_DEFINITIONS: list[tuple[str, str]] = [
     ("gold", "#FFFFD700"),
     ("goldenrod", "#FFDAA520"),
     ("green", "#FF008000"),
+    ("gray", "#FF808080"),
     ("green_yellow", "#FFADFF2F"),
     ("honeydew", "#FFF0FFF0"),
     ("hot_pink", "#FFFF69B4"),
@@ -543,6 +544,48 @@ class _ColorClassProperty:
         return self.func(owner)
 
 
+class _ColorFactoryOrProperty:
+    """Descriptor that acts as both a system color property and a factory method.
+
+    When accessed without calling (as a class attribute), returns the system color.
+    When called with arguments, acts as a factory method.
+    """
+
+    def __init__(self, system_color_value, factory_method):
+        self.system_color_value = system_color_value
+        self.factory_method = factory_method
+
+    def __get__(self, instance, owner):
+        # Return a callable that acts as both property and method
+        class _ColorAccessor:
+            def __init__(self, sys_val, fact_meth):
+                # Evaluate sys_val if it's a callable
+                self._sys_val = sys_val(owner) if callable(sys_val) else sys_val
+                self._fact_meth = fact_meth
+
+            def __call__(self, *args, **kwargs):
+                if args or kwargs:
+                    # Called with arguments - use factory method
+                    return self._fact_meth(*args, **kwargs)
+                else:
+                    # Called without arguments - return system color
+                    return self._sys_val
+
+            @property
+            def value(self):
+                """Return the underlying Color object for backward compatibility."""
+                return self._sys_val
+
+            @property
+            def components(self):
+                return self._sys_val.components
+
+            def __repr__(self):
+                return "Color.gray(system color)"
+
+        return _ColorAccessor(self.system_color_value, self.factory_method)
+
+
 # Add system-defined color properties to match Aspose.PDF for .NET's API
 # Each entry in _COLOR_DEFINITIONS becomes a class property on Color
 def _make_color_property(name: str, argb_hex: str):
@@ -551,6 +594,9 @@ def _make_color_property(name: str, argb_hex: str):
         return cls._from_argb_hex(argb_hex)
     return property(classmethod(getter))
 
+# Store the original gray method before we replace it
+_gray_factory = Color.gray
+
 # Add light_gray as a class property to match Aspose.PDF for .NET's API
 # This must be done before the loop so that the loop can skip it
 Color.light_gray = _ColorClassProperty(lambda cls: cls._light_gray_impl())
@@ -558,13 +604,25 @@ Color.light_gray = _ColorClassProperty(lambda cls: cls._light_gray_impl())
 # Add all system colors as class properties
 for _color_name, _color_argb in _COLOR_DEFINITIONS:
     # Skip if the property already exists (e.g., light_gray was set above)
-    if hasattr(Color, _color_name):
+    # Special case for 'gray': it exists as a factory method, so we use _ColorFactoryOrProperty
+    if hasattr(Color, _color_name) and _color_name != "gray":
         continue
     # Convert snake_case name to PascalCase for the property (e.g., "blue_violet" -> "BlueViolet")
     # But Aspose.PDF for .NET uses camelCase for some colors (like "lightGray")
     # We follow the .NET naming convention from the issue description
     _prop_name = _color_name
-    setattr(Color, _prop_name, _ColorClassProperty(lambda cls, name=_color_name, hex=_color_argb: cls._from_argb_hex(hex)))
+
+    if _color_name == "gray":
+        # gray is both a factory method (gray(value)) and a system color (gray)
+        # Use _ColorFactoryOrProperty to handle both cases
+        # Use the stored _gray_factory for the factory method
+        # Capture _color_argb by value using default argument
+        setattr(Color, _prop_name, _ColorFactoryOrProperty(
+            system_color_value=lambda cls=Color, hex=_color_argb: cls._from_argb_hex(hex),
+            factory_method=lambda v, orig=_gray_factory: orig(v)
+        ))
+    else:
+        setattr(Color, _prop_name, _ColorClassProperty(lambda cls, name=_color_name, hex=_color_argb: cls._from_argb_hex(hex)))
 
 
 def _channels(value: str | Sequence[float]) -> tuple[float, ...]:

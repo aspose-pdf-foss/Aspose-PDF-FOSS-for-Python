@@ -515,6 +515,18 @@ def test_system_color_light_gray():
     assert Color.light_gray.components == (expected, expected, expected)
 
 
+def test_system_color_gray():
+    """gray system color returns the correct value."""
+    # gray: #FF808080 -> RGB(128, 128, 128) -> (128/255, 128/255, 128/255)
+    expected = 128 / 255
+    # When accessed without calling, gray is a _ColorAccessor that holds the system color
+    # The system color can be accessed via the components property
+    assert Color.gray.components == (expected, expected, expected)
+    # When called without arguments, gray returns the system color
+    assert isinstance(Color.gray(), Color)
+    assert Color.gray().components == (expected, expected, expected)
+
+
 def test_text_state_foreground_color():
     """TextState.foreground_color accepts Color objects and None."""
     from aspose_pdf.text import TextState
