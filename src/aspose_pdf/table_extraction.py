@@ -32,6 +32,18 @@ class ExtractedTable:
     page_index: int
     rows: tuple[tuple[str, ...], ...]
     column_spans: tuple[tuple[int, ...], ...] = ()
+    start: int | None = None
+    """Byte offset where the table's content starts in the page content stream.
+
+    ``None`` if not tracked (e.g., when extracted via page.extract_tables()
+    without TableAbsorber). Used by TableAbsorber.remove() to remove table content.
+    """
+
+    end: int | None = None
+    """Byte offset where the table's content ends in the page content stream.
+
+    ``None`` if not tracked. Used by TableAbsorber.remove() to remove table content.
+    """
 
     def __post_init__(self) -> None:
         if (
@@ -40,6 +52,20 @@ class ExtractedTable:
             or self.page_index < 1
         ):
             raise PdfValidationException("page_index must be a positive integer (1-based)")
+        if self.start is not None and (
+            isinstance(self.start, bool)
+            or not isinstance(self.start, int)
+            or self.start < 0
+        ):
+            raise PdfValidationException("start must be a non-negative integer or None")
+        if self.end is not None and (
+            isinstance(self.end, bool)
+            or not isinstance(self.end, int)
+            or self.end < 0
+        ):
+            raise PdfValidationException("end must be a non-negative integer or None")
+        if self.start is not None and self.end is not None and self.start > self.end:
+            raise PdfValidationException("start must be <= end")
         rows = _matrix(self.rows, "rows")
         width = len(rows[0]) if rows else 0
         if any(len(row) != width for row in rows):
@@ -148,12 +174,15 @@ def _page_tables(
     """Reuse layout analysis without images or markup's cell-text truncation."""
     from aspose_pdf.engine.text_export import page_blocks
 
-    return [
-        ExtractedTable(page_index + 1, block.rows, block.spans)
-        for block in page_blocks(
-            pdf, page_index, include_images=False,
-            clip_to_page=clip_to_page, cell_text_limit=None,
-            skip_artifacts=skip_artifacts,
-        )
-        if block.kind == "table"
-    ]
+    tables: list[ExtractedTable] = []
+    for block in page_blocks(
+        pdf, page_index, include_images=False,
+        clip_to_page=clip_to_page, cell_text_limit=None,
+        skip_artifacts=skip_artifacts,
+    ):
+        if block.kind == "table":
+            # Extract byte positions if available, otherwise use None
+            start = getattr(block, "start", None)
+            end = getattr(block, "end", None)
+            tables.append(ExtractedTable(page_index + 1, block.rows, block.spans, start, end))
+    return tables

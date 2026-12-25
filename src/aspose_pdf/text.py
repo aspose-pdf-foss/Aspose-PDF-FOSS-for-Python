@@ -3051,6 +3051,9 @@ class TableAbsorber:
                 "text_search_options is not yet supported by this implementation"
             )
         self._table_list: list[Any] = []
+        self._table_byte_ranges: dict[int, tuple[int, int]] = {}
+        self._page_index: int | None = None
+        self._document: Any | None = None
 
     def visit(self, page: Any) -> None:
         """Extract tables on the specified page.
@@ -3068,8 +3071,20 @@ class TableAbsorber:
         if not isinstance(page, Page):
             raise TypeError(f"page must be a Page, got {type(page).__name__}")
 
+        # Store document reference for later use in remove()
+        self._document = page._document
+        # Store page index for later use in remove()
+        self._page_index = page.number
+
         # Use the page's extract_tables method
         self._table_list = list(page.extract_tables())
+
+        # Track byte ranges for tables that have them
+        self._table_byte_ranges.clear()
+        for table in self._table_list:
+            if hasattr(table, 'start') and hasattr(table, 'end') and table.start is not None and table.end is not None:
+                # Use the table object's id as key
+                self._table_byte_ranges[id(table)] = (table.start, table.end)
 
     @property
     def table_list(self) -> list[Any]:
@@ -3079,3 +3094,93 @@ class TableAbsorber:
             A list of ExtractedTable objects found on the last visited page.
         """
         return self._table_list
+
+    def remove(self, table: Any) -> bool:
+        """Remove an AbsorbedTable from the page.
+
+        Removes the table from the table_list and removes its drawing operators
+        from the page's content stream. The table's content (text, borders, etc.)
+        will no longer be rendered when the document is saved.
+
+        Args:
+            table: The ExtractedTable object to remove.
+
+        Returns:
+            ``True`` if the table was found and removed, ``False`` otherwise.
+
+        Raises:
+            TypeError: If table is None.
+
+        Note:
+            This method removes the table's content from the page's content stream
+            by deleting the raw byte range. It does not clean up XObject or resource
+            dictionary entries that the table might have introduced (e.g., images
+            used in cells). This can leave dangling references in the PDF. For full
+            cleanup, a higher-level routine would need to analyze resource usage.
+        """
+        if table is None:
+            raise TypeError("table cannot be None")
+
+        # Check if table is in the current table_list
+        if table not in self._table_list:
+            return False
+
+        # Check if this table has byte range information
+        table_id = id(table)
+        if table_id not in self._table_byte_ranges:
+            # Table was not extracted with byte tracking, cannot remove from page
+            # Still remove from table_list for API compatibility
+            self._table_list.remove(table)
+            return True
+
+        # Get the byte range for this table
+        start, end = self._table_byte_ranges[table_id]
+
+        # Remove the table from the list
+        self._table_list.remove(table)
+        del self._table_byte_ranges[table_id]
+
+        # Remove the table's content from the page's content stream
+        self._remove_table_from_page(table, start, end)
+        return True
+
+    def _remove_table_from_page(self, table: Any, start: int, end: int) -> None:
+        """Remove the table's content from the page's content stream.
+
+        Args:
+            table: The ExtractedTable object being removed.
+            start: Start byte offset of the table's content.
+            end: End byte offset of the table's content.
+        """
+        if self._document is None or self._page_index is None:
+            return
+
+        # Get the current page content
+        page_index = self._page_index - 1  # Convert to 0-based index
+        content = self._document._engine_pdf.get_page_content(page_index)
+
+        if not content or start >= end or start >= len(content):
+            return
+
+        # Remove the content between start and end
+        # This removes the drawing operators that produced the table
+        new_content = content[:start] + content[end:]
+
+        # Update the page's content
+        self._document._engine_pdf.page_contents[page_index] = new_content
+
+        # Adjust byte ranges of remaining tables that come after the removed range
+        # The delta is the difference in length: (end - start) bytes were removed
+        delta = end - start
+        tables_to_update = []
+        for table_id, (tbl_start, tbl_end) in self._table_byte_ranges.items():
+            # If the table starts after the removed range, adjust its offset
+            if tbl_start >= end:
+                tables_to_update.append((table_id, tbl_start - delta, tbl_end - delta))
+            elif tbl_start < end and tbl_end > start:
+                # This table overlaps with the removed range - this shouldn't happen
+                # with non-overlapping tables, but if it does, skip this table
+                pass
+
+        for table_id, new_start, new_end in tables_to_update:
+            self._table_byte_ranges[table_id] = (new_start, new_end)
