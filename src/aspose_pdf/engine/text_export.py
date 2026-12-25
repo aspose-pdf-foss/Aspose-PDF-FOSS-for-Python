@@ -94,16 +94,6 @@ class Block:
     document has no coordinates -- but a bookmark pointing at a heading does,
     which is what :mod:`.headings` reads it for."""
 
-    start: int | None = None
-    """Byte offset where the block starts in the page content stream.
-
-    Only set for table blocks when used by TableAbsorber for remove() support."""
-
-    end: int | None = None
-    """Byte offset where the block ends in the page content stream.
-
-    Only set for table blocks when used by TableAbsorber for remove() support."""
-
 
 # ---------------------------------------------------------------------------
 # Text for a structure element
@@ -574,16 +564,8 @@ def _table_block(
                 row_spans[element.column] = min(element.span, next_column - element.column)
         cells.append(line)
         spans.append(row_spans)
-    # Track byte range if all elements have start/end positions
-    starts = [e.start for row in rows for e in row if e.start is not None]
-    ends = [e.end for row in rows for e in row if e.end is not None]
-    start = min(starts) if starts else None
-    end = max(ends) if ends else None
-
     anchor = rows[0][0]
-    return Block(
-        kind="table", rows=cells, spans=spans, x=anchor.x, y=anchor.y, start=start, end=end
-    )
+    return Block(kind="table", rows=cells, spans=spans, x=anchor.x, y=anchor.y)
 
 
 def _flow_blocks(
