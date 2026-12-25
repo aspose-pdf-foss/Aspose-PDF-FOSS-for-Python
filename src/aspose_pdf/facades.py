@@ -5975,9 +5975,7 @@ class PdfContentEditor(_BoundFacade):
 
                 # Apply color if specified
                 if actual_color is not None:
-                    color_type = type(actual_color).__name__
-                    if color_type != "_Anything":
-                        annotation.interior_color = actual_color
+                    annotation.interior_color = actual_color
 
                 return annotation
             else:
@@ -5996,9 +5994,7 @@ class PdfContentEditor(_BoundFacade):
 
                 # Apply interior color if specified
                 if actual_color is not None:
-                    color_type = type(actual_color).__name__
-                    if color_type != "_Anything":
-                        annotation.interior_color = actual_color
+                    annotation.interior_color = actual_color
 
                 return annotation
 
@@ -6137,6 +6133,14 @@ class PdfContentEditor(_BoundFacade):
             If rect is not a tuple/list of 4 numbers or a Rectangle-like object.
         ValueError
             If rect is a tuple/list with incorrect number of elements.
+
+        Notes
+        -----
+        Rectangle-like objects are supported based on their attribute structure:
+        - Objects with x, y, width, height attributes are converted to (x, y, x+width, y+height)
+        - Objects with left, top, right, bottom attributes are used directly as coordinates
+        - Objects with both sets of attributes will use x,y,width,height first
+        - Self-referential objects (where attributes return the object itself) are rejected
         """
         # If it's already a tuple or list, return it
         if isinstance(rect, (tuple, list)):
@@ -6145,10 +6149,10 @@ class PdfContentEditor(_BoundFacade):
             normalized = tuple(float(v) for v in rect)
             return PdfContentEditor._normalize_rect(normalized)
 
-        # Handle Rectangle-like objects (including _Anything dynamic proxy from aspose.pydrawing)
+        # Handle Rectangle-like objects
         rect_type = type(rect).__name__
-        if "Rectangle" in rect_type or rect_type == "_Anything":
-            # First try __dict__ to avoid triggering __getattr__ which may return _Anything
+        if "Rectangle" in rect_type:
+            # First try __dict__ to avoid triggering __getattr__ which may return self
             try:
                 if hasattr(rect, "__dict__"):
                     attrs = rect.__dict__
@@ -6158,10 +6162,10 @@ class PdfContentEditor(_BoundFacade):
                         width_val = attrs.get("width", None)
                         height_val = attrs.get("height", None)
 
-                        # Only use real numeric values, not dynamic proxies
+                        # Only use real numeric values, not self-references
                         def _is_real_number(val: Any) -> bool:
-                            # Check for _Anything: it's a dynamic proxy where the value equals the original object
-                            if isinstance(val, type(rect)):
+                            # Check for self-reference: val is the same object as rect
+                            if val is rect:
                                 return False
                             return isinstance(val, (int, float)) and not isinstance(val, bool)
 
@@ -6182,7 +6186,6 @@ class PdfContentEditor(_BoundFacade):
                 pass
 
             # Fall back to getattr with proper type checking
-            # _Anything.__getattr__ returns self, so rect.x is rect for a _Anything object
             try:
                 if hasattr(rect, "x") and hasattr(rect, "y"):
                     x = getattr(rect, "x")
@@ -6190,10 +6193,10 @@ class PdfContentEditor(_BoundFacade):
                     width = getattr(rect, "width", None)
                     height = getattr(rect, "height", None)
 
-                    # Check if values are _Anything (dynamic proxy returning self)
+                    # Check if values are self-references
                     def _is_real_number(val: Any) -> bool:
-                        # Check for _Anything: it's a dynamic proxy where the value equals the original object
-                        if val is rect or (isinstance(val, type(rect)) and type(rect).__name__ == "_Anything"):
+                        # Check for self-reference: val is the same object as rect
+                        if val is rect:
                             return False
                         return isinstance(val, (int, float)) and not isinstance(val, bool)
 
@@ -6210,13 +6213,11 @@ class PdfContentEditor(_BoundFacade):
                             bottom = top + 1.0
                         result = (left, top, right, bottom)
                         return PdfContentEditor._normalize_rect(result)
-                    elif rect_type == "_Anything":
-                        # For _Anything, use default values since it doesn't have real coordinates
-                        return (0.0, 0.0, 1.0, 1.0)
             except (TypeError, ValueError, AttributeError):
                 pass
 
             # Try left, top, right, bottom if x,y,width,height didn't work
+            # Note: objects with both sets of attributes will use x,y,width,height first
             try:
                 if hasattr(rect, "left") and hasattr(rect, "top"):
                     left_val = getattr(rect, "left")
@@ -6225,8 +6226,8 @@ class PdfContentEditor(_BoundFacade):
                     bottom_val = getattr(rect, "bottom", None)
 
                     def _is_real_number(val: Any) -> bool:
-                        # Check for _Anything: it's a dynamic proxy where the value equals the original object
-                        if val is rect or (isinstance(val, type(rect)) and type(rect).__name__ == "_Anything"):
+                        # Check for self-reference: val is the same object as rect
+                        if val is rect:
                             return False
                         return isinstance(val, (int, float)) and not isinstance(val, bool)
 
@@ -6243,13 +6244,10 @@ class PdfContentEditor(_BoundFacade):
                             bottom = top + 1.0
                         result = (left, top, right, bottom)
                         return PdfContentEditor._normalize_rect(result)
-                    elif rect_type == "_Anything":
-                        # For _Anything, use default values since it doesn't have real coordinates
-                        return (0.0, 0.0, 1.0, 1.0)
             except (TypeError, ValueError, AttributeError):
                 pass
 
-        # Check for Rectangle-like objects with left/top/right/bottom (without _Anything handling)
+        # Check for Rectangle-like objects with left/top/right/bottom
         try:
             if hasattr(rect, "left") and hasattr(rect, "top") and hasattr(rect, "right") and hasattr(rect, "bottom"):
                 result = (
@@ -6262,7 +6260,7 @@ class PdfContentEditor(_BoundFacade):
         except (TypeError, ValueError):
             pass
 
-        # Check for Rectangle-like objects with x/y/width/height (without _Anything handling)
+        # Check for Rectangle-like objects with x/y/width/height
         try:
             if hasattr(rect, "x") and hasattr(rect, "y") and hasattr(rect, "width") and hasattr(rect, "height"):
                 result = (

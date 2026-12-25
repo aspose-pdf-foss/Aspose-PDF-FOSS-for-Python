@@ -2600,3 +2600,85 @@ def test_pdf_content_editor_get_viewer_preference_disposed():
 
     with pytest.raises(AsposePdfException, match="disposed"):
         editor.get_viewer_preference()
+
+
+def test_convert_rect_to_tuple_rejects_self_referential_attributes():
+    """_convert_rect_to_tuple rejects objects with self-referential attributes."""
+
+    class SelfRefRect:
+        """A mock rectangle that returns self for its attributes."""
+
+        @property
+        def x(self):
+            return self
+
+        @property
+        def y(self):
+            return self
+
+        @property
+        def width(self):
+            return self
+
+        @property
+        def height(self):
+            return self
+
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    rect = SelfRefRect()
+    with pytest.raises(TypeError, match="Rectangle-like object"):
+        editor._convert_rect_to_tuple(rect)
+
+    editor.close()
+
+
+def test_convert_rect_to_tuple_handles_left_top_right_bottom():
+    """_convert_rect_to_tuple handles Rectangle-like objects with left/top/right/bottom."""
+
+    class LeftTopRightBottomRect:
+        """A mock rectangle with left/top/right/bottom attributes."""
+
+        def __init__(self, left, top, right, bottom):
+            self.left = left
+            self.top = top
+            self.right = right
+            self.bottom = bottom
+
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    rect = LeftTopRightBottomRect(100, 200, 300, 400)
+    result = editor._convert_rect_to_tuple(rect)
+    assert result == (100.0, 200.0, 300.0, 400.0)
+
+    editor.close()
+
+
+def test_create_rubber_stamp_color_applied_regardless_of_type_name():
+    """create_rubber_stamp applies color without checking class name."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    # Use a custom class with a specific name (simulating test doubles)
+    class CustomColor:
+        def __init__(self):
+            self.r = 0.0
+            self.g = 0.5
+            self.b = 0.0
+
+    color = CustomColor()
+    color.__class__.__name__ = "CustomColorProxy"
+
+    annotation = editor.create_rubber_stamp(
+        1,
+        (120, 450, 180, 60),
+        "Approved",
+        "Approved by reviewer",
+        color,
+    )
+
+    # The color should be set regardless of the class name
+    assert annotation.interior_color is not None
+    editor.close()
