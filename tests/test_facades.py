@@ -2539,6 +2539,252 @@ def test_pdf_content_editor_delete_stamp_by_id_nonexistent_id():
     editor.close()
 
 
+# PdfContentEditor.delete_stamp_by_ids
+# ---------------------------------------------------------------------------
+
+
+def test_pdf_content_editor_delete_stamp_by_ids_single_page(tmp_path):
+    """delete_stamp_by_ids(page_number, stamp_ids) deletes stamp annotations from specific page."""
+    editor = PdfContentEditor()
+    document = Document()
+    page = document.pages.add()
+    page.add_text("TEST", 100, 300, font_size=24)
+
+    # Add two stamp annotations with different IDs
+    page.annotations.add_stamp((100, 100, 200, 200), "Approved")
+    page.annotations.add_stamp((200, 100, 300, 200), "Draft")
+
+    buffer = io.BytesIO()
+    document.save(buffer)
+    editor.bind_pdf(io.BytesIO(buffer.getvalue()))
+
+    # Get the stamp IDs from annotations
+    editor2 = PdfContentEditor()
+    editor2.bind_pdf(io.BytesIO(buffer.getvalue()))
+    page1 = editor2.document._page_at(0)
+    stamp_ids = [ann.get_property("NM") for ann in page1.annotations if ann.get_property("NM")]
+    editor2.close()
+
+    assert len(stamp_ids) == 2
+
+    # Delete both stamps using delete_stamp_by_ids
+    assert editor.delete_stamp_by_ids(1, stamp_ids) is True
+
+    output = tmp_path / "output.pdf"
+    editor.save(output)
+    editor.close()
+
+    # Reload and verify: no stamps should remain
+    with Document(output) as doc:
+        page1 = doc.pages[1]
+        assert len(page1.annotations) == 0
+
+
+def test_pdf_content_editor_delete_stamp_by_ids_all_pages(tmp_path):
+    """delete_stamp_by_ids(stamp_ids) deletes stamp annotations from all pages."""
+    editor = PdfContentEditor()
+    document = Document()
+
+    # Add page 1 with a stamp annotation
+    page1 = document.pages.add()
+    page1.add_text("Page 1", 100, 300, font_size=24)
+    page1.annotations.add_stamp((100, 100, 200, 200), "Common")
+
+    # Add page 2 with a stamp that has a different ID
+    page2 = document.pages.add()
+    page2.add_text("Page 2", 100, 300, font_size=24)
+    page2.annotations.add_stamp((100, 100, 200, 200), "Common2")
+
+    buffer = io.BytesIO()
+    document.save(buffer)
+    editor.bind_pdf(io.BytesIO(buffer.getvalue()))
+
+    # Get the stamp IDs
+    editor2 = PdfContentEditor()
+    editor2.bind_pdf(io.BytesIO(buffer.getvalue()))
+    page1 = editor2.document._page_at(0)
+    page2 = editor2.document._page_at(1)
+    stamp_id1 = page1.annotations[0].get_property("NM")
+    stamp_id2 = page2.annotations[0].get_property("NM")
+    editor2.close()
+
+    # Delete both stamps from all pages
+    assert editor.delete_stamp_by_ids([stamp_id1, stamp_id2]) is True
+
+    output = tmp_path / "output.pdf"
+    editor.save(output)
+    editor.close()
+
+    # Reload and verify: stamps should be removed from all pages
+    with Document(output) as doc:
+        assert len(doc.pages[1].annotations) == 0
+        assert len(doc.pages[2].annotations) == 0
+
+
+def test_pdf_content_editor_delete_stamp_by_ids_integer_ids(tmp_path):
+    """delete_stamp_by_ids accepts integer stamp_ids and converts to string."""
+    editor = PdfContentEditor()
+    document = Document()
+    page = document.pages.add()
+    page.add_text("TEST", 100, 300, font_size=24)
+
+    # Add a stamp annotation - it will get ID "stamp_1" automatically
+    page.annotations.add_stamp((100, 100, 200, 200), "Approved")
+
+    buffer = io.BytesIO()
+    document.save(buffer)
+    editor.bind_pdf(io.BytesIO(buffer.getvalue()))
+
+    # Get the actual stamp ID
+    editor2 = PdfContentEditor()
+    editor2.bind_pdf(io.BytesIO(buffer.getvalue()))
+    page1 = editor2.document._page_at(0)
+    page1.annotations[0].get_property("NM")  # Ensure ID exists
+    editor2.close()
+
+    # Delete using integer ID in a list (should convert to "stamp_{id}")
+    assert editor.delete_stamp_by_ids(1, [1]) is True
+
+    output = tmp_path / "output.pdf"
+    editor.save(output)
+    editor.close()
+
+    # Verify stamp was deleted
+    with Document(output) as doc:
+        assert len(doc.pages[1].annotations) == 0
+
+
+def test_pdf_content_editor_delete_stamp_by_ids_mixed_ids():
+    """delete_stamp_by_ids handles mixed integer and string IDs."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    # This should work with mixed types in the list
+    # Even though the document has no stamps, this tests that type conversion works
+    assert editor.delete_stamp_by_ids([1, "stamp_2"]) is True
+    # Should not raise, just do nothing if no matching stamps
+
+    editor.close()
+
+
+def test_pdf_content_editor_delete_stamp_by_ids_no_document():
+    """delete_stamp_by_ids raises AsposePdfException when no document is bound."""
+    editor = PdfContentEditor()
+    assert editor.delete_stamp_by_ids(1, ["stamp_1"]) is False
+    assert editor.last_exception is not None
+    assert "No document is bound" in str(editor.last_exception)
+
+
+def test_pdf_content_editor_delete_stamp_by_ids_disposed():
+    """delete_stamp_by_ids raises AsposePdfException when facade is disposed."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+    editor.close()
+
+    assert editor.delete_stamp_by_ids(1, ["stamp_1"]) is False
+    assert editor.last_exception is not None
+    assert "disposed" in str(editor.last_exception)
+
+
+def test_pdf_content_editor_delete_stamp_by_ids_invalid_page():
+    """delete_stamp_by_ids raises error for invalid page number."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    assert editor.delete_stamp_by_ids(5, ["stamp_1"]) is False
+    assert editor.last_exception is not None
+    assert "does not exist" in str(editor.last_exception)
+
+
+def test_pdf_content_editor_delete_stamp_by_ids_overload_validation():
+    """delete_stamp_by_ids requires 1 or 2 arguments."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    # No arguments provided
+    assert editor.delete_stamp_by_ids() is False
+    assert editor.last_exception is not None
+    assert "requires 1 or 2 arguments" in str(editor.last_exception)
+
+    # Three arguments provided
+    assert editor.delete_stamp_by_ids(1, ["stamp_1"], "extra") is False
+    assert editor.last_exception is not None
+    assert "requires 1 or 2 arguments" in str(editor.last_exception)
+
+
+def test_pdf_content_editor_delete_stamp_by_ids_invalid_type():
+    """delete_stamp_by_ids raises error for invalid stamp_ids type."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    # stamp_ids must be a list
+    assert editor.delete_stamp_by_ids("stamp_1") is False
+    assert editor.last_exception is not None
+    assert "stamp_ids must be a list or tuple" in str(editor.last_exception)
+
+
+def test_pdf_content_editor_delete_stamp_by_ids_invalid_stamp_id_in_list():
+    """delete_stamp_by_ids raises error for invalid stamp_id type in list."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    # stamp_id in list must be int or string
+    assert editor.delete_stamp_by_ids([1.5]) is False
+    assert editor.last_exception is not None
+    assert "Each stamp_id must be an integer or string" in str(editor.last_exception)
+
+
+def test_pdf_content_editor_delete_stamp_by_ids_nonexistent_ids():
+    """delete_stamp_by_ids with nonexistent IDs returns True (no-op)."""
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    # Try to delete stamps that don't exist
+    assert editor.delete_stamp_by_ids(1, ["nonexistent_id"]) is True
+    # Should not raise an error, just do nothing
+
+    editor.close()
+
+
+def test_pdf_content_editor_delete_stamp_by_ids_multiple_from_single_page(tmp_path):
+    """delete_stamp_by_ids can delete multiple stamps from a single page."""
+    editor = PdfContentEditor()
+    document = Document()
+    page = document.pages.add()
+    page.add_text("TEST", 100, 300, font_size=24)
+
+    # Add multiple stamp annotations
+    for i in range(5):
+        page.annotations.add_stamp((100 + i * 20, 100, 200 + i * 20, 200), "Approved")
+
+    buffer = io.BytesIO()
+    document.save(buffer)
+    editor.bind_pdf(io.BytesIO(buffer.getvalue()))
+
+    # Get all stamp IDs
+    editor2 = PdfContentEditor()
+    editor2.bind_pdf(io.BytesIO(buffer.getvalue()))
+    page1 = editor2.document._page_at(0)
+    stamp_ids = [ann.get_property("NM") for ann in page1.annotations]
+    editor2.close()
+
+    assert len(stamp_ids) == 5
+
+    # Delete middle three stamps
+    assert editor.delete_stamp_by_ids(1, stamp_ids[1:4]) is True
+
+    output = tmp_path / "output.pdf"
+    editor.save(output)
+    editor.close()
+
+    # Verify only first and last stamps remain
+    with Document(output) as doc:
+        remaining_ids = [ann.get_property("NM") for ann in doc.pages[1].annotations]
+        assert len(remaining_ids) == 2
+        assert stamp_ids[0] in remaining_ids
+        assert stamp_ids[4] in remaining_ids
+
+
 # PdfContentEditor.get_viewer_preference
 # ---------------------------------------------------------------------------
 

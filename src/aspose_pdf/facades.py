@@ -6023,6 +6023,203 @@ class PdfContentEditor(_BoundFacade):
         except Exception as exc:
             return self._operation_fail(exc)
 
+    def delete_stamp_by_ids(self, *args: Any) -> bool:
+        """Delete stamps from the bound document by their unique identifiers.
+
+        This method supports two overloads that mirror Aspose.PDF for Python via .NET:
+
+        **Overload 1: Delete stamps from a specific page**
+        ``delete_stamp_by_ids(page_number, stamp_ids)``
+
+        **Overload 2: Delete stamps from all pages**
+        ``delete_stamp_by_ids(stamp_ids)``
+
+        Parameters
+        ----------
+        page_number : int, optional
+            1-based page index where the stamps will be deleted. Required for Overload 1.
+        stamp_ids : list of int or str
+            List of unique stamp identifiers (stored in annotation's ``/NM`` entry).
+            Can be a list of string IDs or a list of integers (each converted to "stamp_{id}").
+            Required for both overloads.
+
+        Returns
+        -------
+        bool
+            ``True`` if the operation completed successfully, ``False`` on failure.
+
+        Notes
+        -----
+        - For Overload 1, both page_number and stamp_ids must be provided.
+        - For Overload 2, call with a single list of stamp_ids to delete stamps
+          with those IDs from all pages.
+        - Stamp IDs are stable unique identifiers generated when stamps are created.
+          Deleting stamps does not change the IDs of other stamps.
+        - The stamp_ids parameter accepts a list of either string identifiers
+          (e.g., ["stamp_1", "stamp_2"]) or integers (e.g., [1, 2] which become ["stamp_1", "stamp_2"]).
+
+        Examples
+        --------
+        Delete stamps with IDs 1 and 2 from page 1::
+
+            editor = PdfContentEditor()
+            editor.bind_pdf("document.pdf")
+            editor.delete_stamp_by_ids(1, [1, 2])
+            editor.save("output.pdf")
+
+        Delete stamps with IDs "stamp_2" and "stamp_3" from all pages::
+
+            editor = PdfContentEditor()
+            editor.bind_pdf("document.pdf")
+            editor.delete_stamp_by_ids(["stamp_2", "stamp_3"])
+            editor.save("output.pdf")
+        """
+        try:
+            self._ensure_not_disposed()
+            self._operation_start()
+            if self._document is None:
+                return self._operation_fail(
+                    AsposePdfException("No document is bound; call bind_pdf first")
+                )
+
+            # Determine which overload to use based on number of arguments
+            if len(args) == 1:
+                # Overload 2: delete stamps from all pages with single stamp_ids argument
+                stamp_ids_input = args[0]
+
+                # Normalize stamp IDs using helper method
+                ok, result = self._normalize_stamp_ids(stamp_ids_input)
+                if not ok:
+                    return self._operation_fail(result)
+                stamp_ids = result
+
+                # Search all pages for stamps with these IDs
+                # We need to track indices carefully since deletion shifts them
+                # Get all annotations first, then delete from the end per page
+                annotations_to_delete = []
+                for page_idx in range(self.document.page_count):
+                    page = self.document._page_at(page_idx)
+                    for annotation in page.annotations:
+                        if annotation.get_property("NM") in stamp_ids:
+                            annotations_to_delete.append((page_idx, annotation._index))
+
+                # Delete from highest index to lowest per page to avoid index shifting issues
+                for page_idx, index in sorted(annotations_to_delete, key=lambda x: (x[0], x[1]), reverse=True):
+                    engine = self.document._engine_pdf
+                    engine.delete_annotation(page_idx, index)
+
+                return True
+
+            elif len(args) == 2:
+                # Overload 1: delete stamps from specific page
+                page_number, stamp_ids_input = args
+
+                # Validate page number
+                if not isinstance(page_number, int) or page_number < 1:
+                    return self._operation_fail(
+                        AsposePdfException(
+                            f"page_number must be a positive integer, got {page_number}"
+                        )
+                    )
+
+                # Convert to 0-based index
+                page_idx = page_number - 1
+
+                # Validate page exists
+                if page_idx >= self.document.page_count:
+                    return self._operation_fail(
+                        AsposePdfException(
+                            f"Page {page_number} does not exist (document has {self.document.page_count} pages)"
+                        )
+                    )
+
+                # Normalize stamp IDs using helper method
+                ok, result = self._normalize_stamp_ids(stamp_ids_input)
+                if not ok:
+                    return self._operation_fail(result)
+                stamp_ids = result
+
+                # Find and delete stamps with matching IDs on this page
+                page = self.document._page_at(page_idx)
+
+                # We need to track indices carefully since deletion shifts them
+                # Get all annotations first, then delete from the end
+                annotations_to_delete = []
+                for annotation in page.annotations:
+                    if annotation.get_property("NM") in stamp_ids:
+                        annotations_to_delete.append(annotation._index)
+
+                # Delete from highest index to lowest to avoid index shifting issues
+                for index in sorted(annotations_to_delete, reverse=True):
+                    engine = self.document._engine_pdf
+                    engine.delete_annotation(page_idx, index)
+
+                return True
+
+            else:
+                return self._operation_fail(
+                    AsposePdfException(
+                        "delete_stamp_by_ids requires 1 or 2 arguments, "
+                        f"got {len(args)} arguments"
+                    )
+                )
+
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+        except (TypeError, AsposePdfException, PdfValidationException) as exc:
+            return self._operation_fail(exc)
+        except Exception as exc:
+            return self._operation_fail(exc)
+
+    def _normalize_stamp_ids(self, stamp_ids_input: Any, allow_single: bool = False) -> tuple[bool, list[str] | AsposePdfException]:
+        """Normalize stamp IDs to a list of string IDs.
+
+        Parameters
+        ----------
+        stamp_ids_input : list, tuple, int, or str
+            Input stamp IDs which can be a list/tuple of integers/strings,
+            or a single integer/string if allow_single is True.
+        allow_single : bool, optional
+            If True, accept single int or str and convert to single-item list.
+            Default False.
+
+        Returns
+        -------
+        tuple[bool, list[str] | AsposePdfException]
+            (True, list_of_string_ids) on success, (False, exception) on failure.
+        """
+        # Handle list/tuple input
+        if isinstance(stamp_ids_input, (list, tuple)):
+            stamp_ids = []
+            for stamp_id in stamp_ids_input:
+                if isinstance(stamp_id, int):
+                    stamp_ids.append(f"stamp_{stamp_id}")
+                elif isinstance(stamp_id, str):
+                    stamp_ids.append(stamp_id)
+                else:
+                    return False, AsposePdfException(
+                        f"Each stamp_id must be an integer or string, got {type(stamp_id).__name__}"
+                    )
+            # Deduplicate while preserving order
+            stamp_ids = list(dict.fromkeys(stamp_ids))
+            return True, stamp_ids
+
+        # Handle single integer or string only if allow_single is True
+        if allow_single:
+            if isinstance(stamp_ids_input, int):
+                return True, [f"stamp_{stamp_ids_input}"]
+            elif isinstance(stamp_ids_input, str):
+                return True, [stamp_ids_input]
+            else:
+                return False, AsposePdfException(
+                    f"stamp_ids must be a list or tuple of integers or strings, got {type(stamp_ids_input).__name__}"
+                )
+
+        # Not allow_single and not a list/tuple
+        return False, AsposePdfException(
+            f"stamp_ids must be a list or tuple of integers or strings, got {type(stamp_ids_input).__name__}"
+        )
+
     def create_polygon(
         self,
         line_info: Any,
