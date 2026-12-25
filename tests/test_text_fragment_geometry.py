@@ -285,7 +285,6 @@ def test_link_annotation_create_creates_new_annotation():
     assert link.rect == rect
     assert link.subtype == "Link"
 
-    # Add annotation to page before checking count
-    page.annotations.append(link)
+    # Verify the annotation was actually added to the page
     assert len(page.annotations) == 1
     assert page.annotations[0].rect == rect

@@ -1804,8 +1804,7 @@ def test_link_annotation_with_forms_rectangle():
     link.color = Color.green
     assert link.color == (0.0, 0.5019607843137255, 0.0)
 
-    # Add annotation to page before checking count
-    page.annotations.append(link)
+    # Verify annotation was added to page
     assert len(page.annotations) == 1
 
 
@@ -1828,8 +1827,7 @@ def test_link_annotation_with_geometry_rectangle():
     link.color = Color.blue
     assert link.color == (0.0, 0.0, 1.0)
 
-    # Add annotation to page before checking count
-    page.annotations.append(link)
+    # Verify annotation was added to page
     assert len(page.annotations) == 1
 
 
@@ -1846,9 +1844,6 @@ def test_link_annotation_color_with_forms_rectangle_round_trip():
     rect = Rectangle(50, 300, 150, 60)
     link = LinkAnnotation(page, rect)
     link.color = Color.green
-
-    # Add annotation to page before saving
-    page.annotations.append(link)
 
     # Save and reload
     output = io.BytesIO()

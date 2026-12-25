@@ -587,20 +587,16 @@ class Annotation:
 
     # Declared, so a misspelled name raises instead of being taken and
     # quietly lost; see ``Page`` in ``pages.py``.
-    __slots__ = ("_data", "_index", "_page", "_pending_data", "_ref")
+    __slots__ = ("_data", "_index", "_page", "_ref")
 
 
-    def __init__(self, page: Page, index: int | None, data: dict[str, Any], ref: Any = None) -> None:
+    def __init__(self, page: Page, index: int, data: dict[str, Any], ref: Any = None) -> None:
         self._page = page
         self._index = index
         self._data = dict(data)
         self._ref = ref  # PDF object reference for stable lookup after deletions
-        self._pending_data: dict[str, Any] | None = None  # Changes pending until added to page
 
     def _sync(self) -> None:
-        # If annotation is pending (_index=None), don't sync to document
-        if self._index is None:
-            return
         data = self._page._document._engine_pdf.get_annotation(
             self._page._index, self._index
         )
@@ -609,12 +605,6 @@ class Annotation:
         self._data = dict(data)
 
     def _update(self, **changes: Any) -> None:
-        # If annotation is pending (_index=None), store changes locally
-        if self._index is None:
-            if self._pending_data is None:
-                self._pending_data = {}
-            self._pending_data.update(changes)
-            return
         self._page._document._engine_pdf.update_annotation(
             self._page._index, self._index, changes
         )
@@ -729,11 +719,7 @@ class Annotation:
         name values are returned as :class:`Name` instances (a ``str`` subclass),
         so they compare equal to the plain string yet remain distinguishable.
         """
-        # For pending annotations, check _pending_data first
-        if self._index is None and self._pending_data is not None:
-            props = self._pending_data.get("Properties", {})
-        else:
-            props = self._data.get("Properties", {})
+        props = self._data.get("Properties", {})
         if isinstance(props, dict):
             return dict(props)
         return {}
@@ -1204,9 +1190,7 @@ class LinkAnnotation(Annotation):
         """Initialize a link annotation.
 
         For Aspose.PDF for Python via .NET compatibility, this constructor accepts
-        ``LinkAnnotation(page, rect)`` and creates a new link annotation object.
-        The annotation is not automatically added to the page; use
-        ``page.annotations.append(link)`` or ``page.annotations.add(link)`` to add it.
+        ``LinkAnnotation(page, rect)`` and creates a new link annotation on the page.
 
         Parameters
         ----------
@@ -1216,8 +1200,7 @@ class LinkAnnotation(Annotation):
         rect_or_index : int or tuple or Rectangle or None, optional
             When an int, it's the annotation index (internal style).
             When a tuple or Rectangle, it's the rectangle for the link
-            (Aspose.NET style), and a new annotation object is created but not added
-            to the page.
+            (Aspose.NET style), and a new annotation is created.
             When None, data must be provided (internal style).
         data : dict or None, optional
             Annotation data dictionary (internal style).
@@ -1227,27 +1210,32 @@ class LinkAnnotation(Annotation):
         from aspose_pdf.forms import Rectangle as FormsRectangle
         from aspose_pdf.geometry import Rectangle as GeometryRectangle
 
-        # Handle Rectangle objects from forms.py and geometry.py (Aspose.NET style: user adds explicitly)
+        # Handle Rectangle objects from forms.py and geometry.py
         if isinstance(rect_or_index, (FormsRectangle, GeometryRectangle)):
             rect = self._rectangle_to_pdf_rect(rect_or_index)
+            # Create a new link annotation and call parent __init__ with the created annotation's data
+            page.annotations.add("Link", rect, "")
+            # Initialize with the newly created annotation's data
             object.__setattr__(self, "_page", page)
-            object.__setattr__(self, "_index", None)  # Not yet added to page
-            object.__setattr__(self, "_data", {"Subtype": "Link", "Rect": rect, "Contents": ""})
+            object.__setattr__(self, "_index", len(page.annotations) - 1)
+            object.__setattr__(self, "_data", dict(page._document._engine_pdf.get_annotation(page._index, len(page.annotations) - 1)))
             object.__setattr__(self, "_ref", None)
-            object.__setattr__(self, "_pending_data", None)  # No pending changes
             return
 
-        # Aspose.NET style: LinkAnnotation(page, rect) with tuple (user adds explicitly)
+        # Aspose.NET style: LinkAnnotation(page, rect) with tuple
         if isinstance(rect_or_index, tuple):
             rect = tuple(float(v) for v in rect_or_index)
+            # Create a new link annotation and call parent __init__ with the created annotation's data
+            page.annotations.add("Link", rect, "")
+            # Initialize with the newly created annotation's data
             object.__setattr__(self, "_page", page)
-            object.__setattr__(self, "_index", None)  # Not yet added to page
-            object.__setattr__(self, "_data", {"Subtype": "Link", "Rect": rect, "Contents": ""})
+            object.__setattr__(self, "_index", len(page.annotations) - 1)
+            object.__setattr__(self, "_data", dict(page._document._engine_pdf.get_annotation(page._index, len(page.annotations) - 1)))
             object.__setattr__(self, "_ref", None)
-            object.__setattr__(self, "_pending_data", None)  # No pending changes
             return
 
         # Internal style: LinkAnnotation(page, index, data, ref)
+        # Call parent __init__ with all arguments
         super().__init__(page, rect_or_index, data if data is not None else {}, ref)
 
     @staticmethod
@@ -1322,9 +1310,9 @@ class LinkAnnotation(Annotation):
         Returns
         -------
         LinkAnnotation
-            A new link annotation instance (not yet added to the page).
+            A new link annotation instance.
         """
-        return cls(page, rect)
+        return page.annotations.add("Link", tuple(float(v) for v in rect), "")
 
     @property
     def action(self) -> dict[str, Any] | None:
@@ -3116,40 +3104,7 @@ class AnnotationCollection:
                 actual_rotation = consider_rotation
 
             annot = subtype
-
-            # If annotation is not yet on any page (_index=None), add it directly without copying
-            if annot._index is None:
-                payload: dict[str, Any] = dict(annot._data)
-                # Apply any pending data changes
-                if annot._pending_data is not None:
-                    payload.update(annot._pending_data)
-                if title is not None:
-                    payload["T"] = title
-                elif payload.get("T"):
-                    payload["T"] = payload["T"]
-                if properties is not None:
-                    payload["Properties"] = dict(properties)
-                elif payload.get("Properties"):
-                    payload["Properties"] = dict(payload["Properties"])
-
-                if actual_rotation:
-                    page_rotation = self._page._document._engine_pdf.get_page_rotation(
-                        self._page._index
-                    )
-                    if page_rotation != 0:
-                        payload["Rect"] = _transform_rect_for_rotation(
-                            payload["Rect"], self._page, page_rotation
-                        )
-
-                self._page._document._engine_pdf.add_annotation(self._page._index, payload)
-                new_index = len(self) - 1
-                # Update the annotation's internal state to reflect it's now on this page
-                object.__setattr__(annot, "_index", new_index)
-                object.__setattr__(annot, "_data", dict(self._page._document._engine_pdf.get_annotation(self._page._index, new_index)))
-                object.__setattr__(annot, "_pending_data", None)  # Clear pending data
-                return annot
-
-            # Extract the annotation's data for copying
+            # Extract the annotation's data
             data = dict(annot._data)
             payload: dict[str, Any] = {
                 "Subtype": data.get("Subtype", "Text"),
