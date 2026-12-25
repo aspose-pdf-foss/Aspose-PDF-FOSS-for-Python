@@ -2244,8 +2244,6 @@ class RedactionAnnotation(RedactAnnotation):
 
     __slots__ = ()
 
-    fill_color = _ShapeAnnotation.interior_color
-
     def __init__(
         self,
         page: Page,
@@ -2299,9 +2297,6 @@ class RedactionAnnotation(RedactAnnotation):
         The annotation's overlay text is used as the search pattern for
         redaction. If no overlay text is set, an empty string pattern is used
         which matches nothing.
-
-        The overlay bar color is taken from ``fill_color`` (``/IC``), which
-        is what the example expects.
         """
         document = self._page._document
         document._ensure_not_disposed()
@@ -2311,30 +2306,8 @@ class RedactionAnnotation(RedactAnnotation):
         # Get the overlay text to use as the search pattern
         overlay_text = self.get_property("OverlayText")
         if overlay_text is not None:
-            # Get the interior color (fill_color) for the overlay bar
-            interior_color = self.get_property("IC")
-            overlay_color = (0.0, 0.0, 0.0)  # default black
-            if isinstance(interior_color, (list, tuple)) and len(interior_color) >= 1:
-                # Convert to RGB for the overlay
-                from aspose_pdf.engine.content_authoring import normalize_color
-                from aspose_pdf.engine.graphics_absorb import _cmyk_rgb
-                try:
-                    # normalize_color returns 1, 3, or 4 components
-                    normalized = normalize_color(interior_color)
-                    if len(normalized) == 1:
-                        # Gray: (g,) -> (g, g, g)
-                        overlay_color = (normalized[0], normalized[0], normalized[0])
-                    elif len(normalized) == 3:
-                        # RGB: already in correct format
-                        overlay_color = normalized
-                    elif len(normalized) == 4:
-                        # CMYK: convert to RGB
-                        overlay_color = _cmyk_rgb(*normalized)
-                except Exception:
-                    # If conversion fails, use default black
-                    pass
             # Redact text matching the overlay text
-            document.redact_text(overlay_text, overlay=True, overlay_color=overlay_color)
+            document.redact_text(overlay_text, overlay=True)
 
 
 class FreeTextAnnotation(MarkupAnnotation):
