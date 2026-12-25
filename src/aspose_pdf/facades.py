@@ -5662,6 +5662,88 @@ class PdfContentEditor(_BoundFacade):
         except Exception as exc:
             return self._operation_fail(exc)
 
+    def delete_stamp_by_id(self, page_number: int, stamp_id: int) -> bool:
+        """Delete stamps with specified ID from all pages of the document.
+
+        This method deletes stamps with the specified ID from all pages of the
+        bound document.
+
+        Parameters
+        ----------
+        page_number : int
+            1-based page index used to identify which stamp ID to delete.
+            Note: This method deletes the stamp from all pages regardless of
+            this parameter. The page_number is only used for validation and
+            stamp ID lookup (the stamp ID is used across all pages).
+        stamp_id : int
+            The 1-based stamp index (ID) to delete.
+
+        Returns
+        -------
+        bool
+            ``True`` if the operation completed, ``False`` on failure.
+
+        Examples
+        --------
+        Delete stamp ID 1 from all pages::
+
+            editor = PdfContentEditor()
+            editor.bind_pdf("document.pdf")
+            editor.delete_stamp_by_id(1, 1)
+            editor.save("output.pdf")
+        """
+        try:
+            self._ensure_not_disposed()
+            self._operation_start()
+            if self._document is None:
+                return self._operation_fail(
+                    AsposePdfException("No document is bound; call bind_pdf first")
+                )
+
+            # Validate page number
+            if not isinstance(page_number, int) or page_number < 1:
+                raise TypeError(f"page_number must be a positive integer, got {page_number}")
+
+            page_idx = page_number - 1
+            if page_idx >= self.document.page_count:
+                return self._operation_fail(
+                    AsposePdfException(f"Page {page_number} does not exist (document has {self.document.page_count} pages)")
+                )
+
+            # Convert stamp_id to 0-based index
+            stamp_idx = stamp_id - 1
+
+            # Delete from all pages
+            deleted = False
+            for page_idx in range(self.document.page_count):
+                engine = self.document._engine_pdf
+                annotations = engine.get_annotations(page_idx)
+                # Filter for stamp annotations
+                stamp_annotations = [
+                    (idx, annot) for idx, annot in enumerate(annotations)
+                    if annot.get("Subtype") == "Stamp"
+                ]
+                # Map 1-based stamp_id to the filtered list
+                if stamp_idx < len(stamp_annotations):
+                    actual_idx = stamp_annotations[stamp_idx][0]
+                    engine.delete_annotation(page_idx, actual_idx)
+                    deleted = True
+
+            if not deleted:
+                return self._operation_fail(
+                    AsposePdfException(f"Stamp ID {stamp_id} not found on any page")
+                )
+
+            return True
+
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+        except (TypeError, AsposePdfException, PdfValidationException) as exc:
+            return self._operation_fail(exc)
+        except Exception as exc:
+            return self._operation_fail(exc)
+
+
     def create_rubber_stamp(
         self,
         page_number: int,
