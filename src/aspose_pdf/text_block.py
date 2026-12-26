@@ -509,21 +509,18 @@ class MarginInfo:
 
     The constructor accepts four numeric arguments in the order:
     left, bottom, right, top (matching Aspose.PDF for Python via .NET).
-
-    Keyword arguments are also supported for compatibility with code written
-    for Aspose.PDF for Python via .NET (e.g., ``MarginInfo(left=50, top=20)``).
     """
 
     __slots__ = ("bottom", "left", "right", "top")
 
-    def __init__(self, left: float = 0.0, bottom: float = 0.0, right: float = 0.0, top: float = 0.0) -> None:
+    def __init__(self, left: float, bottom: float, right: float, top: float) -> None:
         """Initialize margin with left, bottom, right, top values.
 
         Args:
-            left: Left margin in points. Defaults to 0.0.
-            bottom: Bottom margin in points. Defaults to 0.0.
-            right: Right margin in points. Defaults to 0.0.
-            top: Top margin in points. Defaults to 0.0.
+            left: Left margin in points.
+            bottom: Bottom margin in points.
+            right: Right margin in points.
+            top: Top margin in points.
 
         Raises:
             TypeError: If any argument is not a number.

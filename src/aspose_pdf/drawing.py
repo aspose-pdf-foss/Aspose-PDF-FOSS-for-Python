@@ -671,13 +671,13 @@ class _ParagraphsCollection:
     paragraph-like elements to a page.
 
     Args:
-        page: The Page this collection belongs to, or None if used with HeaderFooter.
+        page: The Page this collection belongs to.
     """
 
     __slots__ = ("_page",)
 
-    def __init__(self, page: Page | None) -> None:
-        """Initialize a _ParagraphsCollection associated with a Page or HeaderFooter."""
+    def __init__(self, page: Page) -> None:
+        """Initialize a _ParagraphsCollection associated with a Page."""
         self._page = page
 
     def add(self, element: Any) -> None:

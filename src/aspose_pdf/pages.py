@@ -22,7 +22,6 @@ from aspose_pdf.image_resolution import ImageResolutionIssue
 from aspose_pdf.images import Image
 from aspose_pdf.page_size import PageSize
 from aspose_pdf.paths import GraphicsPath
-from aspose_pdf.stamps import HeaderFooter, Stamp
 from aspose_pdf.viewer_preferences import PageBoundary
 from aspose_pdf.visual_comparison import PageVisualComparison
 
@@ -30,7 +29,6 @@ if TYPE_CHECKING:
     from aspose_pdf.auto_links import AutoLinkResult
     from aspose_pdf.block_extraction import ExtractedBlock
     from aspose_pdf.document import Document
-    from aspose_pdf.drawing import _ParagraphsCollection
     from aspose_pdf.engine.rasterizer import RasterizedPage
     from aspose_pdf.font_registry import FontDescriptor
     from aspose_pdf.images import Image
@@ -39,6 +37,7 @@ if TYPE_CHECKING:
     from aspose_pdf.link_validation import LinkValidationIssue
     from aspose_pdf.lists import TextList
     from aspose_pdf.rotation import Rotation
+    from aspose_pdf.stamps import Stamp
     from aspose_pdf.table_extraction import ExtractedTable
     from aspose_pdf.tables import Table
     from aspose_pdf.text import (
@@ -183,8 +182,6 @@ class Page:
         "_annotations",
         "_artifacts_collection",
         "_document",
-        "_footer",
-        "_header",
         "_index",
         "_page_info",
         "_paragraphs",
@@ -299,66 +296,6 @@ class Page:
             from aspose_pdf.drawing import _ParagraphsCollection
             self._paragraphs = _ParagraphsCollection(self)
         return self._paragraphs
-
-    @property
-    def header(self) -> HeaderFooter | None:
-        """Get the header for this page.
-
-        Returns:
-            HeaderFooter | None: The header object, or None if no header is set.
-        """
-        self._document._ensure_not_disposed()
-        return getattr(self, "_header", None)
-
-    @header.setter
-    def header(self, value: HeaderFooter | None) -> None:
-        """Set the header for this page.
-
-        Args:
-            value: The HeaderFooter object to use as the header, or None to remove it.
-
-        Raises:
-            TypeError: If value is not a HeaderFooter instance or None.
-        """
-        self._document._ensure_not_disposed()
-        if value is not None and not isinstance(value, HeaderFooter):
-            raise TypeError(
-                f"header must be a HeaderFooter or None, got {type(value).__name__}"
-            )
-        self._header = value
-        # Apply header content to page
-        if value is not None:
-            value._apply_to_page(self)
-
-    @property
-    def footer(self) -> HeaderFooter | None:
-        """Get the footer for this page.
-
-        Returns:
-            HeaderFooter | None: The footer object, or None if no footer is set.
-        """
-        self._document._ensure_not_disposed()
-        return getattr(self, "_footer", None)
-
-    @footer.setter
-    def footer(self, value: HeaderFooter | None) -> None:
-        """Set the footer for this page.
-
-        Args:
-            value: The HeaderFooter object to use as the footer, or None to remove it.
-
-        Raises:
-            TypeError: If value is not a HeaderFooter instance or None.
-        """
-        self._document._ensure_not_disposed()
-        if value is not None and not isinstance(value, HeaderFooter):
-            raise TypeError(
-                f"footer must be a HeaderFooter or None, got {type(value).__name__}"
-            )
-        self._footer = value
-        # Apply footer content to page
-        if value is not None:
-            value._apply_to_page(self)
 
     @property
     def stamp_count(self) -> int:

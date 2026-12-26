@@ -167,7 +167,6 @@ from .save_options import DocFormat
 from .signature import PdfSignature
 from .signature_appearance import SignatureAppearance
 from .stamps import (
-    HeaderFooter,
     HorizontalAlignment,
     ImageStamp,
     PageNumberStamp,
@@ -320,7 +319,6 @@ __all__ = [
     "GoToAction",
     "GoToRAction",
     "GraphicsPath",
-    "HeaderFooter",
     "HideAction",
     "HighlightAnnotation",
     "HorizontalAlignment",
