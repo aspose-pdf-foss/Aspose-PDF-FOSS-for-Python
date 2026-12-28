@@ -528,12 +528,18 @@ def test_redaction_annotation_is_alias_for_redact_annotation():
 def test_redaction_annotation_constructor_accepts_page_rect():
     """RedactionAnnotation can be created with (page, rect) for .NET compatibility."""
     _, page = _page()
+    # The constructor should NOT add the annotation to the page
+    initial_count = len(page.annotations)
     redact = RedactionAnnotation(page, (48, 415, 200, 432))
     assert isinstance(redact, RedactionAnnotation)
     assert isinstance(redact, RedactAnnotation)
-    assert len(page.annotations) == 1
+    # After construction, annotation should NOT be on the page yet
+    assert len(page.annotations) == initial_count
     # The annotation should have been created - rect may be normalized by add_redact
     assert redact.rect is not None
+    # After adding to page, the count should increase by 1
+    page.annotations.add(redact, True)
+    assert len(page.annotations) == initial_count + 1
 
 
 def test_redaction_annotation_redact_method():
@@ -598,6 +604,85 @@ def test_redaction_annotation_fill_color_survives_round_trip():
     assert len(reloaded_redact.fill_color) == 3
     # Each component should be approximately 0.5 (50% gray)
     assert all(abs(c - 0.5) < 0.01 for c in reloaded_redact.fill_color)
+
+
+def test_redaction_annotation_not_added_twice():
+    """RedactionAnnotation should not be added to page annotations twice.
+
+    When RedactionAnnotation(page, rect) is called, it should NOT add the annotation
+    to the page. The annotation should only be added when page.annotations.add() is
+    explicitly called. Otherwise, the annotation ends up in page.annotations twice.
+    """
+    _, page = _page()
+    initial_count = len(page.annotations)
+
+    # Create a RedactionAnnotation using the Aspose.NET style constructor
+    # This should NOT add the annotation to the page
+    redact = RedactionAnnotation(page, (48, 415, 200, 432))
+
+    # After construction, annotation should NOT be on the page yet
+    assert len(page.annotations) == initial_count
+
+    # Now add the annotation to the page
+    page.annotations.add(redact, True)
+
+    # After adding, there should be exactly one annotation
+    assert len(page.annotations) == initial_count + 1
+
+    # The annotation should be a RedactionAnnotation instance
+    added_annotation = page.annotations[initial_count]
+    assert isinstance(added_annotation, RedactionAnnotation)
+    assert isinstance(added_annotation, RedactAnnotation)
+
+    # The annotation's properties should be correct
+    assert added_annotation.rect == (48.0, 415.0, 200.0, 432.0)
+
+
+def test_redaction_annotation_properties_after_add():
+    """Properties set on RedactionAnnotation after adding to page should persist.
+
+    When a RedactionAnnotation is created and then added to the page, properties
+    set on the original annotation object after it's added should be reflected
+    in the annotation on the page and persist through save/reload.
+    """
+    document, page = _page()
+    initial_count = len(page.annotations)
+
+    # Create a RedactionAnnotation
+    redact = RedactionAnnotation(page, (48, 415, 200, 432))
+    assert len(page.annotations) == initial_count
+
+    # Add it to the page
+    page.annotations.add(redact, True)
+    assert len(page.annotations) == initial_count + 1
+
+    # The annotation object should now be tied to the page annotation
+    assert redact._index == initial_count
+
+    # Set properties after adding
+    redact.fill_color = Color.gray
+    redact.color = Color.white
+    redact.overlay_text = "REDACTED"
+
+    # Verify properties are set on the original object
+    assert redact.fill_color == (0.5019607843137255, 0.5019607843137255, 0.5019607843137255)
+    assert redact.color == (1.0, 1.0, 1.0)
+    assert redact.overlay_text == "REDACTED"
+
+    # The annotation on the page should have the same properties
+    page_annotation = page.annotations[initial_count]
+    assert page_annotation.fill_color == redact.fill_color
+    assert page_annotation.color == redact.color
+    assert page_annotation.overlay_text == redact.overlay_text
+
+    # Save and reload to verify properties persist
+    reloaded = _roundtrip(document)
+    reloaded_annotation = reloaded.pages[1].annotations[initial_count]
+
+    # Note: color values may have slight precision differences after save/reload
+    assert all(abs(c - 0.5) < 0.01 for c in reloaded_annotation.fill_color)
+    assert reloaded_annotation.color == (1.0, 1.0, 1.0)
+    assert reloaded_annotation.overlay_text == "REDACTED"
 
 
 # ---------------------------------------------------------------------------

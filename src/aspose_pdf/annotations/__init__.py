@@ -2278,18 +2278,44 @@ class RedactionAnnotation(RedactAnnotation):
         # Aspose.NET style: RedactionAnnotation(page, rect)
         if isinstance(rect_or_index, tuple):
             rect = tuple(float(v) for v in rect_or_index)
-            # Create a new redaction annotation using the specific add_redact method
-            annotation = page.annotations.add_redact(rect)
-            # Initialize with the created annotation's data
+            # Create the annotation with _index = -1 (sentinel: not yet on page)
+            # The annotation data will be added to the page only when page.annotations.add() is called
             object.__setattr__(self, "_page", page)
-            object.__setattr__(self, "_index", len(page.annotations) - 1)
-            object.__setattr__(self, "_data", annotation._data)
+            object.__setattr__(self, "_index", -1)  # Sentinel: annotation not yet on page
             object.__setattr__(self, "_ref", None)
+            # Set the subtype for new annotations
+            object.__setattr__(self, "_data", {"Subtype": "Redact"})
+            # Set the rectangle and quad points
+            self._data["Rect"] = rect
+            # QuadPoints: convert rectangle to quadrilateral format
+            quad = quad_from_rect(*rect)
+            # Flatten the quad tuple of tuples to a single tuple
+            flat_quad = tuple(coord for point in quad for coord in point)
+            self._data["QuadPoints"] = flat_quad
             return
 
         # Internal style: RedactionAnnotation(page, index, data, ref)
         # Call parent __init__ with all arguments
         super().__init__(page, rect_or_index, data if data is not None else {}, ref)
+
+    def _update(self, **changes: Any) -> None:
+        """Update annotation properties. For Aspose.NET-style annotations not yet on a page,
+        store changes directly in _data instead of calling the engine."""
+        if self._index == -1 or self._index is None:
+            # Annotation not yet on page - store directly in _data
+            # Handle the "Properties" special case: store type-specific entries
+            # in _data["Properties"], not at the top level of _data
+            for key, value in changes.items():
+                if key == "Properties":
+                    # Merge properties dict
+                    if "Properties" not in self._data:
+                        self._data["Properties"] = {}
+                    self._data["Properties"].update(value)
+                else:
+                    self._data[key] = value
+        else:
+            # Annotation on page - use normal update flow
+            super()._update(**changes)
 
     def redact(self) -> None:
         """Apply the redaction annotation to the document.
@@ -3111,6 +3137,12 @@ class AnnotationCollection:
                 "Rect": tuple(float(v) for v in data.get("Rect", (0, 0, 0, 0))),
                 "Contents": str(data.get("Contents", "")),
             }
+            # Copy all other annotation-specific fields from the source annotation's data
+            # Skip fields that are already handled or shouldn't be copied
+            skip_keys = {"Subtype", "Rect", "Contents", "T", "AP", "AP_N", "Properties"}
+            for key, value in data.items():
+                if key not in skip_keys and value is not None:
+                    payload[key] = value
             # Copy optional fields if present; allow title override
             if title is not None:
                 payload["T"] = title
@@ -3140,8 +3172,20 @@ class AnnotationCollection:
                         payload["Rect"], self._page, page_rotation
                     )
 
+            new_index = len(self)  # Get the index that will be used after adding
             self._page._document._engine_pdf.add_annotation(self._page._index, payload)
-            return self._get_annotation_by_index(len(self) - 1)
+
+            # If the annotation was not yet on the page (index == -1), update it to
+            # reference the newly added annotation so subsequent property changes
+            # affect the annotation on the page
+            if annot._index == -1:
+                annot._index = new_index
+                # Get the reference for the newly added annotation
+                engine = self._page._document._engine_pdf
+                refs = engine._annotation_refs(self._page._index)
+                annot._ref = refs[new_index] if new_index < len(refs) else None
+
+            return self._get_annotation_by_index(new_index)
 
         # Handle the original form: add(subtype, rect, contents, **kwargs)
         if kwargs:
