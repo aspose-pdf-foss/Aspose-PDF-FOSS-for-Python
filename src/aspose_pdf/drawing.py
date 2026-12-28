@@ -838,6 +838,32 @@ class _ParagraphsCollection:
             font_style=font_style,
         )
 
+        # Render endnote if present - place at bottom of page to avoid overlap
+        end_note = getattr(fragment, "end_note", None)
+        if end_note is not None:
+            end_note_text = getattr(end_note, "text", None)
+            if end_note_text:
+                # Get page height to position endnote at bottom
+                # page_height = media_box[3] if len(media_box) >= 4 else 792.0  # Reserved for future use
+
+                # Render endnote at a position from the bottom of the page
+                # Use a smaller font size for the endnote marker
+                end_note_font_size = float(font_size) * 0.75
+                # Place endnote 1.5 inches from bottom (above footer area)
+                end_note_y = 1.5 * 72  # 108 points from bottom
+                # Use a superscript-like marker format
+                end_note_marker = f"[{end_note_text[:10]}...]" if len(end_note_text) > 10 else f"[{end_note_text}]"
+                self._page.add_text(
+                    text=end_note_marker,
+                    x=x,
+                    y=end_note_y,
+                    font_size=end_note_font_size,
+                    font_name=font_name,
+                    color=color,
+                    font=use_font,
+                    font_style=font_style,
+                )
+
     def _render_text_segment(
         self, segment: Any, fragment: Any, base_x: float, base_y: float
     ) -> None:

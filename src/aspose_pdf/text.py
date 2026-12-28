@@ -205,6 +205,10 @@ class Note:
     Constructors:
         Note() - Create an empty note.
         Note(content) - Create a note with the specified content.
+
+    Attributes:
+        text: The note content. This property is provided for compatibility
+            with Aspose.PDF for Python via .NET.
     """
 
     def __init__(self, content: str | None = None) -> None:
@@ -222,6 +226,29 @@ class Note:
                 f"content must be a string or None, got {type(content).__name__}"
             )
         self._content: str = content if content is not None else ""
+
+    @property
+    def text(self) -> str:
+        """Get or set the note content.
+
+        This property provides compatibility with Aspose.PDF for Python via .NET.
+        When set, the content replaces the current note content.
+
+        Returns:
+            The note content as a string.
+        """
+        return self._content
+
+    @text.setter
+    def text(self, value: str) -> None:
+        """Set the note content.
+
+        Args:
+            value: The new content for the note. Must be a string.
+        """
+        if not isinstance(value, str):
+            raise TypeError(f"text must be a string, got {type(value).__name__}")
+        self._content = value
 
 
 # ---------------------------------------------------------------------------
@@ -1665,6 +1692,12 @@ class TextFragment:
         fragments without geometry). This property is provided for compatibility
         with Aspose.PDF for Python via .NET. When available, ``fragment.page.number``
         returns the one-based page number.
+    foot_note : Note or None
+        The footnote associated with this fragment. This property is provided
+        for compatibility with Aspose.PDF for Python via .NET.
+    end_note : Note or None
+        The end note associated with this fragment. This property is provided
+        for compatibility with Aspose.PDF for Python via .NET.
     """
 
     page_index: int
@@ -1684,8 +1717,9 @@ class TextFragment:
     _subscript: bool = field(default=False, init=False, repr=False, compare=False)
     _rise: float = field(default=0.0, init=False, repr=False, compare=False)
     _font_style: int = field(default=FontStyles.REGULAR, init=False, repr=False, compare=False)
-    # Backing field for foot_note property (compatibility with Aspose.PDF for .NET)
+    # Backing fields for foot_note and end_note properties (compatibility with Aspose.PDF for .NET)
     _foot_note: Any = field(default=None, init=False, repr=False, compare=False)
+    _end_note: Any = field(default=None, init=False, repr=False, compare=False)
     # Backing fields for text_state color properties
     _foreground_color: Any = field(default=None, init=False, repr=False, compare=False)
     # Backing field for background_color (compatibility with Aspose.PDF for .NET)
@@ -2070,6 +2104,39 @@ class TextFragment:
                 f"foot_note must be a Note or None, got {type(value).__name__}"
             )
         self._foot_note = value
+
+    @property
+    def end_note(self) -> Any | None:
+        """Get or set the end note for this text fragment.
+
+        Returns the :class:`Note` object associated with this fragment,
+        or ``None`` if no end note is set.
+
+        This property is provided for compatibility with Aspose.PDF for
+        Python via .NET.
+        """
+        return self._end_note
+
+    @end_note.setter
+    def end_note(self, value: Any) -> None:
+        """Set the end note for this text fragment.
+
+        Assign a :class:`Note` object to attach end note content to this fragment.
+
+        This property is provided for compatibility with Aspose.PDF for
+        Python via .NET.
+
+        Args:
+            value: A Note object, or None to remove the end note.
+
+        Raises:
+            TypeError: If value is not a Note or None.
+        """
+        if value is not None and not isinstance(value, Note):
+            raise TypeError(
+                f"end_note must be a Note or None, got {type(value).__name__}"
+            )
+        self._end_note = value
 
     @property
     def segments(self) -> list[Any]:
