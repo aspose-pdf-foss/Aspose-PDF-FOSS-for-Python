@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import datetime
 import io
+import os
+import tempfile
 
 import pytest
 
@@ -273,6 +275,57 @@ def test_file_specification_snapshots_mutable_contents_and_validates_types():
         FileSpecification(3, b"data")  # type: ignore[arg-type]
     with pytest.raises(TypeError, match="contents must be bytes or bytearray"):
         FileSpecification("data.bin", "data")  # type: ignore[arg-type]
+
+
+def test_file_specification_with_file_path_reads_contents(tmp_path):
+    # Test FileSpecification(file_path) - reads file, uses basename as name
+    file_path = tmp_path / "test.txt"
+    file_path.write_bytes(b"file content")
+
+    spec = FileSpecification(str(file_path))
+    assert spec.name == "test.txt"
+    assert spec.contents == b"file content"
+    assert spec.description is None
+
+
+def test_file_specification_with_file_path_and_description(tmp_path):
+    # Test FileSpecification(file_path, description) - reads file, stores description
+    file_path = tmp_path / "data.txt"
+    file_path.write_bytes(b"data bytes")
+
+    spec = FileSpecification(str(file_path), "My file description")
+    assert spec.name == "data.txt"
+    assert spec.contents == b"data bytes"
+    assert spec.description == "My file description"
+
+
+def test_file_specification_with_nonexistent_path_and_bytes_treats_as_name(tmp_path):
+    # Test that nonexistent file path + bytes uses first arg as name
+    nonexistent_path = tmp_path / "nonexistent.txt"
+
+    spec = FileSpecification(str(nonexistent_path), b"content bytes")
+    assert spec.name == str(nonexistent_path)
+    assert spec.contents == b"content bytes"
+
+
+def test_file_specification_file_path_with_bytes_read_file_not_ignore():
+    # When first arg is an existing file path and second is bytes,
+    # the reference API would read the file (not use second arg as contents)
+    # However, for backward compatibility with existing library pattern,
+    # we need to verify the actual behavior matches the reference API
+    with tempfile.NamedTemporaryFile(mode='wb', suffix='.txt', delete=False) as f:
+        f.write(b"original file content")
+        temp_path = f.name
+
+    try:
+        # When file exists and second arg is bytes, the behavior should be:
+        # - Read file contents (as per reference API FileSpecification(file))
+        # - The second arg should be a description string in reference API
+        # For backward compatibility, we'll raise TypeError for bytes as second arg
+        with pytest.raises(TypeError, match="Second argument must be a description string"):
+            FileSpecification(temp_path, b"ignored bytes")
+    finally:
+        os.unlink(temp_path)
 
 
 def test_embedded_files_is_read_only_view():
