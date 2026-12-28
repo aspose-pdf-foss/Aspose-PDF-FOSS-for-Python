@@ -409,8 +409,23 @@ def annotation_value_to_cos(value: Any) -> PdfObject:
     if isinstance(value, (list, tuple)):
         return PdfArray([annotation_value_to_cos(item) for item in value])
     if isinstance(value, dict):
+        # Action subtype keys "S" and "N" must be PdfName per ISO 32000-1 Table 196.
+        # Check if this is an action dictionary (has "S" key with a known action subtype value)
+        # and handle "S"/"N" specially.
+        known_action_subtypes = frozenset(
+            {"URI", "GoTo", "GoToR", "Named", "Launch", "Hide", "SubmitForm", "ResetForm"}
+        )
+        s_value = value.get("S")
+        is_action = isinstance(s_value, str) and s_value in known_action_subtypes
         return PdfDictionary(
-            {PdfName(str(key)): annotation_value_to_cos(val) for key, val in value.items()}
+            {
+                PdfName(str(key)): (
+                    PdfName(str(val))
+                    if is_action and key in ("S", "N")
+                    else annotation_value_to_cos(val)
+                )
+                for key, val in value.items()
+            }
         )
     raise TypeError(
         f"Unsupported annotation property value of type {type(value).__name__!r}"

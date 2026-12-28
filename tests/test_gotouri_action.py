@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import io
+import re
+
 import pytest
 
 from aspose_pdf import Document
@@ -248,3 +251,47 @@ class TestLinkAnnotationNotAddedBeforeAppend:
         assert reopened_link.color == (0.0, 1.0, 0.0)
         assert reopened_link.action == {"S": "URI", "URI": "https://example.com"}
         assert reopened_link.contents == "Test link"
+
+    def test_action_subtype_is_name_not_string(self, document, tmp_path):
+        """Action subtype /S is written as a PDF name, not a string.
+
+        Per ISO 32000-1 Table 196, the /S (subtype) key in an Action
+        dictionary must be a name token (e.g., /URI), not a string token
+        (e.g., (URI)). This test verifies the raw PDF output.
+        """
+        page = document.pages[1]
+        rect = Rectangle(10, 580, 120, 600, True)
+        link = LinkAnnotation(page, rect)
+        page.annotations.append(link)
+
+        uri = "https://docs.aspose.com/pdf/python"
+        link.action = GoToURIAction(uri)
+
+        # Save to bytes and check the raw PDF
+        stream = io.BytesIO()
+        document.save_to_stream(stream)
+        pdf_bytes = stream.getvalue()
+
+        # The /S key should have /URI (name) not (URI) (string)
+        # Look for the pattern in the raw PDF bytes
+        action_name = b"/URI"  # Correct: name format
+
+        # The correct format should have /URI (name)
+        assert action_name in pdf_bytes, "Expected /URI (name) in PDF"
+
+        # The wrong format would have (URI) as a string value for /S
+        # We need to check that /S is followed by a name, not a string
+        # Search for the action dictionary
+        # Find the pattern where /S appears before /URI in the action dict
+        # Correct: /S /URI (name followed by name)
+        # Wrong: /S (URI) (name followed by string)
+        action_match = re.search(rb'/S[\x20-\x7f]*?/URI', pdf_bytes)
+        if action_match:
+            action_part = action_match.group()
+            # Check that /URI comes right after /S (meaning it's a name)
+            # In correct format: "/S /URI" with no parentheses
+            # In wrong format: "/S (URI)" with parentheses
+            assert b"(URI)" not in action_part, (
+                f"Action subtype /S should be a name token, not a string. "
+                f"Found: {action_part!r}"
+            )

@@ -11871,9 +11871,21 @@ class SimplePdf:
         if isinstance(value, Destination):
             return self._destination_cos(value, self._make_page_ref)
         if isinstance(value, dict):
+            # Action subtype keys "S" and "N" must be PdfName per ISO 32000-1 Table 196.
+            # Check if this is an action dictionary (has "S" key with a known action subtype value)
+            # and handle "S"/"N" specially.
+            known_action_subtypes = frozenset(
+                {"URI", "GoTo", "GoToR", "Named", "Launch", "Hide", "SubmitForm", "ResetForm"}
+            )
+            s_value = value.get("S")
+            is_action = isinstance(s_value, str) and s_value in known_action_subtypes
             return PdfDictionary(
                 {
-                    PdfName(str(key)): self._annotation_property_to_cos(item)
+                    PdfName(str(key)): (
+                        PdfName(str(item))
+                        if is_action and key in ("S", "N")
+                        else self._annotation_property_to_cos(item)
+                    )
                     for key, item in value.items()
                 }
             )
