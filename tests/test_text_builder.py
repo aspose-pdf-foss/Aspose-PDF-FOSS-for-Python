@@ -444,6 +444,154 @@ class TestTextParagraph:
         assert mock_page.add_text_calls[0]["text"] == "First"
         assert mock_page.add_text_calls[1]["text"] == "Second"
 
+    def test_first_line_indent_property_exists(self) -> None:
+        """TextParagraph.first_line_indent property exists."""
+        from aspose_pdf.text import TextParagraph
+        par = TextParagraph()
+        assert hasattr(par, "first_line_indent")
+
+    def test_first_line_indent_default_is_zero(self) -> None:
+        """TextParagraph.first_line_indent defaults to 0.0."""
+        from aspose_pdf.text import TextParagraph
+        par = TextParagraph()
+        assert par.first_line_indent == 0.0
+
+    def test_first_line_indent_property_set_get(self) -> None:
+        """TextParagraph.first_line_indent can be set and read back."""
+        from aspose_pdf.text import TextParagraph
+        par = TextParagraph()
+        par.first_line_indent = 20.0
+        assert par.first_line_indent == 20.0
+
+    def test_first_line_indent_negative_value_hanging_indent(self) -> None:
+        """TextParagraph.first_line_indent supports negative values for hanging indent."""
+        from aspose_pdf.text import TextParagraph
+        par = TextParagraph()
+        par.first_line_indent = -18.0
+        assert par.first_line_indent == -18.0
+
+    def test_first_line_indent_setter_with_invalid_type_raises(self) -> None:
+        """first_line_indent setter with invalid type raises TypeError."""
+        from aspose_pdf.text import TextParagraph
+        par = TextParagraph()
+        with pytest.raises(TypeError, match="first_line_indent must be a number"):
+            par.first_line_indent = "invalid"
+
+    def test_first_line_indent_setter_with_bool_raises(self) -> None:
+        """first_line_indent setter with bool raises TypeError."""
+        from aspose_pdf.text import TextParagraph
+        par = TextParagraph()
+        with pytest.raises(TypeError, match="first_line_indent must be a number"):
+            par.first_line_indent = True
+
+    def test_first_line_indent_affects_saved_pdf(self, tmp_path) -> None:
+        """first_line_indent value is reflected in the saved PDF content stream."""
+        from aspose_pdf import Document
+        from aspose_pdf.geometry import Rectangle
+        from aspose_pdf.text import Position, TextBuilder, TextParagraph
+
+        # Create a PDF with indent
+        document = Document()
+        page = document.pages.add()
+        par = TextParagraph()
+        par.position = Position(100.0, 700.0)
+        par.rectangle = Rectangle(100.0, 700.0, 300.0, 40.0)
+        par.first_line_indent = 20.0
+        par.append_line("First line")
+        par.append_line("Second line")
+        builder = TextBuilder(page)
+        builder.append_paragraph(par)
+
+        output_path = tmp_path / "test_indent.pdf"
+        document.save(str(output_path))
+
+        # Load the saved PDF and check the content
+        loaded = Document(str(output_path))
+        assert len(loaded.pages) == 1
+
+        # Read the PDF content directly
+        content = output_path.read_bytes().decode("latin-1", errors="ignore")
+        # First line at x=100, second line at x=120
+        assert "1 0 0 1 100 700 Tm" in content
+        assert "1 0 0 1 120 700 Tm" in content
+
+    def test_first_line_indent_negative_hanging_indent_saved(self, tmp_path) -> None:
+        """Negative first_line_indent creates hanging indent in saved PDF."""
+        from aspose_pdf import Document
+        from aspose_pdf.geometry import Rectangle
+        from aspose_pdf.text import Position, TextBuilder, TextParagraph
+
+        # Create a PDF with negative indent (hanging indent)
+        document = Document()
+        page = document.pages.add()
+        par = TextParagraph()
+        par.position = Position(100.0, 700.0)
+        par.rectangle = Rectangle(100.0, 700.0, 300.0, 40.0)
+        par.first_line_indent = -20.0
+        par.append_line("First line")
+        par.append_line("Second line")
+        builder = TextBuilder(page)
+        builder.append_paragraph(par)
+
+        output_path = tmp_path / "test_hanging_indent.pdf"
+        document.save(str(output_path))
+
+        # Load the saved PDF and check the content
+        loaded = Document(str(output_path))
+        assert len(loaded.pages) == 1
+
+        # Read the PDF content directly
+        content = output_path.read_bytes().decode("latin-1", errors="ignore")
+        # First line at x=100, second line at x=80 (hanging indent)
+        assert "1 0 0 1 100 700 Tm" in content
+        assert "1 0 0 1 80 700 Tm" in content
+
+    def test_append_paragraph_first_line_indent_applies_to_subsequent_lines(self, mock_page) -> None:
+        """append_paragraph applies first_line_indent to subsequent lines, not the first."""
+        from aspose_pdf.geometry import Rectangle
+        from aspose_pdf.text import Position, TextBuilder, TextFragment, TextParagraph
+        # Create two lines - first line at position, second line should be indented
+        fragment1 = TextFragment(text="First line", rect=None)
+        fragment2 = TextFragment(text="Second line", rect=None)
+        par = TextParagraph()
+        pos = Position(100.0, 700.0)
+        rect = Rectangle(100.0, 700.0, 300.0, 40.0)
+        par.position = pos
+        par.rectangle = rect
+        par.first_line_indent = 20.0  # Subsequent lines should be indented by 20 points
+        par.append_line(fragment1)
+        par.append_line(fragment2)
+        builder = TextBuilder(mock_page)
+        builder.append_paragraph(par)
+        assert len(mock_page.add_text_calls) == 2
+        # First line should use the original x position
+        assert mock_page.add_text_calls[0]["x"] == 100.0
+        # Second line should be indented by 20 points
+        assert mock_page.add_text_calls[1]["x"] == 120.0
+
+    def test_append_paragraph_first_line_indent_negative_hanging_indent(self, mock_page) -> None:
+        """append_paragraph applies negative first_line_indent for hanging indent."""
+        from aspose_pdf.geometry import Rectangle
+        from aspose_pdf.text import Position, TextBuilder, TextFragment, TextParagraph
+        # Create two lines - with negative indent, first line hangs left and subsequent lines are at original
+        fragment1 = TextFragment(text="First line", rect=None)
+        fragment2 = TextFragment(text="Second line", rect=None)
+        par = TextParagraph()
+        pos = Position(100.0, 700.0)
+        rect = Rectangle(100.0, 700.0, 300.0, 40.0)
+        par.position = pos
+        par.rectangle = rect
+        par.first_line_indent = -20.0  # Subsequent lines indented left by 20 points (hanging indent)
+        par.append_line(fragment1)
+        par.append_line(fragment2)
+        builder = TextBuilder(mock_page)
+        builder.append_paragraph(par)
+        assert len(mock_page.add_text_calls) == 2
+        # First line should be at the original x position (no indent for first line)
+        assert mock_page.add_text_calls[0]["x"] == 100.0
+        # Second line should be at x - 20 (indented left relative to first line)
+        assert mock_page.add_text_calls[1]["x"] == 80.0
+
 
 # ---------------------------------------------------------------------------
 # TextSegment tests

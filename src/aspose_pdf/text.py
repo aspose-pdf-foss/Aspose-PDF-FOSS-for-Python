@@ -308,7 +308,12 @@ class TextBuilder:
             raise TypeError(
                 f"Expected TextParagraph, got {type(paragraph).__name__}"
             )
+        first_line = True
         for line, line_spacing in paragraph._lines:
+            # Determine the x position based on whether this is the first line
+            # First line uses the original position; subsequent lines are indented by first_line_indent
+            x_offset = 0.0 if first_line else paragraph._first_line_indent
+
             # If the fragment has no rect, use paragraph's position or rectangle for bounds
             if line.rect is None:
                 if paragraph._position is not None:
@@ -319,13 +324,25 @@ class TextBuilder:
                     else:
                         width = 100
                         height = 20
-                    line.rectangle = (paragraph._position.x, paragraph._position.y,
-                                      paragraph._position.x + width, paragraph._position.y + height)
+                    x = paragraph._position.x + x_offset
+                    line.rectangle = (x, paragraph._position.y,
+                                      x + width, paragraph._position.y + height)
                 elif paragraph._rectangle is not None:
                     # Use rectangle for fragment bounds
-                    line.rectangle = (paragraph._rectangle.x, paragraph._rectangle.y,
-                                      paragraph._rectangle.x + paragraph._rectangle.width,
+                    x = paragraph._rectangle.x + x_offset
+                    line.rectangle = (x, paragraph._rectangle.y,
+                                      x + paragraph._rectangle.width,
                                       paragraph._rectangle.y + paragraph._rectangle.height)
+            # If rect is already set but first_line_indent is non-zero, adjust the x position
+            elif paragraph._first_line_indent != 0.0 and line.rect is not None:
+                # Adjust the rectangle's x position based on first_line_indent
+                y = line.rect[1]
+                width = line.rect[2] - line.rect[0]
+                height = line.rect[3] - line.rect[1]
+                x = line.rect[0] + x_offset
+                line.rectangle = (x, y, x + width, y + height)
+
+            first_line = False
             self.append_text(line)
 
     def append_text(self, text_fragment_or_fragments: Any | list[Any] | tuple[Any, ...]) -> None:
@@ -619,6 +636,14 @@ class TextParagraph:
     rectangle : Rectangle or None
         The rectangle bounds of the paragraph. When set, defines the area
         where the paragraph content should be placed.
+    first_line_indent : float
+        The indent for subsequent lines of the paragraph in points. If set to a
+        non-zero value, subsequent lines are indented by this amount relative to
+        the first line. Can be negative for hanging indents where the first line
+        is to the left of subsequent lines.
+
+        When rendering with TextBuilder.append_paragraph, this property takes
+        precedence over any FormattingOptions.SubsequentLinesIndent setting.
 
     Constructors
     ----------
@@ -634,6 +659,7 @@ class TextParagraph:
         self._lines: list[Any] = []
         self._position: Position | None = None
         self._rectangle: Any | None = None
+        self._first_line_indent: float = 0.0
 
     def append_line(self, line: Any, line_spacing: float | None = None, text_state: Any | None = None) -> None:
         """Append a text line to the paragraph.
@@ -738,6 +764,38 @@ class TextParagraph:
             from aspose_pdf.geometry import Rectangle
             value = Rectangle(value[0], value[1], value[2], value[3])
         self._rectangle = value
+
+    @property
+    def first_line_indent(self) -> float:
+        """Get or set the first line indent of the paragraph.
+
+        Returns the current first line indent in points, or 0.0 if not set.
+        A positive value indents subsequent lines to the right. A negative value
+        creates a hanging indent where the first line is to the left of the
+        subsequent lines.
+
+        This property is provided for compatibility with Aspose.PDF for Python via .NET.
+        """
+        return self._first_line_indent
+
+    @first_line_indent.setter
+    def first_line_indent(self, value: float) -> None:
+        """Set the first line indent of the paragraph.
+
+        Args:
+            value: The indent in points. Can be positive (subsequent lines indented right)
+                or negative (hanging indent). Zero means no indent.
+
+        This property is provided for compatibility with Aspose.PDF for Python via .NET.
+        When rendering with TextBuilder.append_paragraph, this property takes
+        precedence over FormattingOptions.SubsequentLinesIndent.
+        """
+        if isinstance(value, bool):
+            raise TypeError(f"first_line_indent must be a number, got {type(value).__name__}")
+        try:
+            self._first_line_indent = float(value)
+        except (TypeError, ValueError):
+            raise TypeError(f"first_line_indent must be a number, got {type(value).__name__}")
 
 
 # ---------------------------------------------------------------------------
