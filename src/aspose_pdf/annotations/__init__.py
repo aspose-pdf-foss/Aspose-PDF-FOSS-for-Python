@@ -605,6 +605,18 @@ class Annotation:
         self._data = dict(data)
 
     def _update(self, **changes: Any) -> None:
+        # If annotation is not on a page (index == -1), store data locally only
+        if self._index < 0:
+            # Handle Properties separately to avoid overwriting other _data keys
+            if "Properties" in changes:
+                props = dict(self._data.get("Properties", {}))
+                props.update(changes["Properties"])
+                self._data["Properties"] = props
+            # Update other keys directly (like "A" for action, or "C" for color)
+            for key, value in changes.items():
+                if key != "Properties":
+                    self._data[key] = value
+            return
         self._page._document._engine_pdf.update_annotation(
             self._page._index, self._index, changes
         )
@@ -1174,7 +1186,9 @@ class LinkAnnotation(Annotation):
     action, a destination, or the name of one.
 
     This class also accepts a constructor signature for Aspose.PDF for Python via .NET
-    compatibility: ``LinkAnnotation(page, rect)`` creates a new link annotation.
+    compatibility: ``LinkAnnotation(page, rect)`` creates a new link annotation
+    object that can be configured before being added to the page via
+    ``page.annotations.append(link)`` or ``page.annotations.add(link)``.
     """
 
     # Empty: a subclass without its own would hand back a __dict__.
@@ -1213,24 +1227,32 @@ class LinkAnnotation(Annotation):
         # Handle Rectangle objects from forms.py and geometry.py
         if isinstance(rect_or_index, (FormsRectangle, GeometryRectangle)):
             rect = self._rectangle_to_pdf_rect(rect_or_index)
-            # Create a new link annotation and call parent __init__ with the created annotation's data
-            page.annotations.add("Link", rect, "")
-            # Initialize with the newly created annotation's data
+            # Store annotation data locally without adding to the page.
+            # The annotation will be added when page.annotations.append(link) is called.
+            # Set _index = -1 to indicate the annotation is not yet on any page.
             object.__setattr__(self, "_page", page)
-            object.__setattr__(self, "_index", len(page.annotations) - 1)
-            object.__setattr__(self, "_data", dict(page._document._engine_pdf.get_annotation(page._index, len(page.annotations) - 1)))
+            object.__setattr__(self, "_index", -1)
+            object.__setattr__(self, "_data", {
+                "Subtype": "Link",
+                "Rect": rect,
+                "Contents": "",
+            })
             object.__setattr__(self, "_ref", None)
             return
 
         # Aspose.NET style: LinkAnnotation(page, rect) with tuple
         if isinstance(rect_or_index, tuple):
             rect = tuple(float(v) for v in rect_or_index)
-            # Create a new link annotation and call parent __init__ with the created annotation's data
-            page.annotations.add("Link", rect, "")
-            # Initialize with the newly created annotation's data
+            # Store annotation data locally without adding to the page.
+            # The annotation will be added when page.annotations.append(link) is called.
+            # Set _index = -1 to indicate the annotation is not yet on any page.
             object.__setattr__(self, "_page", page)
-            object.__setattr__(self, "_index", len(page.annotations) - 1)
-            object.__setattr__(self, "_data", dict(page._document._engine_pdf.get_annotation(page._index, len(page.annotations) - 1)))
+            object.__setattr__(self, "_index", -1)
+            object.__setattr__(self, "_data", {
+                "Subtype": "Link",
+                "Rect": rect,
+                "Contents": "",
+            })
             object.__setattr__(self, "_ref", None)
             return
 

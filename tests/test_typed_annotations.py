@@ -1881,6 +1881,10 @@ def test_link_annotation_with_forms_rectangle():
     rect = Rectangle(50, 300, 150, 60)
     link = LinkAnnotation(page, rect)
 
+    # LinkAnnotation(page, rect) does not add to the page.
+    # It must be explicitly added via append().
+    page.annotations.append(link)
+
     # The annotation should be created with correct rect in PDF format
     assert isinstance(link, LinkAnnotation)
     assert link.rect == (50.0, 300.0, 200.0, 360.0)
@@ -1903,6 +1907,10 @@ def test_link_annotation_with_geometry_rectangle():
     # Test with geometry.Rectangle (has left, bottom, right, top properties)
     rect = GeometryRectangle(50, 300, 150, 60)
     link = LinkAnnotation(page, rect)
+
+    # LinkAnnotation(page, rect) does not add to the page.
+    # It must be explicitly added via append().
+    page.annotations.append(link)
 
     # The annotation should be created with correct rect
     assert isinstance(link, LinkAnnotation)
@@ -1929,6 +1937,10 @@ def test_link_annotation_color_with_forms_rectangle_round_trip():
     rect = Rectangle(50, 300, 150, 60)
     link = LinkAnnotation(page, rect)
     link.color = Color.green
+
+    # LinkAnnotation(page, rect) does not add to the page.
+    # It must be explicitly added via append() before save.
+    page.annotations.append(link)
 
     # Save and reload
     output = io.BytesIO()

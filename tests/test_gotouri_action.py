@@ -143,10 +143,14 @@ class TestLinkAnnotationActionProperty:
         rect = Rectangle(10, 580, 120, 600, True)
         link = LinkAnnotation(page, rect)
 
+        # LinkAnnotation(page, rect) does not add the annotation to the page.
+        # It must be explicitly added via append() or add().
+        page.annotations.append(link)
+
         uri = "https://docs.aspose.com/pdf/python"
         link.action = GoToURIAction(uri)
 
-        # Save - note: LinkAnnotation(page, rect) already adds the annotation to the page
+        # Save
         source = tmp_path / "gotourilink.pdf"
         document.save(source)
 
@@ -176,3 +180,71 @@ class TestGoToURIActionInAnnotationsModule:
         import aspose_pdf.annotations as annotations
 
         assert "GoToURIAction" in annotations.__all__
+
+
+class TestLinkAnnotationNotAddedBeforeAppend:
+    """Test that LinkAnnotation(page, rect) does not add to the page."""
+
+    @pytest.fixture
+    def document(self):
+        """Create a new Document for testing."""
+        with Document() as doc:
+            doc.pages.add()
+            yield doc
+
+    def test_link_annotation_not_added_before_append(self, document):
+        """LinkAnnotation(page, rect) does not add to page; append() does."""
+        page = document.pages[1]
+        initial_count = len(page.annotations)
+
+        rect = Rectangle(10, 580, 120, 600, True)
+        link = LinkAnnotation(page, rect)
+
+        # After creating LinkAnnotation, annotation count should not change
+        assert len(page.annotations) == initial_count
+
+        # After append, annotation count should increase by 1
+        page.annotations.append(link)
+        assert len(page.annotations) == initial_count + 1
+
+    def test_link_annotation_tuple_not_added_before_append(self, document):
+        """LinkAnnotation(page, rect_tuple) does not add to page; append() does."""
+        page = document.pages[1]
+        initial_count = len(page.annotations)
+
+        rect = (10, 580, 120, 600)
+        link = LinkAnnotation(page, rect)
+
+        # After creating LinkAnnotation, annotation count should not change
+        assert len(page.annotations) == initial_count
+
+        # After append, annotation count should increase by 1
+        page.annotations.append(link)
+        assert len(page.annotations) == initial_count + 1
+
+    def test_link_annotation_properties_set_before_append(self, document):
+        """LinkAnnotation properties can be set before append()."""
+        page = document.pages[1]
+        rect = Rectangle(10, 580, 120, 600, True)
+        link = LinkAnnotation(page, rect)
+
+        # Set properties before append
+        link.color = (0.0, 1.0, 0.0)  # Green
+        link.action = GoToURIAction("https://example.com")
+        link.contents = "Test link"
+
+        # Properties should be readable
+        assert link.color == (0.0, 1.0, 0.0)
+        assert link.action == {"S": "URI", "URI": "https://example.com"}
+        assert link.contents == "Test link"
+
+        # Add to page
+        page.annotations.append(link)
+
+        # Properties should be preserved after adding
+        (reopened_link,) = (
+            a for a in page.annotations if a.subtype == "Link"
+        )
+        assert reopened_link.color == (0.0, 1.0, 0.0)
+        assert reopened_link.action == {"S": "URI", "URI": "https://example.com"}
+        assert reopened_link.contents == "Test link"
