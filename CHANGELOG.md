@@ -394,6 +394,7 @@ The project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `PdfContentEditor.create_rubber_stamp` with image appearance now stores the image as a proper image XObject in the PDF, instead of saving raw image bytes as the appearance stream content. This makes the generated PDFs readable by other PDF readers. Previously, passing a file path, bytes, or stream as `appearance_file` would store the raw JPEG/PNG bytes directly in the appearance stream, producing invalid PDF drawing commands. The fix parses the image using `prepare_image`, registers it as an image XObject, creates PDF content that draws the image centered in the annotation rectangle, and stores the image XObject reference in the appearance stream's resources dictionary.
 - `add_text_field` signature in README.md now includes the `font` parameter that exists in the implementation and is documented in the docstring.
 - `Document.validate_pdfa()` docstring now lists all supported PDF/A levels (1a, 1b, 2a, 2b, 2u, 3a, 3b, 3u, 4, 4e, 4f) instead of only 1b, 2b, 4, clarifying that level 3b is supported.
 

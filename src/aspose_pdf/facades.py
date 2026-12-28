@@ -5813,6 +5813,9 @@ class PdfContentEditor(_BoundFacade):
             if use_appearance:
                 from pathlib import Path
 
+                from aspose_pdf.engine.content_authoring import prepare_image
+                from aspose_pdf.engine.cos import PdfDictionary, PdfName
+
                 # Read the image file or stream into bytes
                 if isinstance(actual_appearance_file, (str, Path)):
                     with open(actual_appearance_file, "rb") as f:
@@ -5833,13 +5836,108 @@ class PdfContentEditor(_BoundFacade):
                         f"appearance_file must be a file path, bytes, or binary stream, got {type(actual_appearance_file).__name__}"
                     )
 
+                # Parse the image into an AuthoredImage object
+                image = prepare_image(
+                    image_bytes,
+                    limits=self.document._engine_pdf._load_limits,
+                    budget=self.document._engine_pdf._load_budget,
+                )
+                # Register the image as an image XObject
+                image_ref = self.document._engine_pdf._register_image_xobject(image)
+
+                # Create PDF content that draws the image centered in the annotation rect
+                llx, lly, urx, ury = rect_tuple
+                width = urx - llx
+                height = ury - lly
+                image_width = float(image.width)
+                image_height = float(image.height)
+                # Calculate scale to fit while preserving aspect ratio
+                scale_x = width / image_width if image_width > 0 else 1.0
+                scale_y = height / image_height if image_height > 0 else 1.0
+                scale = min(scale_x, scale_y)
+                draw_width = image_width * scale
+                draw_height = image_height * scale
+                # Center the image in the rectangle
+                x = (width - draw_width) / 2.0
+                y = (height - draw_height) / 2.0
+
+                from aspose_pdf.engine.content_authoring import format_number
+
+                # PDF content: save state, scale/translate, draw image, restore state
+                content = (
+                    b"q "
+                    + format_number(draw_width).encode("ascii")
+                    + b" 0 0 "
+                    + format_number(draw_height).encode("ascii")
+                    + b" "
+                    + format_number(x).encode("ascii")
+                    + b" "
+                    + format_number(y).encode("ascii")
+                    + b" cm /Im0 Do Q\n"
+                )
+
                 # Add the appearance to the annotation using the appearance parameter
                 annotation = page.annotations.add_stamp(
                     rect=rect_tuple,
                     icon=icon,
                     contents="",
-                    appearance=image_bytes,
+                    appearance=content,
                 )
+
+                # Update the annotation's AP /N form XObject to include the image XObject in resources
+                # The engine creates a form XObject for the appearance, we need to add the image reference
+                engine = self.document._engine_pdf
+                page_index = index
+                # Get the annotation's reference from the page's annots array
+                annot_refs = engine._annotation_refs(page_index)
+                if annot_refs:
+                    annot_ref = annot_refs[-1]  # Last annotation added
+                    annot_dict = engine._resolve(annot_ref)
+                    if isinstance(annot_dict, PdfDictionary):
+                        ap_ref = annot_dict.mapping.get(PdfName("AP"))
+                        if ap_ref:
+                            ap_dict = engine._resolve(ap_ref)
+                            if isinstance(ap_dict, PdfDictionary):
+                                n_ref = ap_dict.mapping.get(PdfName("N"))
+                                if n_ref:
+                                    n_dict = engine._resolve(n_ref)
+                                    if isinstance(n_dict, PdfDictionary):
+                                        # Merge the image XObject into existing Resources, if any
+                                        existing_res_ref = n_dict.mapping.get(PdfName("Resources"))
+                                        if existing_res_ref:
+                                            existing_res = engine._resolve(existing_res_ref)
+                                            # Get existing XObject dict or create new one
+                                            if isinstance(existing_res, PdfDictionary):
+                                                existing_xobject_ref = existing_res.mapping.get(PdfName("XObject"))
+                                                if existing_xobject_ref:
+                                                    xobject_dict = engine._resolve(existing_xobject_ref)
+                                                    if isinstance(xobject_dict, PdfDictionary):
+                                                        # Merge into existing XObject dict
+                                                        xobject_dict.mapping[PdfName("Im0")] = image_ref
+                                                    else:
+                                                        # Create new XObject dict with Im0
+                                                        xobject_dict = PdfDictionary({})
+                                                        xobject_dict.mapping[PdfName("Im0")] = image_ref
+                                                        existing_res.mapping[PdfName("XObject")] = xobject_dict
+                                                else:
+                                                    # No existing XObject, add one with Im0
+                                                    xobject_dict = PdfDictionary({})
+                                                    xobject_dict.mapping[PdfName("Im0")] = image_ref
+                                                    existing_res.mapping[PdfName("XObject")] = xobject_dict
+                                            else:
+                                                # Existing Resources is not a dict, replace it
+                                                res_dict = PdfDictionary({})
+                                                xobject_dict = PdfDictionary({})
+                                                xobject_dict.mapping[PdfName("Im0")] = image_ref
+                                                res_dict.mapping[PdfName("XObject")] = xobject_dict
+                                                n_dict.mapping[PdfName("Resources")] = res_dict
+                                        else:
+                                            # No existing Resources, create new one with Im0
+                                            res_dict = PdfDictionary({})
+                                            xobject_dict = PdfDictionary({})
+                                            xobject_dict.mapping[PdfName("Im0")] = image_ref
+                                            res_dict.mapping[PdfName("XObject")] = xobject_dict
+                                            n_dict.mapping[PdfName("Resources")] = res_dict
 
                 # Apply color if specified
                 if actual_color is not None:

@@ -1478,6 +1478,69 @@ def test_create_rubber_stamp_with_appearance_stream():
     editor.close()
 
 
+def test_create_rubber_stamp_with_appearance_file_xobject():
+    """create_rubber_stamp with image creates valid image XObject in PDF."""
+    import io
+    import struct
+    import zlib
+
+    from aspose_pdf import Color, PdfContentEditor
+
+    def make_png(width, height, rgb):
+        """Create a PNG with specific dimensions and color."""
+        def chunk(tag, data):
+            return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+
+        rows = b"".join(b"\x00" + bytes(rgb) * width for _ in range(height))
+        return (
+            b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows))
+            + chunk(b"IEND", b"")
+        )
+
+    # Create a 100x100 blue PNG
+    png_image = make_png(100, 100, (0, 0, 255))
+
+    editor = PdfContentEditor()
+    editor.bind_pdf(io.BytesIO(_document(1)))
+
+    annotation = editor.create_rubber_stamp(
+        1,
+        (120, 450, 180, 60),
+        "CustomStamp",
+        Color.blue,
+        appearance_file=png_image,
+    )
+
+    assert type(annotation).__name__ == "StampAnnotation"
+    assert annotation.has_appearance is True
+
+    # Save and reload to verify the XObject is properly embedded
+    output = io.BytesIO()
+    editor.save(output)
+    editor.close()
+
+    output.seek(0)
+    pdf_bytes = output.read()
+
+    # The saved PDF should contain the image XObject reference
+    # After the fix, we expect '/Im0' to be present in the PDF
+    # This verifies that the image is stored as an XObject and referenced
+    assert b"/Im0" in pdf_bytes, "Image XObject reference should be present in saved PDF"
+
+    # Verify the PDF can be reloaded with the annotation intact
+    output.seek(0)
+    from aspose_pdf import Document
+    with Document(output) as doc:
+        page = doc.pages[1]
+        assert len(page.annotations) == 1
+        saved_annot = page.annotations[0]
+        assert saved_annot.subtype == "Stamp"
+        assert saved_annot.icon == "CustomStamp"
+        assert saved_annot.has_appearance is True
+
+
 # ---------------------------------------------------------------------------
 # LineInfo class
 # ---------------------------------------------------------------------------
