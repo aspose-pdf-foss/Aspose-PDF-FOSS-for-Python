@@ -436,3 +436,29 @@ def test_a_bookmark_whose_dest_array_is_malformed_is_kept_as_it_is():
 
     assert _titles(document)["odd"].destination is None
     assert b"/Dest" in _saved(document)
+
+
+def test_a_bookmark_with_a_page_object_in_goto_action_is_converted():
+    """When a Page object is passed to GoToAction, it should be converted to FitDestination.
+
+    This is a regression test for the issue where Page objects were serialized
+    as the string '(Page(1))' instead of proper explicit destination arrays.
+    """
+
+    document = Document()
+    document.pages.add()
+
+    # Create a bookmark with GoToAction using a Page object directly
+    page = document.pages[1]
+    item = OutlineItem("Test", destination=GoToAction(page))
+    document.outlines.add(item)
+
+    # Save and verify the output
+    data = _saved(document)
+
+    # The destination should be an explicit array, not a string like "(Page(1))"
+    assert b"(Page(1))" not in data
+    # The destination should contain the page reference and view type
+    assert b"/Fit" in data or b"/XYZ" in data
+    # The action should reference the correct page
+    assert b"/GoTo" in data

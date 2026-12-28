@@ -12042,7 +12042,9 @@ class SimplePdf:
         return PdfArray(items)
 
     def _action_cos(self, action: Any) -> PdfDictionary:
-        from ..interactive import Destination
+        from aspose_pdf.pages import Page
+
+        from ..interactive import Destination, FitDestination
 
         spec = action._spec()
         mapping: dict[Any, Any] = {PdfName("Type"): PdfName("Action")}
@@ -12063,6 +12065,10 @@ class SimplePdf:
                     )
                 else:
                     mapping[pdf_key] = self._destination_cos(value, self._make_page_ref)
+            elif isinstance(value, Page):
+                # Convert Page to FitDestination for GoTo actions
+                destination = FitDestination(page=value.number)
+                mapping[pdf_key] = self._destination_cos(destination, self._make_page_ref)
             elif isinstance(value, bool):
                 mapping[pdf_key] = PdfBoolean(value)
             elif isinstance(value, int):
