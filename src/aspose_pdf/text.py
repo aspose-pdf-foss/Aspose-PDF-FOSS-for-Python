@@ -66,9 +66,13 @@ __all__ = [
     "FontRepository",
     "FontStyles",
     "FontTypes",
+    "Line",
     "Note",
+    "PageMarkup",
+    "ParagraphAbsorber",
     "Position",
     "RegexResult",
+    "Section",
     "TableAbsorber",
     "TextAbsorber",
     "TextBuilder",
@@ -3079,3 +3083,324 @@ class TableAbsorber:
             A list of ExtractedTable objects found on the last visited page.
         """
         return self._table_list
+
+
+# ---------------------------------------------------------------------------
+# ParagraphAbsorber supporting classes
+# ---------------------------------------------------------------------------
+
+
+class Line:
+    """Represents a line of text in a paragraph.
+
+    This class provides compatibility with Aspose.PDF for Python via .NET's
+    Line API. It contains text fragments that make up a single line of text.
+
+    Attributes
+    ----------
+    text_fragments : list of TextFragment
+        The text fragments that compose this line.
+    """
+
+    def __init__(self) -> None:
+        """Initialize a Line."""
+        self._text_fragments: list[Any] = []
+
+    def __iter__(self) -> Iterator[Any]:
+        """Return iterator over text fragments."""
+        return iter(self._text_fragments)
+
+
+class Section:
+    """Represents a section in a page.
+
+    This class provides compatibility with Aspose.PDF for Python via .NET's
+    Section API. It contains paragraphs that belong to this section.
+
+    Attributes
+    ----------
+    paragraphs : list of Paragraph
+        The paragraphs in this section.
+    """
+
+    def __init__(self) -> None:
+        """Initialize a Section."""
+        self._paragraphs: list[Any] = []
+
+    @property
+    def paragraphs(self) -> list[Any]:
+        """Get the paragraphs in this section.
+
+        Returns:
+            A list of Paragraph objects.
+        """
+        return self._paragraphs
+
+
+class Paragraph:
+    """Represents a paragraph.
+
+    This class provides compatibility with Aspose.PDF for Python via .NET's
+    Paragraph API. It contains lines of text.
+
+    Attributes
+    ----------
+    lines : list of Line
+        The lines in this paragraph.
+    """
+
+    def __init__(self) -> None:
+        """Initialize a Paragraph."""
+        self._lines: list[Any] = []
+
+    @property
+    def lines(self) -> list[Any]:
+        """Get the lines in this paragraph.
+
+        Returns:
+            A list of Line objects.
+        """
+        return self._lines
+
+
+class PageMarkup:
+    """Represents the markup of a page.
+
+    This class provides compatibility with Aspose.PDF for Python via .NET's
+    PageMarkup API. It contains sections and the page number.
+
+    Attributes
+    ----------
+    number : int
+        The one-based page number.
+    sections : list of Section
+        The sections in this page.
+    """
+
+    def __init__(self) -> None:
+        """Initialize a PageMarkup."""
+        self._number: int = 0
+        self._sections: list[Any] = []
+
+    @property
+    def number(self) -> int:
+        """Get the one-based page number.
+
+        Returns:
+            The page number (1-based).
+        """
+        return self._number
+
+    @number.setter
+    def number(self, value: int) -> None:
+        """Set the one-based page number.
+
+        Args:
+            value: The page number (1-based).
+
+        Raises:
+            TypeError: If value is not an integer.
+        """
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise TypeError(f"number must be an integer, got {type(value).__name__}")
+        if value < 1:
+            raise ValueError(f"number must be >= 1, got {value}")
+        self._number = value
+
+    @property
+    def sections(self) -> list[Any]:
+        """Get the sections in this page.
+
+        Returns:
+            A list of Section objects.
+        """
+        return self._sections
+
+
+# ---------------------------------------------------------------------------
+# ParagraphAbsorber
+# ---------------------------------------------------------------------------
+
+
+class ParagraphAbsorber:
+    """Absorbs paragraphs from PDF pages.
+
+    Represents an absorber object of page structure objects such as sections
+    and paragraphs. Performs search for sections and paragraphs of text and
+    provides access for rectangles and polygons that describe them in text
+    coordinate space.
+
+    Constructors:
+        ParagraphAbsorber() - Create a new ParagraphAbsorber with default options.
+        ParagraphAbsorber(sections_search_depth) - Not yet supported. Raises TypeError.
+
+    Attributes:
+        page_markups: Returns a list of PageMarkup objects that were absorbed.
+
+    Raises:
+        TypeError: If sections_search_depth is provided (unsupported).
+    """
+
+    def __init__(self, sections_search_depth: Any | None = None) -> None:
+        """Initialize a ParagraphAbsorber.
+
+        Args:
+            sections_search_depth: Not yet supported by this implementation.
+                If provided, raises TypeError naming the argument.
+
+        Raises:
+            TypeError: If sections_search_depth is not None.
+        """
+        if sections_search_depth is not None:
+            raise TypeError(
+                "sections_search_depth is not yet supported by this implementation"
+            )
+        self._page_markups: list[Any] = []
+
+    def visit(self, document_or_page: Any) -> None:
+        """Extract paragraphs from the specified document or page.
+
+        Args:
+            document_or_page: The Document or Page to extract paragraphs from.
+
+        Raises:
+            TypeError: If document_or_page is None or not a Document/Page.
+        """
+        if document_or_page is None:
+            raise TypeError("document_or_page cannot be None")
+
+        # Import here to avoid circular import
+        from aspose_pdf.document import Document
+        from aspose_pdf.pages import Page
+
+        if isinstance(document_or_page, Document):
+            self._visit_document(document_or_page)
+        elif isinstance(document_or_page, Page):
+            self._visit_page(document_or_page)
+        else:
+            raise TypeError(
+                f"document_or_page must be a Document or Page, got {type(document_or_page).__name__}"
+            )
+
+    def _create_page_markup(self, page: Any, blocks: list[Any]) -> PageMarkup:
+        """Create a PageMarkup from blocks extracted from a page.
+
+        Args:
+            page: The Page object (used for page number).
+            blocks: The blocks extracted from the page.
+
+        Returns:
+            A PageMarkup containing the extracted paragraphs.
+        """
+        page_markup = PageMarkup()
+        page_markup.number = page.number
+
+        # Extract words with actual geometry from the page
+        words = page._document.extract_words(pages=[page.number])
+
+        # Group blocks into sections and paragraphs
+        # Each block becomes a paragraph in a section
+        # Use words with actual geometry for each block
+        section = Section()
+        for block in blocks:
+            paragraph = Paragraph()
+
+            # Find words that belong to this block
+            # Words are in reading order, so we can match by position
+            block_words = self._get_words_for_block(block, words)
+
+            if block_words:
+                # Create a TextFragment for each word with actual geometry
+                line = Line()
+                for word in block_words:
+                    fragment = TextFragment(text=word.text)
+                    fragment.page_index = page.number
+                    # Use actual geometry from TextWord
+                    fragment.rect = word.rect
+                    fragment.quads = [word.quad]
+                    line._text_fragments.append(fragment)
+                paragraph._lines.append(line)
+            else:
+                # Fallback: create a placeholder fragment with block text
+                fragment = TextFragment(text=block.text)
+                fragment.page_index = page.number
+                line = Line()
+                line._text_fragments.append(fragment)
+                paragraph._lines.append(line)
+
+            section.paragraphs.append(paragraph)
+
+        page_markup.sections.append(section)
+        return page_markup
+
+    def _get_words_for_block(self, block: Any, words: list[Any]) -> list[Any]:
+        """Get words that belong to a specific block.
+
+        Args:
+            block: The ExtractedBlock.
+            words: List of TextWord objects from the page.
+
+        Returns:
+            List of words that fall within the block's area.
+        """
+        if not words:
+            return []
+
+        # ExtractedBlock.x, .y is the baseline origin of the first text element
+        # We need to match words by position since we don't have exact block dimensions
+        block_start_x = block.x
+        block_start_y = block.y
+
+        # Find words that are near this block's starting position
+        # Words are in reading order, so we can use positional matching
+        block_words = []
+        for word in words:
+            # Check if word is near the block's starting position
+            word_x, word_y = word.rect[0], word.rect[1]
+
+            # Check if word is in the general area of the block
+            # Use a reasonable tolerance
+            x_diff = abs(word_x - block_start_x)
+            y_diff = abs(word_y - block_start_y)
+
+            # Accept words that are close to the block's starting position
+            if x_diff < 50 and y_diff < 20:
+                block_words.append(word)
+            elif block_words:
+                # If we already found some words and this one is too far,
+                # stop looking (words are in reading order)
+                break
+
+        return block_words
+
+    def _visit_document(self, document: Any) -> None:
+        """Extract paragraphs from all pages in the document.
+
+        Args:
+            document: The Document to extract paragraphs from.
+        """
+        self._page_markups = []
+        for page in document.pages:
+            blocks = page.extract_blocks()
+            page_markup = self._create_page_markup(page, blocks)
+            self._page_markups.append(page_markup)
+
+    def _visit_page(self, page: Any) -> None:
+        """Extract paragraphs from a single page.
+
+        Args:
+            page: The Page to extract paragraphs from.
+        """
+        self._page_markups = []
+        blocks = page.extract_blocks()
+        page_markup = self._create_page_markup(page, blocks)
+        self._page_markups.append(page_markup)
+
+    @property
+    def page_markups(self) -> list[Any]:
+        """Returns a list of PageMarkup objects that were absorbed.
+
+        Returns:
+            A list of PageMarkup objects.
+        """
+        return self._page_markups
