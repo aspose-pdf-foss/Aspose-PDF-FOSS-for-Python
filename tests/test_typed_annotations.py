@@ -2071,3 +2071,23 @@ def test_delete_annotation_wrong_annotation_raises_valueerror():
     # Try to delete an annotation that belongs to a different page
     with pytest.raises(ValueError, match="not found on this page"):
         page2.annotations.delete(ann1)
+
+
+def test_free_text_annotation_with_llx_lly_rectangle():
+    """Verify FreeTextAnnotation handles Rectangle with llx, lly but no urx, ury.
+
+    This tests the fix for the AttributeError when a Rectangle object has
+    llx and lly attributes but not urx and ury (such as forms.Rectangle).
+    The code should fall through to the Geometry or Forms style extraction.
+    """
+    from aspose_pdf.annotations import DefaultAppearance
+    from aspose_pdf.forms import Rectangle
+    _, page = _page()
+
+    # Create a Rectangle with llx, lly, x, width attributes but no urx, ury
+    rect = Rectangle(100, 100, 50, 30)
+    da = DefaultAppearance("Helv", 12, "#000000")
+
+    # This should not raise AttributeError
+    ft = FreeTextAnnotation(page, rect, da)
+    assert ft.annotation_type == AnnotationType.FREE_TEXT

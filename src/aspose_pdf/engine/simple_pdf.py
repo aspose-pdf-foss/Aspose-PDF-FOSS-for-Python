@@ -12103,6 +12103,9 @@ class SimplePdf:
         )
         if data.get("T"):
             annot.mapping[PdfName("T")] = PdfString(data["T"])
+        if data.get("DA"):
+            # DA can be a string (for FreeText annotations) - write as PdfString
+            annot.mapping[PdfName("DA")] = PdfString(data["DA"])
 
         ap_spec = data.get("AP")
         if isinstance(ap_spec, dict) and isinstance(

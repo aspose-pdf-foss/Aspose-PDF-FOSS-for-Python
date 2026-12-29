@@ -2471,7 +2471,12 @@ class FreeTextAnnotation(MarkupAnnotation):
             # Check if rect_or_appearance is an Aspose.PDF .NET proxy Rectangle
             # Try to extract coordinates using common attribute patterns
             rect_tuple = None
-            if hasattr(rect_or_appearance, "llx") and hasattr(rect_or_appearance, "lly"):
+            if (
+                hasattr(rect_or_appearance, "llx")
+                and hasattr(rect_or_appearance, "lly")
+                and hasattr(rect_or_appearance, "urx")
+                and hasattr(rect_or_appearance, "ury")
+            ):
                 # Aspose.NET style: llx, lly, urx, ury
                 rect_tuple = (
                     float(rect_or_appearance.llx),
@@ -2543,7 +2548,10 @@ class FreeTextAnnotation(MarkupAnnotation):
         if title:
             annotation_data["T"] = title
         if da_string:
+            # Store DA in both top-level and Properties for backward compatibility
+            # and to match the generic property channel behavior.
             annotation_data["DA"] = da_string
+            annotation_data.setdefault("Properties", {})["DA"] = da_string
 
         object.__setattr__(self, "_page", page)
         object.__setattr__(self, "_index", -1)  # Sentinel: annotation not yet on page
