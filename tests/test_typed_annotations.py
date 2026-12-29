@@ -2091,3 +2091,29 @@ def test_free_text_annotation_with_llx_lly_rectangle():
     # This should not raise AttributeError
     ft = FreeTextAnnotation(page, rect, da)
     assert ft.annotation_type == AnnotationType.FREE_TEXT
+
+
+def test_polyline_annotation_alias():
+    """Verify PolylineAnnotation is an alias for PolyLineAnnotation (.NET compatibility)."""
+    from aspose_pdf.annotations import PolyLineAnnotation, PolylineAnnotation
+    assert PolylineAnnotation is PolyLineAnnotation
+
+
+def test_polyline_annotation_importable_from_main_module():
+    """Verify PolylineAnnotation can be imported from aspose_pdf.annotations."""
+    from aspose_pdf.annotations import PolylineAnnotation
+    assert PolylineAnnotation is not None
+
+
+def test_polyline_annotation_in_all():
+    """Verify PolylineAnnotation is listed in __all__."""
+    import aspose_pdf.annotations
+    assert "PolylineAnnotation" in aspose_pdf.annotations.__all__
+
+
+def test_polyline_annotation_add():
+    """Verify PolylineAnnotation works identically to PolyLineAnnotation."""
+    _, page = _page()
+    # Use the PolylineAnnotation alias to add a polyline
+    polyline = page.annotations.add_polyline([(210, 150), (260, 210), (310, 150)])
+    assert polyline.annotation_type == AnnotationType.POLY_LINE

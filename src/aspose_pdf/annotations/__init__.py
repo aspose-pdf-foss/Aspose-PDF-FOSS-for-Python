@@ -111,6 +111,7 @@ __all__ = [
     "PDF3DView",
     "PolyLineAnnotation",
     "PolygonAnnotation",
+    "PolylineAnnotation",
     "PopupAnnotation",
     "RedactAnnotation",
     "RedactionAnnotation",
@@ -2359,6 +2360,138 @@ class PolyLineAnnotation(PolygonAnnotation):
     starting_style = LineAnnotation.starting_style
     ending_style = LineAnnotation.ending_style
 
+    def __init__(
+        self,
+        page: Page,
+        rect_or_index: int | tuple[float, float, float, float] | None = None,
+        vertices_or_data: Any = None,
+        ref: Any = None,
+    ) -> None:
+        """Initialize a polyline annotation.
+
+        This constructor has two calling forms:
+
+        1. ``PolylineAnnotation(page, rect, vertices)`` - For Aspose.PDF for Python via .NET
+           compatibility, creates a new polyline annotation that can be configured before
+           being added to the page.
+
+        2. ``PolylineAnnotation(page, index, data, ref)`` - Internal style for annotations
+           that are already on a page.
+
+        Parameters
+        ----------
+        page : Page
+            The page on which to create the polyline annotation (Aspose.NET style),
+            or the page containing an existing annotation (internal style).
+        rect_or_index : int or tuple or Rectangle or None
+            For Aspose.NET style: the annotation rectangle as (x0, y0, x1, y1) or a
+            Rectangle object.
+            For internal style: the annotation index (int).
+        vertices_or_data : list or dict or None
+            For Aspose.NET style: the vertices of the polyline as a list of (x, y)
+            tuples or Point objects.
+            For internal style: annotation data dictionary.
+        ref : Any or None
+            For internal style: PDF object reference.
+        """
+        from aspose_pdf.color import Point as ColorPoint
+        from aspose_pdf.forms import Rectangle as FormsRectangle
+        from aspose_pdf.geometry import Rectangle as GeometryRectangle
+
+        # Handle Aspose.NET style: PolylineAnnotation(page, rect, vertices)
+        # rect_or_index is a tuple or Rectangle, and vertices_or_data is a list
+        if not isinstance(rect_or_index, int) and vertices_or_data is not None:
+            # Handle Rectangle objects from forms.py and geometry.py
+            if isinstance(rect_or_index, (FormsRectangle, GeometryRectangle)):
+                rect = self._rectangle_to_pdf_rect(rect_or_index)
+            elif isinstance(rect_or_index, tuple):
+                rect = tuple(float(v) for v in rect_or_index)
+            else:
+                raise TypeError(
+                    f"rect must be a tuple or Rectangle, got {type(rect_or_index).__name__}"
+                )
+
+            # Convert vertices to flat list of numbers
+            converted_vertices = []
+            for v in vertices_or_data:
+                if isinstance(v, ColorPoint):
+                    converted_vertices.append((v.x, v.y))
+                else:
+                    converted_vertices.append(v)
+            flat_vertices = _numbers(converted_vertices, "Vertices")
+            _pairs(flat_vertices, "Vertices", 1)
+
+            # Store annotation data locally without adding to the page.
+            # The annotation will be added when page.annotations.append(polyline) is called.
+            # Set _index = -1 to indicate the annotation is not yet on any page.
+            object.__setattr__(self, "_page", page)
+            object.__setattr__(self, "_index", -1)
+            object.__setattr__(self, "_data", {
+                "Subtype": "PolyLine",
+                "Rect": rect,
+                "Properties": {
+                    "Vertices": flat_vertices,
+                    "C": (0.0, 0.0, 0.0),  # Default color
+                },
+            })
+            object.__setattr__(self, "_ref", None)
+            return
+
+        # Internal style: PolylineAnnotation(page, index, data, ref)
+        # Call parent __init__ with all arguments
+        super().__init__(page, rect_or_index, vertices_or_data if vertices_or_data is not None else {}, ref)
+
+    @staticmethod
+    def _rectangle_to_pdf_rect(rect) -> tuple[float, float, float, float]:
+        """Convert a Rectangle object to PDF rect format (x0, y0, x1, y1).
+
+        Args:
+            rect: A forms.Rectangle or geometry.Rectangle object.
+
+        Returns:
+            A tuple (x0, y0, x1, y1) in PDF coordinate system.
+        """
+        from aspose_pdf.forms import Rectangle as FormsRectangle
+        from aspose_pdf.geometry import Rectangle as GeometryRectangle
+
+        # For PolyLineAnnotation compatibility with Aspose.PDF for .NET,
+        # interpret Rectangle values as (x, y, width, height) format
+        if isinstance(rect, FormsRectangle):
+            return (
+                float(rect.x),
+                float(rect.y),
+                float(rect.x + rect.width),
+                float(rect.y + rect.height),
+            )
+        # geometry.Rectangle: has left, bottom, right, top properties
+        elif isinstance(rect, GeometryRectangle):
+            return (
+                float(rect.left),
+                float(rect.bottom),
+                float(rect.right),
+                float(rect.top),
+            )
+        else:
+            # Fallback: try to extract common attributes
+            if hasattr(rect, "x") and hasattr(rect, "width"):
+                return (
+                    float(rect.x),
+                    float(rect.y),
+                    float(rect.x + rect.width),
+                    float(rect.y + rect.height),
+                )
+            elif hasattr(rect, "left") and hasattr(rect, "right"):
+                return (
+                    float(rect.left),
+                    float(rect.bottom),
+                    float(rect.right),
+                    float(rect.top),
+                )
+            else:
+                raise TypeError(
+                    f"Cannot convert {type(rect).__name__} to PDF rect format"
+                )
+
     @property
     def starting(self) -> PolyLineAnnotationPoint:
         """Starting point of the polyline (Aspose.PDF for Python via .NET compatibility).
@@ -2452,6 +2585,10 @@ class PolyLineAnnotationPoint(Point):
 
     def __repr__(self) -> str:
         return f"Point(x={self.x}, y={self.y})"
+
+
+# .NET compatibility alias
+PolylineAnnotation = PolyLineAnnotation
 
 
 class InkAnnotation(MarkupAnnotation):
