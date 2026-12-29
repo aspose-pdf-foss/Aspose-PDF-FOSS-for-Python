@@ -22,6 +22,15 @@ from dataclasses import dataclass
 from enum import Enum, IntFlag
 from typing import TYPE_CHECKING, Any
 
+# Import 3D annotation types for .NET compatibility
+from aspose_pdf.annotations.pdf3d import (
+    PDF3DArtwork,
+    PDF3DContent,
+    PDF3DLightingScheme,
+    PDF3DRenderMode,
+    PDF3DView,
+)
+
 # Import Point for runtime use in class definitions
 from aspose_pdf.color import Point
 from aspose_pdf.engine.cos import AnnotationName as Name
@@ -95,6 +104,11 @@ __all__ = [
     "MarkupAnnotation",
     "Name",
     "NamedAction",
+    "PDF3DArtwork",
+    "PDF3DContent",
+    "PDF3DLightingScheme",
+    "PDF3DRenderMode",
+    "PDF3DView",
     "PolyLineAnnotation",
     "PolygonAnnotation",
     "PopupAnnotation",
