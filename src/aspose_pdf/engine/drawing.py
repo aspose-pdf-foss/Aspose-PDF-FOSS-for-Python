@@ -5,6 +5,27 @@ from __future__ import annotations
 from typing import Any
 
 
+def _top_to_pdf_y(top: float, height: float, page_rect: tuple[float, float, float, float]) -> float:
+    """Convert Aspose.PDF .NET 'top' coordinate to PDF y-coordinate.
+
+    Aspose.PDF .NET uses a top-left coordinate system (y increases downward),
+    while PDF uses a bottom-left coordinate system (y=0 at bottom).
+    This converts the 'top' position (distance from top of page) to the
+    PDF y-coordinate (distance from bottom of page).
+
+    Args:
+        top: Distance from top of page in points (Aspose.PDF .NET style).
+        height: Height of the object being drawn.
+        page_rect: The page's MediaBox as (x0, y0, x1, y1).
+
+    Returns:
+        The y-coordinate in PDF coordinate system.
+    """
+    page_height = abs(page_rect[3] - page_rect[1])
+    # top is distance from top, so PDF y = page_height - top - height
+    return page_height - top - height
+
+
 def _draw_shape_text(
     engine: Any,
     page_index: int,
@@ -145,8 +166,7 @@ def _draw_graph_border(
         from aspose_pdf.paths import GraphicsPath
 
         path = GraphicsPath()
-        # Calculate position: in PDF, y=0 is bottom, so we need to convert
-        # Graph top/left are typically from top-left corner
+        # Calculate position: in PDF, y=0 is bottom
         y_position = top  # This may need adjustment based on coordinate system
         path.rect(left, y_position, width, height)
 
@@ -512,10 +532,13 @@ def draw_floating_box_on_page(
     height = getattr(floating_box, "_height", 0.0) if hasattr(floating_box, "_height") else 0.0
     is_need_repeating = getattr(floating_box, "_is_need_repeating", False)
 
+    # Get page rectangle for coordinate conversion
+    page_rect = engine.pages[page_index] if page_index < len(engine.pages) else (0.0, 0.0, 612.0, 792.0)
+
     # Build border path if border is set
     border = getattr(floating_box, "_border", None)
     if border is not None and border.border_side is not None:
-        _draw_floating_box_border(engine, page_index, floating_box, left, top, width, height, is_need_repeating)
+        _draw_floating_box_border(engine, page_index, floating_box, left, top, width, height, is_need_repeating, page_rect)
 
     # Draw paragraphs content if any
     paragraphs = getattr(floating_box, "_paragraphs", [])
@@ -523,7 +546,7 @@ def draw_floating_box_on_page(
         paragraphs = paragraphs._items
     if paragraphs:
         _draw_floating_box_paragraphs(
-            engine, page_index, floating_box, left, top, width, height, paragraphs, is_need_repeating
+            engine, page_index, floating_box, left, top, width, height, paragraphs, is_need_repeating, page_rect
         )
 
 
@@ -536,6 +559,7 @@ def _draw_floating_box_border(
     width: float,
     height: float,
     is_need_repeating: bool,
+    page_rect: tuple[float, float, float, float],
 ) -> None:
     """Draw the border of a FloatingBox.
 
@@ -548,6 +572,7 @@ def _draw_floating_box_border(
         width: The width of the floating box.
         height: The height of the floating box.
         is_need_repeating: Whether the box should repeat on subsequent pages.
+        page_rect: The page's MediaBox as (x0, y0, x1, y1).
     """
     border = getattr(floating_box, "_border", None)
     if border is None or getattr(border, "border_side", None) is None:
@@ -571,8 +596,10 @@ def _draw_floating_box_border(
         from aspose_pdf.paths import GraphicsPath
 
         path = GraphicsPath()
-        # Calculate position: in PDF, y=0 is bottom
-        y_position = top  # This may need adjustment based on coordinate system
+        # Convert top from Aspose.PDF .NET (distance from top) to PDF y-coordinate
+        # top is distance from top, so PDF y = page_height - top - height
+        page_height = abs(page_rect[3] - page_rect[1])
+        y_position = page_height - top - height
 
         # Apply repeating behavior: offset for repeating boxes
         if is_need_repeating:
@@ -602,6 +629,7 @@ def _draw_floating_box_paragraphs(
     height: float,
     paragraphs: list,
     is_need_repeating: bool,
+    page_rect: tuple[float, float, float, float],
 ) -> None:
     """Draw the paragraphs inside a FloatingBox.
 
@@ -615,7 +643,15 @@ def _draw_floating_box_paragraphs(
         height: The height of the floating box.
         paragraphs: List of paragraphs to draw.
         is_need_repeating: Whether the box should repeat on subsequent pages.
+        page_rect: The page's MediaBox as (x0, y0, x1, y1).
     """
+    # Get page height for coordinate conversion
+    page_height = abs(page_rect[3] - page_rect[1])
+
+    # Convert top from Aspose.PDF .NET (distance from top) to PDF y-coordinate
+    # top is distance from top, so PDF y = page_height - top - height
+    pdf_y = page_height - top - height
+
     # Check if column_info is present and valid for multi-column layout
     column_info = getattr(floating_box, "_column_info", None)
     if column_info is not None:
@@ -646,7 +682,9 @@ def _draw_floating_box_paragraphs(
 
             # Calculate starting x position to center the columns
             total_width_needed = total_columns_width + total_spacing
-            column_start_x = left + (width - total_width_needed) / 2
+            # If width is 0 (not set), use page's usable width for centering
+            effective_width = width if width > 0 else (page_rect[2] - page_rect[0])
+            column_start_x = left + (effective_width - total_width_needed) / 2
 
             # Pre-compute X positions for each column based on cumulative widths and spacing
             col_x = [column_start_x]
@@ -655,7 +693,8 @@ def _draw_floating_box_paragraphs(
                 col_x.append(col_x[i - 1] + prev_width + column_spacing)
 
             # Track y position for each column
-            column_y = [top + height - 15.0] * column_count  # Start from top with padding
+            # Convert from Aspose.PDF .NET's top-based to PDF's bottom-based
+            column_y = [pdf_y + height - 15.0] * column_count  # Start from top with padding
             line_height = 15.0  # Approximate line height
 
             # Draw each paragraph in its column (round-robin distribution)
@@ -699,7 +738,8 @@ def _draw_floating_box_paragraphs(
             return
 
     # Fallback: draw all paragraphs vertically (one below another)
-    y_offset = height - 15.0  # Start from top with some padding
+    # Start 15 points below the top of the box (height - 15)
+    # For a box at pdf_y (top of box), text baseline is at pdf_y + height - 15
     line_height = 15.0  # Approximate line height
 
     for paragraph in paragraphs:
@@ -720,9 +760,10 @@ def _draw_floating_box_paragraphs(
             except Exception:
                 color = (0.0, 0.0, 0.0)
 
-            # Apply position offset
+            # Apply position offset - convert to PDF coordinates
+            # y = pdf_y + height - 15 places text baseline 15 points below top of box
             x = left + 5.0  # Small margin from left
-            y = top + y_offset
+            y = pdf_y + height - 15.0
 
             # Add text to page using the engine's text rendering
             engine.add_text_to_page(
@@ -735,4 +776,5 @@ def _draw_floating_box_paragraphs(
                 color=color,
             )
 
-            y_offset -= line_height  # Move down for next paragraph
+            # Move down for next paragraph by subtracting line_height from y position
+            pdf_y -= line_height
