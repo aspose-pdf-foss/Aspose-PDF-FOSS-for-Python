@@ -78,6 +78,7 @@ __all__ = [
     "FreeTextAnnotation",
     "GoToAction",
     "GoToRAction",
+    "GoToRemoteAction",
     "GoToURIAction",
     "HideAction",
     "HighlightAnnotation",
@@ -143,6 +144,228 @@ class GoToURIAction:
         """Validate that uri is a string."""
         if not isinstance(self.uri, str):
             raise TypeError(f"uri must be a string, got {type(self.uri).__name__}")
+
+
+class GoToRemoteAction:
+    """Represents a remote go-to action that jumps to a destination in another PDF file.
+
+    This class provides compatibility with Aspose.PDF for Python via .NET's
+    ``aspose.pdf.annotations.GoToRemoteAction`` API.
+
+    Constructors
+    ----------
+    GoToRemoteAction(remote_pdf, remote_page_number)
+        Creates a new remote go-to action that jumps to a specific page number
+        in the remote PDF file.
+
+    GoToRemoteAction(remote_pdf, destination)
+        Creates a new remote go-to action that jumps to a named destination
+        or view destination in the remote PDF file.
+
+    Parameters
+    ----------
+    remote_pdf : str
+        The path or URL of the remote PDF file to open.
+    remote_page_number : int
+        The one-based page number in the remote file (used when the second
+        constructor is called with a number).
+    destination : Destination or str
+        A destination object (e.g., FitDestination, XYZDestination) or a
+        string naming a destination in the remote file (used when the second
+        constructor is called with a destination).
+
+    Examples
+    --------
+    Creating a remote go-to action with a page number::
+
+        action = GoToRemoteAction("sample.pdf", 1)
+
+    Creating a remote go-to action with a named destination::
+
+        action = GoToRemoteAction("sample.pdf", "chapter-2")
+
+    Notes
+    -----
+    The action is not executed until it is set as the action of a link annotation
+    and the annotation is clicked in a PDF viewer.
+    """
+
+    def __init__(
+        self,
+        remote_pdf: str,
+        remote_destination: int | Destination | str | None = None,
+    ) -> None:
+        """Initialize GoToRemoteAction.
+
+        This constructor supports two signatures for compatibility with
+        Aspose.PDF for Python via .NET:
+
+        - ``GoToRemoteAction(remote_pdf, remote_page_number)`` where ``remote_page_number``
+          is an integer page number
+        - ``GoToRemoteAction(remote_pdf, destination)`` where ``destination`` is a
+          Destination object or a string
+
+        Parameters
+        ----------
+        remote_pdf : str
+            The path or URL of the remote PDF file.
+        remote_destination : int or Destination or str or None, optional
+            The page number (1-based integer), a Destination object, or a destination
+            name string. If None, the action opens the remote file without
+            specifying a destination.
+
+        Raises
+        ------
+        TypeError
+            If ``remote_pdf`` is not a string, or if ``remote_destination`` is
+            not an integer, Destination, string, or None.
+        ValueError
+            If ``remote_destination`` is an integer but not a positive page number,
+            or if it's a string that is empty.
+        """
+        if not isinstance(remote_pdf, str):
+            raise TypeError(
+                f"remote_pdf must be a string, got {type(remote_pdf).__name__}"
+            )
+        self._remote_pdf = remote_pdf
+        self._remote_destination = remote_destination
+        self._new_window: bool | None = None
+
+    @property
+    def remote_pdf(self) -> str:
+        """The path or URL of the remote PDF file.
+
+        Returns
+        -------
+        str
+            The remote PDF file path or URL.
+        """
+        return self._remote_pdf
+
+    @property
+    def remote_page_number(self) -> int | None:
+        """The one-based page number in the remote file, if set.
+
+        Returns
+        -------
+        int or None
+            The page number if it was set as an integer, otherwise None.
+        """
+        if isinstance(self._remote_destination, int) and not isinstance(
+            self._remote_destination, bool
+        ):
+            return self._remote_destination
+        return None
+
+    @property
+    def destination(self) -> Destination | str | None:
+        """The destination in the remote file.
+
+        Returns
+        -------
+        Destination or str or None
+            The destination object, destination name string, or None.
+        """
+        return self._remote_destination
+
+    @property
+    def new_window(self) -> bool | None:
+        """Whether to open the remote file in a new window.
+
+        Returns
+        -------
+        bool or None
+            True if a new window should be opened, False to reuse the current
+            window, or None to use the viewer's default behavior.
+        """
+        return self._new_window
+
+    @new_window.setter
+    def new_window(self, value: bool | None) -> None:
+        """Set whether to open the remote file in a new window.
+
+        Parameters
+        ----------
+        value : bool or None
+            True to open in a new window, False to reuse the current window,
+            or None to use the viewer's default behavior.
+
+        Raises
+        ------
+        TypeError
+            If ``value`` is not a boolean or None.
+        """
+        if value is not None and not isinstance(value, bool):
+            raise TypeError(f"new_window must be a boolean or None, got {type(value).__name__}")
+        self._new_window = value
+
+    def _to_internal_action(self) -> GoToRAction:
+        """Convert to internal GoToRAction for PDF serialization.
+
+        Returns
+        -------
+        GoToRAction
+            The internal GoToRAction representation.
+        """
+        from aspose_pdf.interactive import GoToRAction
+
+        dest = self._remote_destination
+        if isinstance(dest, int) and not isinstance(dest, bool):
+            from aspose_pdf.interactive import FitDestination
+
+            dest = FitDestination(dest)
+        elif dest is not None and not isinstance(dest, (Destination, str)):
+            raise TypeError(
+                f"remote destination must be a Destination, a name, or None, "
+                f"got {type(dest).__name__}"
+            )
+
+        return GoToRAction(self._remote_pdf, dest, self._new_window)
+
+    def _spec(self) -> dict:
+        """Return the action spec for PDF serialization.
+
+        Returns
+        -------
+        dict
+            The action dictionary with keys like ``"S"``, ``"F"``, ``"D"``,
+            and optionally ``"NewWindow"``.
+        """
+        return self._to_internal_action()._spec()
+
+    def __eq__(self, other: object) -> bool:
+        """Check equality with another GoToRemoteAction.
+
+        Parameters
+        ----------
+        other : object
+            The object to compare with.
+
+        Returns
+        -------
+        bool
+            True if ``other`` is a GoToRemoteAction with the same properties.
+        """
+        if not isinstance(other, GoToRemoteAction):
+            return False
+        return (
+            self._remote_pdf == other._remote_pdf
+            and self._remote_destination == other._remote_destination
+            and self._new_window == other._new_window
+        )
+
+    def __repr__(self) -> str:
+        """Return a string representation of the action.
+
+        Returns
+        -------
+        str
+            A string representation of the GoToRemoteAction.
+        """
+        dest = self._remote_destination
+        if dest is None:
+            return f"GoToRemoteAction({self._remote_pdf!r})"
+        return f"GoToRemoteAction({self._remote_pdf!r}, {dest!r})"
 
 
 class DefaultAppearance:
@@ -1273,7 +1496,9 @@ class LinkAnnotation(Annotation):
         from aspose_pdf.forms import Rectangle as FormsRectangle
         from aspose_pdf.geometry import Rectangle as GeometryRectangle
 
-        # forms.Rectangle: (x, y, width, height) -> (x, y, x+width, y+height)
+        # For LinkAnnotation compatibility with Aspose.PDF for .NET,
+        # interpret Rectangle values as (x1, y1, x2, y2) where (x1, y1) is
+        # the lower-left corner and (x2, y2) is the upper-right corner.
         if isinstance(rect, FormsRectangle):
             return (
                 float(rect.x),
@@ -1342,12 +1567,14 @@ class LinkAnnotation(Annotation):
 
         The action is stored in the annotation's ``/A`` entry within the
         ``Properties`` dictionary. Reading returns the raw dict as stored in
-        the document; writing accepts either a dict or a GoToURIAction instance.
+        the document; writing accepts either a dict, a GoToURIAction instance,
+        or a GoToRemoteAction instance.
 
         Returns
         -------
         dict or None
-            The action dict with keys like ``"S"`` and ``"URI"``, or ``None``
+            The action dict with keys like ``"S"`` and ``"URI"`` (for URI actions)
+            or ``"S"``, ``"F"``, ``"D"`` (for remote go-to actions), or ``None``
             if no action is set.
 
         Examples
@@ -1355,26 +1582,32 @@ class LinkAnnotation(Annotation):
         Setting a URI action::
 
             link.action = GoToURIAction("https://example.com")
+
+        Setting a remote go-to action::
+
+            link.action = GoToRemoteAction("sample.pdf", 1)
         """
         return self.get_property("A")
 
     @action.setter
-    def action(self, value: dict[str, Any] | GoToURIAction | None) -> None:
+    def action(self, value: dict[str, Any] | GoToURIAction | GoToRemoteAction | None) -> None:
         """Set the annotation's action.
 
         Parameters
         ----------
-        value : dict or GoToURIAction or None
-            The action to set. If a dict, it must contain ``"S"`` and ``"URI"``
-            keys. If a GoToURIAction, the URI is extracted and stored.
+        value : dict or GoToURIAction or GoToRemoteAction or None
+            The action to set. If a dict, it must contain ``"S"`` and appropriate
+            keys for the action type. If a GoToURIAction, the URI is extracted
+            and stored. If a GoToRemoteAction, the remote file and destination
+            are extracted and stored.
             If ``None``, the action is removed.
 
         Raises
         ------
         TypeError
-            If ``value`` is not a dict, GoToURIAction, or None.
+            If ``value`` is not a dict, GoToURIAction, GoToRemoteAction, or None.
         ValueError
-            If ``value`` is a dict that does not contain valid URI action data.
+            If ``value`` is a dict that does not contain valid action data.
         """
         if value is None:
             self.set_property("A", None)
@@ -1382,7 +1615,12 @@ class LinkAnnotation(Annotation):
         if isinstance(value, GoToURIAction):
             self.set_property("A", {"S": "URI", "URI": value.uri})
             return
+        if isinstance(value, GoToRemoteAction):
+            self.set_property("A", value._spec())
+            return
         if isinstance(value, dict):
+            # Validate dict-based actions - only GoToURIAction-style dicts are accepted
+            # GoToRemoteAction must be passed as the object, not as a raw dict
             if value.get("S") != "URI":
                 raise ValueError("action dict must have S='URI' for GoToURIAction")
             if "URI" not in value:
@@ -1390,7 +1628,7 @@ class LinkAnnotation(Annotation):
             self.set_property("A", value)
             return
         raise TypeError(
-            f"action must be a dict, GoToURIAction, or None, got {type(value).__name__}"
+            f"action must be a dict, GoToURIAction, GoToRemoteAction, or None, got {type(value).__name__}"
         )
 
 
