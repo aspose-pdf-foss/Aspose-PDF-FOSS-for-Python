@@ -1398,6 +1398,15 @@ def _collect_filter_names(filter_obj: Any, resolve_fn: Any) -> list[str]:
 
 
 def _is_standard14_base_font_name(base: str | None) -> bool:
+    """Check if a font name matches one of the 14 standard PDF font names (normalized).
+
+    This function normalizes the font name by removing non-alphanumeric characters
+    and lowercasing it. For example, both "TimesRoman" and "Times-Roman" return True.
+    Use this to check if a font name *could* be a standard font.
+
+    Note: This does NOT check if the font name is EXACTLY one of the 14 standard names.
+    For that, use _is_exact_standard14_font_name.
+    """
     if not base:
         return False
     bn = base.split("+")[-1]
@@ -1419,6 +1428,109 @@ def _is_standard14_base_font_name(base: str | None) -> bool:
         "zapfdingbats",
     }
     return key in standard
+
+
+def _is_exact_standard14_font_name(base: str | None) -> bool:
+    """Check if a font name exactly matches one of the 14 standard PDF font names.
+
+    Unlike _is_standard14_base_font_name, this requires an exact match (case-sensitive)
+    with the canonical names (e.g., "Times-Roman" with hyphen, not "TimesRoman").
+
+    PDF readers recognize only exact standard names as having built-in metrics.
+    Aliases like "TimesRoman" must include /Widths and /FontDescriptor.
+    """
+    if not base:
+        return False
+    bn = base.split("+")[-1]
+    # The exact 14 standard font names as defined by ISO 32000-1
+    standard_names = {
+        "Courier",
+        "Courier-Bold",
+        "Courier-Oblique",
+        "Courier-BoldOblique",
+        "Helvetica",
+        "Helvetica-Bold",
+        "Helvetica-Oblique",
+        "Helvetica-BoldOblique",
+        "Times-Roman",
+        "Times-Bold",
+        "Times-Italic",
+        "Times-BoldItalic",
+        "Symbol",
+        "ZapfDingbats",
+    }
+    return bn in standard_names
+
+
+def _add_standard_font_metrics(pdf: SimplePdf, font_dict: PdfDictionary, font_name: str) -> None:
+    """Add /Widths and /FontDescriptor for a standard font alias.
+
+    When a font name is not exactly one of the 14 standard names (e.g.,
+    "TimesRoman" instead of "Times-Roman"), PDF readers don't recognize it
+    as having built-in metrics, so we must provide /Widths and /FontDescriptor.
+
+    This function uses the metrics from the corresponding standard font to
+    populate these entries, ensuring PDF compliance without changing the
+    font name written to the PDF.
+
+    Args:
+        pdf: The SimplePdf instance for object registration.
+        font_dict: The font dictionary to update.
+        font_name: The font name (may be an alias like "TimesRoman").
+    """
+    from .std_metrics import _STANDARD_FONT_NAME_MAP, BOUNDS, WIDTHS
+
+    # Determine which standard font this alias corresponds to by normalizing
+    # the name and looking up in the standard name map
+    key = re.sub(r"[^a-z0-9]", "", font_name.lower())
+
+    # Map normalized name to the exact standard font name using the shared map
+    standard_name = _STANDARD_FONT_NAME_MAP.get(key)
+    if standard_name is None:
+        return
+
+    # Get the standard font metrics
+    widths = WIDTHS.get(standard_name)
+    bounds = BOUNDS.get(standard_name)
+
+    if widths is None:
+        return
+
+    # Add /Widths array (codes 32-126 for printable ASCII)
+    first_char = 32
+    last_char = 32 + len(widths) - 1
+    font_dict.mapping[PdfName("FirstChar")] = PdfNumber(first_char)
+    font_dict.mapping[PdfName("LastChar")] = PdfNumber(last_char)
+    font_dict.mapping[PdfName("Widths")] = PdfArray(
+        [PdfNumber(w) for w in widths]
+    )
+
+    # Add /FontDescriptor with metrics from the standard font
+    # Use the original font_name as the FontName to preserve what the user specified
+    descriptor = PdfDictionary({
+        PdfName("Type"): PdfName("FontDescriptor"),
+        PdfName("FontName"): PdfName(font_name),
+        PdfName("Flags"): PdfNumber(32),  # Default flags for standard fonts
+        PdfName("ItalicAngle"): PdfNumber(0.0),
+        PdfName("Ascent"): PdfNumber(bounds[0] if bounds else 750),
+        PdfName("Descent"): PdfNumber(bounds[1] if bounds else -250),
+        PdfName("CapHeight"): PdfNumber(bounds[0] if bounds else 750),
+        PdfName("StemV"): PdfNumber(80),  # Default stem V
+    })
+
+    # Add FontBBox for the standard font
+    if bounds:
+        # FontBBox is (llx, lly, urx, ury) - use standard values for PDF fonts
+        # Standard fonts typically have similar bounding boxes
+        bbox = (-25, -250, 1000, 882)
+        font_dict.mapping[PdfName("FontBBox")] = PdfArray(
+            [PdfNumber(v) for v in bbox]
+        )
+
+    # Register the descriptor and add it to the font dictionary
+    font_dict.mapping[PdfName("FontDescriptor")] = pdf._cos_doc.register_object(
+        descriptor
+    )
 
 
 def _resource_signature(
@@ -9511,9 +9623,13 @@ class SimplePdf:
     def _register_standard_font_resource(
         self, page_index: int, base_font: str = "Helvetica"
     ) -> str:
+        from ..font_registry import FontRegistry
         from .std_fonts import StandardFonts
 
-        font_name = str(base_font or "Helvetica").lstrip("/")
+        raw_font_name = str(base_font or "Helvetica").lstrip("/")
+        # Normalize font name using FontRegistry to handle common aliases
+        # (e.g., "TimesNewRoman" -> "TimesRoman", "Arial" -> "Helvetica")
+        font_name = FontRegistry.STANDARD_FONTS.get(raw_font_name, raw_font_name)
         fonts = self._ensure_resource_subdict(page_index, "Font")
         for key, value in fonts.mapping.items():
             font = self._resolve(value)
@@ -9526,6 +9642,20 @@ class SimplePdf:
                 and subtype.name == "/Type1"
                 and isinstance(existing_base, PdfName)
                 and existing_base.name.lstrip("/") == font_name
+            ):
+                return key.name.lstrip("/")
+        # Also check with raw font name for backward compatibility
+        for key, value in fonts.mapping.items():
+            font = self._resolve(value)
+            if not isinstance(font, PdfDictionary):
+                continue
+            subtype = self._resolve(font.mapping.get(PdfName("Subtype")))
+            existing_base = self._resolve(font.mapping.get(PdfName("BaseFont")))
+            if (
+                isinstance(subtype, PdfName)
+                and subtype.name == "/Type1"
+                and isinstance(existing_base, PdfName)
+                and existing_base.name.lstrip("/") == raw_font_name
             ):
                 return key.name.lstrip("/")
 
@@ -9545,6 +9675,13 @@ class SimplePdf:
         declared = StandardFonts.declared_encoding(font_name)
         if declared is not None:
             font_dict.mapping[PdfName("Encoding")] = PdfName(declared)
+        # For standard font aliases that don't have the exact standard name,
+        # add /Widths and /FontDescriptor so PDF readers can properly render
+        # the font even though they don't recognize it as a standard font.
+        # Exact standard names (e.g., "Times-Roman") rely on built-in metrics
+        # and don't need these entries.
+        if not _is_exact_standard14_font_name(font_name) and _is_standard14_base_font_name(font_name):
+            _add_standard_font_metrics(self, font_dict, font_name)
         fonts.mapping[PdfName(resource_name)] = font_dict
         self.fonts[resource_name] = self._convert_cos_to_dict(font_dict)
         return resource_name
@@ -10043,34 +10180,55 @@ class SimplePdf:
                 invisible=invisible,
             )
         else:
-            from .font_authoring import prepare_authored_font
+            # Check if the font is a Standard 14 font
+            from aspose_pdf.font_registry import FontDescriptor
 
-            try:
-                prepared = prepare_authored_font(
-                    font,
-                    font_name=font_name,
-                    limits=self._load_limits,
+            from .font_authoring import prepare_authored_font
+            from .std_fonts import StandardFonts
+
+            if isinstance(font, FontDescriptor) and font.is_standard:
+                # Use the Standard 14 font path for standard fonts
+                base = str(font.name).lstrip("/")
+                resource = self._register_standard_font_resource(page_index, base)
+                content = build_text_stream(
+                    text,
+                    x,
+                    y,
+                    resource,
+                    size,
+                    color,
+                    StandardFonts.get_default_encoding(base),
+                    font_style=font_style,
+                    invisible=invisible,
                 )
-            except FontEmbeddingException as exc:
-                raise FontEmbeddingException(
-                    f"Font preparation failed: {exc}"
-                ) from exc
-            key = (page_index, prepared.fingerprint, prepared.base_name)
-            authored_resource = self._authored_font_cache.get(key)
-            if authored_resource is None:
-                authored = prepared
             else:
-                authored = authored_resource.authored_font
-            encoded = authored.encode(str(text))
-            if authored_resource is None:
-                authored_resource = self._register_authored_font_resource(
-                    page_index, authored
-                )
-                self._authored_font_cache[key] = authored_resource
-            else:
-                self._refresh_authored_font_resource(authored_resource)
-            resource = authored_resource.resource_name
-            content = build_cid_text_stream(encoded, x, y, resource, size, color, invisible=invisible)
+                # Use the embedded font path for non-standard fonts
+                try:
+                    prepared = prepare_authored_font(
+                        font,
+                        font_name=font_name,
+                        limits=self._load_limits,
+                    )
+                except FontEmbeddingException as exc:
+                    raise FontEmbeddingException(
+                        f"Font preparation failed: {exc}"
+                    ) from exc
+                key = (page_index, prepared.fingerprint, prepared.base_name)
+                authored_resource = self._authored_font_cache.get(key)
+                if authored_resource is None:
+                    authored = prepared
+                else:
+                    authored = authored_resource.authored_font
+                encoded = authored.encode(str(text))
+                if authored_resource is None:
+                    authored_resource = self._register_authored_font_resource(
+                        page_index, authored
+                    )
+                    self._authored_font_cache[key] = authored_resource
+                else:
+                    self._refresh_authored_font_resource(authored_resource)
+                resource = authored_resource.resource_name
+                content = build_cid_text_stream(encoded, x, y, resource, size, color, invisible=invisible)
         properties = self._artifact_properties(
             artifact, tag=tag, actual_text=actual_text
         )

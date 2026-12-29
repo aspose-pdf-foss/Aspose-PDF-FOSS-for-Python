@@ -23,6 +23,36 @@ from __future__ import annotations
 #: First code the tables cover; everything below it is a control code.
 FIRST_CODE = 32
 
+#: Mapping of normalized font names to canonical standard font names.
+#: This includes both the exact standard names and common aliases from FontRegistry.
+_STANDARD_FONT_NAME_MAP: dict[str, str] = {
+    "helvetica": "Helvetica",
+    "helveticabold": "Helvetica-Bold",
+    "helveticaoblique": "Helvetica-Oblique",
+    "helveticaboldoblique": "Helvetica-BoldOblique",
+    "timesroman": "Times-Roman",
+    "timesbold": "Times-Bold",
+    "timesitalic": "Times-Italic",
+    "timesbolditalic": "Times-BoldItalic",
+    "courier": "Courier",
+    "courierbold": "Courier-Bold",
+    "courieroblique": "Courier-Oblique",
+    "courierboldoblique": "Courier-BoldOblique",
+    "symbol": "Symbol",
+    "zapfdingbats": "ZapfDingbats",
+    # Common aliases (from FontRegistry)
+    "arial": "Helvetica",
+    "arialblack": "Helvetica",
+    "comicms": "Helvetica",
+    "couriernew": "Courier",
+    "georgia": "Helvetica",
+    "lucidaconsole": "Courier",
+    "lucidasansunicode": "Helvetica",
+    "times": "Times-Roman",
+    "timesnewroman": "Times-Roman",
+    "verdana": "Helvetica",
+}
+
 #: Advance widths in 1000ths of the font size, by code from :data:`FIRST_CODE`.
 WIDTHS: dict[str, tuple[int, ...]] = {
     "Helvetica": (
@@ -333,7 +363,27 @@ DEFAULT_BOUNDS = (1000, 0)
 
 def bounds(font_name: str) -> tuple[int, int]:
     """The face's own top and bottom, or the em box for a face not listed."""
-    return BOUNDS.get(str(font_name).lstrip("/"), DEFAULT_BOUNDS)
+    normalized_name = str(font_name).lstrip("/")
+    # Normalize the font name by removing non-alphanumeric characters
+    # and lowercasing to handle aliases like "TimesRoman" -> "Times-Roman"
+    import re
+    key = re.sub(r"[^a-z0-9]", "", normalized_name.lower())
+
+    canonical_name = _STANDARD_FONT_NAME_MAP.get(key)
+    if canonical_name is not None:
+        return BOUNDS.get(canonical_name, DEFAULT_BOUNDS)
+    return BOUNDS.get(normalized_name, DEFAULT_BOUNDS)
+
+
+def _normalize_font_name(font_name: str) -> str:
+    """Normalize a font name to its canonical standard font name.
+
+    This handles aliases like "TimesRoman" -> "Times-Roman" and "Arial" -> "Helvetica".
+    """
+    normalized_name = str(font_name).lstrip("/")
+    import re
+    key = re.sub(r"[^a-z0-9]", "", normalized_name.lower())
+    return _STANDARD_FONT_NAME_MAP.get(key, normalized_name)
 
 
 def advance(font_name: str, code: int) -> int | None:
@@ -342,7 +392,9 @@ def advance(font_name: str, code: int) -> int | None:
     ``None`` covers both a font that is not one of the fourteen and a code its
     encoding leaves undefined -- neither is a width this table can claim.
     """
-    widths = WIDTHS.get(str(font_name).lstrip("/"))
+    # Normalize font name to handle aliases
+    canonical_name = _normalize_font_name(str(font_name))
+    widths = WIDTHS.get(canonical_name)
     if widths is None:
         return None
     index = int(code) - FIRST_CODE
@@ -358,7 +410,9 @@ def text_width(codes: bytes, font_name: str, font_size: float) -> float | None:
     ``None`` when the font is not one of the fourteen; an undefined code
     contributes nothing, which is what a reader draws for it.
     """
-    if WIDTHS.get(str(font_name).lstrip("/")) is None:
+    # Normalize font name to handle aliases
+    canonical_name = _normalize_font_name(str(font_name))
+    if WIDTHS.get(canonical_name) is None:
         return None
     total = sum(advance(font_name, code) or 0 for code in codes)
     return total / 1000.0 * float(font_size)

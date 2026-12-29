@@ -189,6 +189,106 @@ def test_symbol_and_zapfdingbats_are_bundled_too():
             assert PdfName("FontFile2") in descriptor.mapping
 
 
+def test_timesroman_alias_has_widths_and_fontdescriptor():
+    """Test that TimesRoman (and similar aliases) have /Widths and /FontDescriptor.
+
+    Fonts named with standard font aliases like "TimesRoman" (without hyphen)
+    are not recognized as standard by PDF readers, so they must include /Widths
+    and /FontDescriptor to be valid per ISO 32000-1.
+
+    This test uses "TimesNewRoman" which FontRegistry normalizes to "TimesRoman".
+    Since "TimesRoman" is not an exact standard font name (the standard is
+    "Times-Roman" with hyphen), the font must include /Widths and /FontDescriptor.
+    """
+    doc = Document()
+    page = doc.pages.add(PageSize.A4)
+    # Use "TimesNewRoman" which maps to "TimesRoman" via FontRegistry
+    page.add_text("abc", 50, 700, font_name="TimesNewRoman")
+
+    # Get the engine and check the font dictionary
+    engine = doc._engine_pdf
+    fonts = list(engine._rendering_font_dictionaries())
+
+    # Find the TimesRoman font (not TimesNewRoman - it should be normalized)
+    font_found = False
+    for font, _where in fonts:
+        base_font = engine._resolve(font.mapping.get(PdfName("BaseFont")))
+        # Check for exact "TimesRoman" (normalized from "TimesNewRoman")
+        if base_font and base_font.name == "/TimesRoman":
+            font_found = True
+            # Check for /Widths - required for non-exact-standard font names
+            assert PdfName("Widths") in font.mapping, "Font should have /Widths"
+            # Check for /FontDescriptor - required for non-exact-standard font names
+            descriptor = engine._resolve(font.mapping.get(PdfName("FontDescriptor")))
+            assert descriptor is not None, "Font should have /FontDescriptor"
+            # Check that FontDescriptor has required keys
+            assert PdfName("FontName") in descriptor.mapping
+            assert PdfName("Ascent") in descriptor.mapping
+            assert PdfName("Descent") in descriptor.mapping
+            assert PdfName("Flags") in descriptor.mapping
+            break
+
+    # The font MUST be found - if not, the test is invalid or the fix is broken
+    assert font_found, "Expected font with BaseFont /TimesRoman not found"
+
+
+def test_exact_standard_font_name_has_no_widths_or_descriptor():
+    """Test that exact standard font names (like Times-Roman) have no /Widths.
+
+    Fonts with the exact standard name (e.g., "Times-Roman" with hyphen) rely
+    on built-in metrics and must NOT have /Widths or /FontDescriptor per ISO 32000-1.
+    """
+    doc = Document()
+    page = doc.pages.add(PageSize.A4)
+    # Use the exact standard name
+    page.add_text("abc", 50, 700, font_name="Times-Roman")
+
+    engine = doc._engine_pdf
+    fonts = list(engine._rendering_font_dictionaries())
+
+    # Find the Times-Roman font
+    font_found = False
+    for font, _where in fonts:
+        base_font = engine._resolve(font.mapping.get(PdfName("BaseFont")))
+        if base_font and base_font.name == "/Times-Roman":
+            font_found = True
+            # Check that /Widths is NOT present for exact standard names
+            assert PdfName("Widths") not in font.mapping, "Exact standard font should not have /Widths"
+            # Check that /FontDescriptor is NOT present for exact standard names
+            descriptor = engine._resolve(font.mapping.get(PdfName("FontDescriptor")))
+            assert descriptor is None, "Exact standard font should not have /FontDescriptor"
+            break
+
+    # The font MUST be found
+    assert font_found, "Expected font with BaseFont /Times-Roman not found"
+
+
+def test_arial_alias_normalizes_to_helvetica():
+    """Test that Arial (alias for Helvetica) uses Helvetica without extra metrics."""
+    doc = Document()
+    page = doc.pages.add(PageSize.A4)
+    # Use "Arial" which maps to "Helvetica" in FontRegistry
+    page.add_text("abc", 50, 700, font_name="Arial")
+
+    engine = doc._engine_pdf
+    fonts = list(engine._rendering_font_dictionaries())
+
+    # Find the Helvetica font (normalized from "Arial")
+    font_found = False
+    for font, _where in fonts:
+        base_font = engine._resolve(font.mapping.get(PdfName("BaseFont")))
+        if base_font and base_font.name == "/Helvetica":
+            font_found = True
+            # Helvetica is an exact standard font name, so it should NOT have /Widths
+            assert PdfName("Widths") not in font.mapping, "Helvetica should not have /Widths"
+            # And should NOT have /FontDescriptor
+            descriptor = engine._resolve(font.mapping.get(PdfName("FontDescriptor")))
+            assert descriptor is None, "Helvetica should not have /FontDescriptor"
+            break
+
+    assert font_found, "Expected font with BaseFont /Helvetica not found"
+
+
 def test_a_font_no_source_answers_to_is_reported_not_silently_left():
     with _named_font_doc() as doc:
         report = doc.embed_fonts()
