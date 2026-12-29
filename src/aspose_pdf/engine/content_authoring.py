@@ -235,6 +235,7 @@ def build_text_stream(
     color: Any,
     encoding: str = "WinAnsiEncoding",
     font_style: int = 0,
+    invisible: bool = False,
 ) -> bytes:
     """Draw *text* with a simple font, in that font's own encoding.
 
@@ -254,16 +255,33 @@ def build_text_stream(
         color: The text color.
         encoding: The font encoding.
         font_style: Font style flags (0 for regular, includes UNDERLINE bit).
+        invisible: If ``True``, text is invisible but searchable (uses Tr 3).
     """
     parts = [
         "q",
         color_operator(color, stroking=False),
         "BT",
-        f"/{font_resource} {format_number(font_size)} Tf",
-        f"1 0 0 1 {format_number(x)} {format_number(y)} Tm",
-        f"{pdf_literal(encode_simple_text(text, encoding))} Tj",
-        "ET",
     ]
+
+    # Add text rendering mode for invisible text (mode 3 = invisible)
+    # Per PDF spec, text rendering mode 3 makes text invisible but searchable
+    # The rendering mode must be set AFTER the font is selected (Tf)
+    if invisible:
+        parts.extend([
+            f"/{font_resource} {format_number(font_size)} Tf",
+            f"1 0 0 1 {format_number(x)} {format_number(y)} Tm",
+            "3 Tr",  # Set invisible rendering mode (after font)
+            f"{pdf_literal(encode_simple_text(text, encoding))} Tj",
+            "0 Tr",  # Reset to visible text mode
+            "ET",
+        ])
+    else:
+        parts.extend([
+            f"/{font_resource} {format_number(font_size)} Tf",
+            f"1 0 0 1 {format_number(x)} {format_number(y)} Tm",
+            f"{pdf_literal(encode_simple_text(text, encoding))} Tj",
+            "ET",
+        ])
 
     # Add underline if requested (FontStyles.UNDERLINE = 4)
     if font_style & 4:
@@ -310,8 +328,19 @@ def build_cid_text_stream(
     font_resource: str,
     font_size: float,
     color: Any,
+    invisible: bool = False,
 ) -> bytes:
-    """Build a text fragment whose show string contains two-byte CID codes."""
+    """Build a text fragment whose show string contains two-byte CID codes.
+
+    Args:
+        encoded_text: The encoded text (two-byte CID codes).
+        x: X position of the text.
+        y: Y position of the text.
+        font_resource: The font resource name.
+        font_size: The font size in points.
+        color: The text color.
+        invisible: If ``True``, text is invisible but searchable (uses Tr 3).
+    """
 
     raw = bytes(encoded_text)
     if len(raw) % 2:
@@ -321,11 +350,18 @@ def build_cid_text_stream(
         color_operator(color, stroking=False),
         f"1 0 0 1 {format_number(x)} {format_number(y)} cm",
         "BT",
+    ]
+
+    # Add text rendering mode for invisible text (mode 3 = invisible)
+    if invisible:
+        parts.append("3 Tr")
+
+    parts.extend([
         f"/{font_resource} {format_number(font_size)} Tf",
         f"<{raw.hex().upper()}> Tj",
         "ET",
         "Q",
-    ]
+    ])
     return (" ".join(parts) + "\n").encode("ascii")
 
 
@@ -431,9 +467,23 @@ def build_positioned_cid_text_stream(
     ],
     font_size: float,
     color: Any,
+    invisible: bool = False,
 ) -> bytes:
-    """Build shaped lines from absolute glyph positions and named ActualText."""
+    """Build shaped lines from absolute glyph positions and named ActualText.
+
+    Args:
+        lines: Sequence of (property_name, glyphs) where glyphs is a list of
+            (encoded, font_resource, glyph_x, glyph_y) tuples.
+        font_size: The font size in points.
+        color: The text color.
+        invisible: If ``True``, text is invisible but searchable (uses Tr 3).
+    """
     parts = ["q", color_operator(color, stroking=False)]
+
+    # Add text rendering mode for invisible text (mode 3 = invisible)
+    if invisible:
+        parts.append("3 Tr")
+
     for property_name, glyphs in lines:
         if safe_resource_name(property_name, "AT") != property_name:
             raise PdfValidationException("ActualText property name is invalid.")

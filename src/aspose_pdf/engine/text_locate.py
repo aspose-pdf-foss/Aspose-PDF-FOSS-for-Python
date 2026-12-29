@@ -275,6 +275,9 @@ class LocatedText:
     text: str = ""
     """The exact text covered by this match, before any case folding."""
 
+    rendering_mode: int = 0
+    """The PDF text rendering mode (0=visible, 3=invisible)."""
+
 
 def _bounds(quads: list[Quad]) -> tuple[float, float, float, float]:
     xs = [point[0] for quad in quads for point in quad]
@@ -338,6 +341,7 @@ def locate_text(
                     segment.font_name,
                     segment.size,
                     text=full[start:end],
+                    rendering_mode=segment.rendering_mode,
                 )
             )
     return found

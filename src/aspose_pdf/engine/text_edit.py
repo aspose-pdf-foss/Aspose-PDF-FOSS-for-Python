@@ -420,6 +420,7 @@ class _RunSegment:
     gap_text: str = ""  # synthesized logical text ("" or " ")
     gap_width: float = 0.0  # text-space width of the synthesized gap
     font_name: str | None = None  # the /Tf resource name in force
+    rendering_mode: int = 0  # PDF text rendering mode (0=visible, 3=invisible)
 
 
 @dataclass
@@ -542,6 +543,7 @@ def _walk_show_runs(
     h_scale = 1.0
     leading = 0.0
     rise = 0.0
+    rendering_mode = 0  # PDF text rendering mode (0=visible, 3=invisible)
 
     cur: list[_RunSegment] = []
     origin_tm: tuple | None = None
@@ -584,6 +586,7 @@ def _walk_show_runs(
             _RunSegment(
                 tok, codec, metric, size, char_spacing, word_spacing,
                 h_scale, rise, pen, font_name=font_name,
+                rendering_mode=rendering_mode,
             ),
             active_budget,
             "text edit run segments",
@@ -818,7 +821,7 @@ def _walk_show_runs(
                 gstack,
                 (
                     ctm, metric, codec, size, char_spacing, word_spacing,
-                    h_scale, leading, rise,
+                    h_scale, leading, rise, rendering_mode,
                 ),
                 active_budget,
                 "text edit graphics state stack items",
@@ -828,13 +831,20 @@ def _walk_show_runs(
             if gstack:
                 (
                     ctm, metric, codec, size, char_spacing, word_spacing,
-                    h_scale, leading, rise,
+                    h_scale, leading, rise, rendering_mode,
                 ) = gstack.pop()
             broke = True
         elif value == "cm":
             nums = [v for k, v in operands if k == "num"]
             if len(nums) >= 6:
                 ctm = _mat_mul(tuple(nums[-6:]), ctm)
+            broke = True
+        elif value == "Tr":
+            nums = [v for k, v in operands if k == "num"]
+            if nums:
+                rendering_mode = int(nums[-1])
+            else:
+                rendering_mode = 0
             broke = True
         elif value == "Ts":
             nums = [v for k, v in operands if k == "num"]

@@ -666,6 +666,7 @@ class ContentStreamParser:
         self._last_glyph_width: int = (
             500  # thousandths of text space unit (em fraction)
         )
+        self._rendering_mode: int = 0  # PDF text rendering mode (0=visible, 3=invisible)
         self._widths_by_code: dict[int, int] | None = None
         self._width_fn: Any = None
         self._default_glyph_width: int = 1000
@@ -1160,7 +1161,14 @@ class ContentStreamParser:
                 self._leading = float(ops[0])
             return
 
-        if op in {"Tc", "Tw", "Tz", "Tr", "Ts", "d0", "d1"}:
+        if op in {"Tc", "Tw", "Tz", "Ts", "d0", "d1"}:
+            return
+
+        if op == "Tr":
+            # Text rendering mode: 0=visible (default), 3=invisible but searchable
+            # ISO 32000-1 9.3.6
+            if ops and isinstance(ops[0], (int, float)):
+                self._rendering_mode = int(ops[0])
             return
 
         if op == "Tf":

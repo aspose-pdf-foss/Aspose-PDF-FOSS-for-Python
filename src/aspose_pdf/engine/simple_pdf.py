@@ -9994,6 +9994,7 @@ class SimplePdf:
         artifact: bool | str | None = None,
         layout: TextLayoutOptions | None = None,
         font_style: int = 0,
+        invisible: bool = False,
     ) -> None:
         """Append positioned text to a page content stream."""
         self._ensure_not_disposed()
@@ -10023,6 +10024,7 @@ class SimplePdf:
                 font,
                 color,
                 layout,
+                invisible=invisible,
             )
         elif font is None:
             from .std_fonts import StandardFonts
@@ -10038,6 +10040,7 @@ class SimplePdf:
                 color,
                 StandardFonts.get_default_encoding(base),
                 font_style=font_style,
+                invisible=invisible,
             )
         else:
             from .font_authoring import prepare_authored_font
@@ -10067,7 +10070,7 @@ class SimplePdf:
             else:
                 self._refresh_authored_font_resource(authored_resource)
             resource = authored_resource.resource_name
-            content = build_cid_text_stream(encoded, x, y, resource, size, color)
+            content = build_cid_text_stream(encoded, x, y, resource, size, color, invisible=invisible)
         properties = self._artifact_properties(
             artifact, tag=tag, actual_text=actual_text
         )
@@ -10096,6 +10099,7 @@ class SimplePdf:
         primary_font: FontDescriptor | bytes | bytearray | str | Path,
         color: Sequence[float],
         layout: TextLayoutOptions,
+        invisible: bool = False,
     ) -> bytes:
         from .font_authoring import prepare_authored_font
         from .text_layout import layout_text
@@ -10193,7 +10197,7 @@ class SimplePdf:
                     ],
                 )
             )
-        return build_positioned_cid_text_stream(stream_lines, font_size, color)
+        return build_positioned_cid_text_stream(stream_lines, font_size, color, invisible=invisible)
 
     def add_image_to_page(
         self,

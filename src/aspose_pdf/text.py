@@ -1082,6 +1082,11 @@ class TextState:
         ``True`` if the text is underlined. This property provides compatibility
         with code written for Aspose.PDF for Python via .NET where ``TextState.underline``
         is used to set or get the underline style.
+    invisible : bool
+        ``True`` if the text is invisible. Invisible text is not rendered but
+        remains searchable and selectable. This property provides compatibility
+        with code written for Aspose.PDF for Python via .NET where ``TextState.invisible``
+        is used to set or get the text invisibility.
     """
 
     def __init__(
@@ -1099,6 +1104,7 @@ class TextState:
         word_spacing: float = 0.0,
         font: FontDescriptor | None = None,
         underline: bool = False,
+        invisible: bool = False,
         _owner: Any = None,
     ) -> None:
         """Initialize a TextState instance.
@@ -1118,6 +1124,8 @@ class TextState:
                 Setting this also updates :attr:`font_name` from
                 ``font.name``.
             underline: ``True`` if the text is underlined.
+            invisible: ``True`` if the text is invisible. Invisible text is not
+                rendered but remains searchable.
             _owner: Internal parameter for stamp text_state. If provided,
                 font_name, font_size, color, and font properties delegate to
                 the owner's attributes.
@@ -1150,6 +1158,7 @@ class TextState:
             self.underline = True
         else:
             self.underline = False
+        self._rendering_mode: int = 3 if invisible else 0
 
     def __setattr__(self, name: str, value: Any) -> None:
         """Set attribute, optionally delegating to owner for syncable attributes."""
@@ -1175,6 +1184,11 @@ class TextState:
         elif owner is not None and name in ('font_name', 'font_size', 'color'):
             # Use object.__setattr__ on owner to avoid infinite recursion
             object.__setattr__(owner, name, value)
+        elif owner is not None and name == 'invisible':
+            # When _owner is set (e.g., TextFragment), delegate to owner
+            # The owner stores rendering_mode in _rendering_mode attribute
+            if hasattr(owner, '_rendering_mode'):
+                object.__setattr__(owner, '_rendering_mode', 3 if bool(value) else 0)
         object.__setattr__(self, name, value)
 
     @property
@@ -1567,6 +1581,74 @@ class TextState:
             else:
                 self.font_style &= ~FontStyles.UNDERLINE
 
+    @property
+    def invisible(self) -> bool:
+        """Get or set invisibility for the text.
+
+        Returns ``True`` if the text is invisible, ``False`` otherwise.
+        Invisible text is not rendered visually but remains searchable and
+        selectable in the PDF.
+
+        This property provides compatibility with code written for Aspose.PDF
+        for Python via .NET where ``TextState.invisible`` is used to set or
+        get the text invisibility.
+
+        Example:
+            >>> state = TextState()
+            >>> state.invisible = True
+            >>> state.invisible
+            True
+        """
+        return self._rendering_mode == 3
+
+    @invisible.setter
+    def invisible(self, value: bool) -> None:
+        """Set invisibility with a boolean value.
+
+        Args:
+            value: ``True`` to make text invisible, ``False`` to make it visible.
+        """
+        self._rendering_mode = 3 if bool(value) else 0
+
+    @property
+    def rendering_mode(self) -> int:
+        """Get or set the PDF text rendering mode.
+
+        Returns the text rendering mode (Tr operator):
+        - 0: Fill text (visible)
+        - 1: Stroke text
+        - 2: Fill then stroke
+        - 3: Invisible (but searchable)
+        - 4: Fill and clip
+        - 5: Stroke and clip
+        - 6: Fill then stroke and clip
+        - 7: Clip (no paint)
+
+        When setting rendering mode 3 (invisible), the ``invisible`` property
+        is automatically set to ``True``. Setting any other rendering mode
+        sets ``invisible`` to ``False``.
+
+        This property provides compatibility with code written for Aspose.PDF
+        for Python via .NET where text rendering mode is used directly.
+        """
+        return self._rendering_mode
+
+    @rendering_mode.setter
+    def rendering_mode(self, value: int) -> None:
+        """Set the PDF text rendering mode.
+
+        Args:
+            value: The rendering mode (0-7). Mode 3 makes text invisible but searchable.
+        """
+        self._rendering_mode = value
+        # Sync with owner if set (TextFragment)
+        try:
+            owner = object.__getattribute__(self, '_owner')
+            if owner is not None:
+                object.__setattr__(owner, '_rendering_mode', value)
+        except AttributeError:
+            pass
+
     def __repr__(self) -> str:
         return (
             f"TextState(superscript={self.superscript}, subscript={self.subscript}, "
@@ -1575,7 +1657,7 @@ class TextState:
             f"background_color={self._background_color}, "
             f"rise={self.rise}, font_style={self.font_style}, "
             f"word_spacing={self.word_spacing}, font={self._font!r}, "
-            f"underline={self.underline})"
+            f"underline={self.underline}, rendering_mode={self.rendering_mode})"
         )
 
     def __eq__(self, other: object) -> bool:
@@ -1594,6 +1676,7 @@ class TextState:
             and self.word_spacing == other.word_spacing
             and self._font == other._font
             and self.underline == other.underline
+            and self._rendering_mode == other._rendering_mode
         )
 
 
@@ -1784,6 +1867,8 @@ class TextFragment:
     _background_color: Any = field(default=None, init=False, repr=False, compare=False)
     # Backing field for segments property (compatibility with Aspose.PDF for .NET)
     _segments: list[Any] = field(default_factory=list, init=False, repr=False, compare=False)
+    # Backing field for rendering_mode (invisible text support)
+    _rendering_mode: int = field(default=0, init=False, repr=False, compare=False)
 
     def __init__(self, *args, **kwargs) -> None:
         """Initialize a text fragment.
@@ -1970,12 +2055,15 @@ class TextFragment:
 
         Returns a TextState instance reflecting the current fragment attributes.
         The text state provides access to superscript, subscript, font name,
-        font size, color, background_color, rise, font_style, and underline attributes.
+        font size, color, background_color, rise, font_style, underline, and
+        invisible attributes.
 
         Note: Modifying the returned TextState updates the fragment.
         """
         # Calculate underline from font_style
         underline = (self._font_style & FontStyles.UNDERLINE) != 0
+        # Get invisible from rendering_mode (mode 3 = invisible)
+        invisible = self._rendering_mode == 3
         return TextState(
             superscript=self._superscript,
             subscript=self._subscript,
@@ -1987,6 +2075,7 @@ class TextFragment:
             rise=self._rise,
             font_style=self._font_style,
             underline=underline,
+            invisible=invisible,
             _owner=self,
         )
 
@@ -2011,6 +2100,8 @@ class TextFragment:
         # Sync color attributes
         self._foreground_color = value._foreground_color
         self._background_color = value._background_color
+        # Sync rendering_mode for invisible text support
+        self._rendering_mode = value._rendering_mode
 
     @property
     def rectangle(self) -> tuple[float, float, float, float] | None:
@@ -2075,6 +2166,59 @@ class TextFragment:
             # Use a reasonable default width based on text length and height
             text_width = len(self.text) * 8 if self.text else 100
             self.rect = (value.x, value.y, value.x + max(text_width, 100), value.y + 20)
+
+    @property
+    def rendering_mode(self) -> int:
+        """Get or set the PDF text rendering mode.
+
+        Returns the text rendering mode (Tr operator):
+        - 0: Fill text (visible)
+        - 1: Stroke text
+        - 2: Fill then stroke
+        - 3: Invisible (but searchable)
+        - 4: Fill and clip
+        - 5: Stroke and clip
+        - 6: Fill then stroke and clip
+        - 7: Clip (no paint)
+
+        Setting rendering mode 3 (invisible) makes text invisible but searchable.
+        Setting any other rendering mode makes text visible.
+
+        This property is provided for compatibility with Aspose.PDF for
+        Python via .NET.
+        """
+        return self._rendering_mode
+
+    @rendering_mode.setter
+    def rendering_mode(self, value: int) -> None:
+        """Set the PDF text rendering mode.
+
+        Args:
+            value: The rendering mode (0-7). Mode 3 makes text invisible but searchable.
+        """
+        self._rendering_mode = value
+
+    @property
+    def invisible(self) -> bool:
+        """Get or set whether the text is invisible.
+
+        Returns ``True`` if the text is invisible (rendering mode 3), ``False``
+        otherwise. Invisible text is not rendered visually but is still present
+        in the PDF and can be selected and searched.
+
+        This property is provided for compatibility with Aspose.PDF for
+        Python via .NET.
+        """
+        return self._rendering_mode == 3
+
+    @invisible.setter
+    def invisible(self, value: bool) -> None:
+        """Set invisibility with a boolean value.
+
+        Args:
+            value: ``True`` to make text invisible, ``False`` to make it visible.
+        """
+        self._rendering_mode = 3 if bool(value) else 0
 
     @property
     def replace_options(self) -> TextReplaceOptions:
@@ -2946,6 +3090,7 @@ class TextFragmentAbsorber:
                 fragment.font_name = item.font_name
                 fragment.font_size = item.font_size
                 fragment.color = item.color
+                fragment.rendering_mode = item.rendering_mode
 
     def __repr__(self) -> str:
         return (

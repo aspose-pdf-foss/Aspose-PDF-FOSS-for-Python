@@ -1309,6 +1309,7 @@ class Page:
         artifact: bool | str | None = None,
         layout: TextLayoutOptions | None = None,
         font_style: int = 0,
+        invisible: bool = False,
     ) -> Page:
         """Append positioned text to this page.
 
@@ -1333,6 +1334,9 @@ class Page:
         tagged document needs every mark to be one or the other (ISO 14289-1
         7.1), so a rule or a running head drawn by hand says so this way.
         Asking for an artifact *and* a tag is refused.
+
+        ``invisible`` makes the text invisible in the rendered output while
+        keeping it searchable. Invisible text uses PDF text rendering mode 3.
         """
         self._document._ensure_not_disposed()
         eng = self._document._engine_pdf
@@ -1352,6 +1356,7 @@ class Page:
             artifact=artifact,
             layout=layout,
             font_style=font_style,
+            invisible=invisible,
         )
         return self
 

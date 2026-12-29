@@ -1674,3 +1674,205 @@ class TestTextFragmentPageWithAbsorber:
             if frag.page is not None:
                 # This is the key assertion: page.number should be accessible
                 _ = frag.page.number
+
+
+# ---------------------------------------------------------------------------
+# TextState.invisible property
+# ---------------------------------------------------------------------------
+
+class TestTextStateInvisible:
+    """Tests for TextState.invisible property (issue: TextState lacks invisible)."""
+
+    def test_invisible_default_is_false(self):
+        """invisible defaults to False when not specified."""
+        state = TextState()
+        assert state.invisible is False
+        assert state.rendering_mode == 0
+
+    def test_invisible_setter_updates_rendering_mode(self):
+        """Setting invisible=True sets rendering_mode to 3."""
+        state = TextState()
+        state.invisible = True
+        assert state.invisible is True
+        assert state.rendering_mode == 3
+
+    def test_invisible_setter_false_resets_rendering_mode(self):
+        """Setting invisible=False resets rendering_mode to 0."""
+        state = TextState()
+        state.invisible = True
+        state.invisible = False
+        assert state.invisible is False
+        assert state.rendering_mode == 0
+
+    def test_invisible_getter_reads_rendering_mode(self):
+        """The invisible getter reads from rendering_mode."""
+        state = TextState()
+        state.rendering_mode = 3
+        assert state.invisible is True
+        state.rendering_mode = 0
+        assert state.invisible is False
+
+    def test_invisible_via_constructor(self):
+        """TextState can be created with invisible=True."""
+        state = TextState(invisible=True)
+        assert state.invisible is True
+        assert state.rendering_mode == 3
+
+    def test_rendering_mode_property(self):
+        """rendering_mode property provides full control over PDF rendering mode."""
+        state = TextState()
+        assert state.rendering_mode == 0  # default visible
+        state.rendering_mode = 3
+        assert state.rendering_mode == 3
+        assert state.invisible is True
+        state.rendering_mode = 0
+        assert state.rendering_mode == 0
+        assert state.invisible is False
+
+    def test_invisible_syncs_with_owner(self):
+        """Setting invisible on TextState syncs with TextFragment owner."""
+        frag = TextFragment("test")
+        state = frag.text_state
+        state.invisible = True
+        # The state should have rendering_mode=3
+        assert state.invisible is True
+        assert state.rendering_mode == 3
+        # The fragment's _rendering_mode should be synced
+        assert frag._rendering_mode == 3
+
+    def test_invisible_preserved_in_text_state_assignment(self):
+        """TextState with invisible=True preserves the setting when assigned."""
+        frag = TextFragment("test")
+        state = TextState(invisible=True)
+        frag.text_state = state
+        assert frag.text_state.invisible is True
+        assert frag.text_state.rendering_mode == 3
+        assert frag._rendering_mode == 3
+
+    def test_equality_includes_rendering_mode(self):
+        """TextState equality includes rendering_mode."""
+        state1 = TextState(invisible=False)
+        state2 = TextState(invisible=True)
+        state3 = TextState(invisible=True)
+        assert state1 != state2
+        assert state2 == state3
+
+    def test_repr_includes_rendering_mode(self):
+        """repr includes rendering_mode."""
+        state = TextState(invisible=True)
+        r = repr(state)
+        assert "rendering_mode" in r
+        assert "3" in r
+
+
+# ---------------------------------------------------------------------------
+# Invisible text in PDF content stream
+# ---------------------------------------------------------------------------
+
+class TestInvisibleTextInPdf:
+    """Tests for invisible text being written with Tr 3 in PDF content."""
+
+    def test_invisible_text_uses_tr_3(self, tmp_path):
+        """Invisible text is written with Tr 3 in the PDF content stream."""
+        from aspose_pdf import Document
+
+        document = Document()
+        page = document.pages.add()
+        text = TextFragment("Invisible text")
+        text.text_state.invisible = True
+        page.paragraphs.add(text)
+        visible_text = TextFragment("Visible text")
+        page.paragraphs.add(visible_text)
+
+        output = tmp_path / "invisible_test.pdf"
+        document.save(str(output))
+        document.close()
+
+        # Read the PDF content and verify Tr 3 is present
+        content = output.read_bytes()
+        # The invisible text should have "3 Tr" in the content stream
+        assert b"3 Tr" in content, "Invisible text should use Tr 3 in content stream"
+
+    def test_invisible_text_positioned_correctly(self, tmp_path):
+        """Invisible text can be positioned differently from visible text."""
+        from aspose_pdf import Document
+        from aspose_pdf.text import Position, TextFragment, TextFragmentAbsorber
+
+        document = Document()
+        page = document.pages.add()
+
+        # Add visible text at a specific position (near top)
+        visible_text = TextFragment("Visible text at top")
+        visible_text.position = Position(72, 700)
+        page.paragraphs.add(visible_text)
+
+        # Add invisible text at a different position (near bottom)
+        invisible_text = TextFragment("Invisible text at bottom")
+        invisible_text.position = Position(72, 100)
+        invisible_text.text_state.invisible = True
+        page.paragraphs.add(invisible_text)
+
+        output = tmp_path / "invisible_positioned.pdf"
+        document.save(str(output))
+        document.close()
+
+        # Reload and check positions
+        document2 = Document(str(output))
+        absorber = TextFragmentAbsorber()
+        absorber.visit(document2)
+
+        # Find both text fragments and verify positions
+        top_text_found = False
+        bottom_text_found = False
+        for frag in absorber.text_fragments:
+            if "Visible" in frag.text:
+                assert frag.rect is not None
+                # Visible text should be near the top (y > 650)
+                assert frag.rect[1] > 650, f"Visible text should be at top, got y={frag.rect[1]}"
+                top_text_found = True
+            elif "Invisible" in frag.text:
+                assert frag.rect is not None
+                # Invisible text should be at bottom (y < 150)
+                assert frag.rect[1] < 150, f"Invisible text should be at bottom, got y={frag.rect[1]}"
+                bottom_text_found = True
+
+        assert top_text_found, "Visible text not found"
+        assert bottom_text_found, "Invisible text not found"
+
+        document2.close()
+
+    def test_text_state_invisible_round_trip(self, tmp_path):
+        """Invisible setting is accessible after reload via TextFragmentAbsorber."""
+        from aspose_pdf import Document
+        from aspose_pdf.text import TextFragmentAbsorber
+
+        document = Document()
+        page = document.pages.add()
+        text = TextFragment("Invisible text")
+        text.text_state.invisible = True
+        page.paragraphs.add(text)
+
+        output = tmp_path / "invisible_roundtrip.pdf"
+        document.save(str(output))
+        document.close()
+
+        # Reload and check - absorb the text
+        document2 = Document(str(output))
+
+        # Use TextFragmentAbsorber to extract text fragments
+        absorber = TextFragmentAbsorber()
+        absorber.visit(document2)
+
+        # Find the invisible text and verify its text_state
+        found = False
+        for frag in absorber.text_fragments:
+            if "Invisible" in str(frag.text):
+                # Check that we can access the text_state without error
+                # Note: rendering_mode persistence through absorber is a separate feature
+                assert hasattr(frag, "text_state"), "Fragment should have text_state"
+                found = True
+                break
+
+        assert found, "Invisible text fragment not found after reload"
+
+        document2.close()

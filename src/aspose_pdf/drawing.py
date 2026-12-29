@@ -827,6 +827,9 @@ class _ParagraphsCollection:
         # Get font_style from text_state for underline support
         font_style = getattr(text_state, "font_style", 0)
 
+        # Get invisible flag from text_state
+        invisible = getattr(text_state, "invisible", False)
+
         self._page.add_text(
             text=text,
             x=x,
@@ -836,6 +839,7 @@ class _ParagraphsCollection:
             color=color,
             font=use_font,
             font_style=font_style,
+            invisible=invisible,
         )
 
         # Render endnote if present - place at bottom of page to avoid overlap
@@ -862,6 +866,7 @@ class _ParagraphsCollection:
                     color=color,
                     font=use_font,
                     font_style=font_style,
+                    invisible=invisible,
                 )
 
     def _render_text_segment(
@@ -931,6 +936,9 @@ class _ParagraphsCollection:
         # Get font_style from text_state for underline support
         font_style = getattr(text_state, "font_style", 0)
 
+        # Get invisible flag from text_state
+        invisible = getattr(text_state, "invisible", False)
+
         self._page.add_text(
             text=text,
             x=x,
@@ -940,6 +948,7 @@ class _ParagraphsCollection:
             color=color,
             font=use_font,
             font_style=font_style,
+            invisible=invisible,
         )
 
     def _add_floating_box(self, floating_box: Any) -> None:
