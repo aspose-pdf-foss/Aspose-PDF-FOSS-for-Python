@@ -4,7 +4,11 @@ import pytest
 
 from aspose_pdf.document import Document
 from aspose_pdf.engine.cos import PdfArray, PdfDictionary, PdfName
-from aspose_pdf.exceptions import AsposePdfException, PdfValidationException
+from aspose_pdf.exceptions import (
+    AsposePdfException,
+    FontEmbeddingException,
+    PdfValidationException,
+)
 from aspose_pdf.page_size import PageSize
 from aspose_pdf.pages import Page
 from aspose_pdf.text import TextAbsorber
@@ -1127,3 +1131,90 @@ def test_reverse_preserves_bookmarks(document):
     # The bookmark stores the page object reference, not just an index
     assert bookmark.destination.index == 2
     assert bookmark.destination.number == 2
+
+
+def test_get_text_width_returns_correct_value_for_standard_font():
+    """get_text_width returns the width in points for standard fonts."""
+    doc = Document()
+    page = doc.pages.add()
+
+    # Helvetica 'H' at 12pt: advance = 722, width = 722 * 12 / 1000 = 8.664
+    width = page.get_text_width("H", font_name="Helvetica", font_size=12.0)
+    assert width == pytest.approx(8.664, abs=0.001)
+
+    # Two 'H's: width = 2 * 722 * 12 / 1000 = 17.328
+    width2 = page.get_text_width("HH", font_name="Helvetica", font_size=12.0)
+    assert width2 == pytest.approx(17.328, abs=0.001)
+
+
+def test_get_text_width_works_with_font_aliases():
+    """get_text_width resolves font aliases like 'Arial' to 'Helvetica'."""
+    doc = Document()
+    page = doc.pages.add()
+
+    width_helvetica = page.get_text_width("H", font_name="Helvetica", font_size=12.0)
+    width_aria = page.get_text_width("H", font_name="Arial", font_size=12.0)
+
+    # Arial should resolve to Helvetica
+    assert width_helvetica == width_aria
+
+
+def test_get_text_width_raises_value_error_for_empty_text():
+    """get_text_width raises ValueError for empty text."""
+    doc = Document()
+    page = doc.pages.add()
+
+    with pytest.raises(ValueError, match="text must not be empty"):
+        page.get_text_width("", font_name="Helvetica", font_size=12.0)
+
+
+def test_get_text_width_raises_value_error_for_invalid_font_size():
+    """get_text_width raises ValueError for font_size <= 0."""
+    doc = Document()
+    page = doc.pages.add()
+
+    with pytest.raises(ValueError, match="font_size must be positive"):
+        page.get_text_width("H", font_name="Helvetica", font_size=0)
+
+    with pytest.raises(ValueError, match="font_size must be positive"):
+        page.get_text_width("H", font_name="Helvetica", font_size=-1)
+
+
+def test_get_text_width_raises_font_embedding_exception_for_invalid_font():
+    """get_text_width raises FontEmbeddingException for unresolvable font."""
+    doc = Document()
+    page = doc.pages.add()
+
+    with pytest.raises(FontEmbeddingException, match="cannot be resolved"):
+        page.get_text_width("H", font_name="InvalidFont", font_size=12.0)
+
+
+def test_get_text_width_raises_value_error_for_unencodable_characters():
+    """get_text_width raises ValueError for characters not in font encoding."""
+    doc = Document()
+    page = doc.pages.add()
+
+    # CJK characters like '中' are not in WinAnsiEncoding used by Helvetica
+    with pytest.raises(ValueError, match="characters not present"):
+        page.get_text_width("中", font_name="Helvetica", font_size=12.0)
+
+
+def test_get_text_width_does_not_modify_page():
+    """get_text_width is a read-only operation that doesn't modify the page."""
+    doc = Document()
+    page = doc.pages.add()
+
+    # Get initial content stream
+    page._document._ensure_not_disposed()
+    eng = page._document._engine_pdf
+    initial_content = eng.page_contents[page._index]
+
+    # Call get_text_width
+    width = page.get_text_width("Test", font_name="Helvetica", font_size=12.0)
+
+    # Content stream should be unchanged
+    final_content = eng.page_contents[page._index]
+    assert initial_content == final_content
+
+    # Width should be a positive number
+    assert width > 0

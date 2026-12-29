@@ -17,7 +17,11 @@ from aspose_pdf.annotations import (
 from aspose_pdf.artifacts import ArtifactCollection
 from aspose_pdf.color import ColorValue
 from aspose_pdf.drawing import _ParagraphsCollection
-from aspose_pdf.exceptions import AsposePdfException, PdfValidationException
+from aspose_pdf.exceptions import (
+    AsposePdfException,
+    FontEmbeddingException,
+    PdfValidationException,
+)
 from aspose_pdf.image_resolution import ImageResolutionIssue
 from aspose_pdf.images import Image
 from aspose_pdf.page_size import PageSize
@@ -1359,6 +1363,73 @@ class Page:
             invisible=invisible,
         )
         return self
+
+    def get_text_width(
+        self, text: str, *, font_name: str = "Helvetica", font_size: float = 12.0
+    ) -> float:
+        """Return the width in points that *text* would occupy when rendered.
+
+        The width is calculated using the same font metrics resolution as
+        :meth:`add_text`. Standard 14 fonts are resolved through the library's
+        internal font registry (e.g., ``"Arial"`` → ``"Helvetica"``).
+
+        Args:
+            text: The text to measure. Must not be empty.
+            font_name: The font name. Defaults to ``"Helvetica"``. Standard
+                font aliases like ``"Arial"`` are supported.
+            font_size: Font size in points. Must be positive.
+
+        Returns:
+            The width in points that *text* would occupy with the given font
+            and size.
+
+        Raises:
+            ValueError: If *text* is empty or *font_size* is less than or
+                equal to zero.
+            FontEmbeddingException: If *font_name* cannot be resolved to a
+                standard font.
+
+        Example:
+            >>> doc = Document()
+            >>> page = doc.pages.add()
+            >>> page.get_text_width("H", font_name="Helvetica", font_size=12.0)
+            8.664
+        """
+        self._document._ensure_not_disposed()
+        if not text:
+            raise ValueError("text must not be empty")
+        if font_size <= 0:
+            raise ValueError("font_size must be positive")
+
+        # Normalize font name using the same mechanism as add_text
+        from aspose_pdf.engine.std_fonts import StandardFonts
+        from aspose_pdf.font_registry import FontRegistry
+
+        raw_font_name = str(font_name).lstrip("/")
+        normalized_name = FontRegistry.STANDARD_FONTS.get(raw_font_name, raw_font_name)
+
+        # Check if font is a standard 14 font
+        if normalized_name not in StandardFonts.ALL():
+            raise FontEmbeddingException(
+                f"Font '{font_name}' cannot be resolved: not a standard 14 font"
+            )
+
+        # Encode text to codes using the font's encoding
+        encoding = StandardFonts.get_default_encoding(normalized_name)
+        from aspose_pdf.engine.agl import encode_with_base_encoding
+
+        codes = encode_with_base_encoding(text, encoding)
+        if codes is None:
+            raise ValueError(
+                f"text contains characters not present in the '{font_name}' font encoding"
+            )
+
+        # Calculate width using std_metrics
+        from aspose_pdf.engine.std_metrics import text_width
+
+        width = text_width(codes, normalized_name, font_size)
+
+        return width
 
     def add_image(
         self,
