@@ -461,3 +461,55 @@ def test_new_field_pending_alternate_name_and_mapping_name_invalid_type():
         field.mapping_name = 123
     with pytest.raises(TypeError):
         field.mapping_name = b"bytes"
+
+
+def test_combo_box_field_selected_by_index_after_add_option():
+    """ComboBoxField.selected works when set after add_option calls but before adding to form."""
+    from aspose_pdf.forms import ComboBoxField
+
+    document = Document()
+    document.pages.add()
+
+    combo = ComboBoxField(document.pages[1], (100, 640, 150, 656))
+
+    # Add options using add_option
+    combo.add_option("Red")
+    combo.add_option("Yellow")
+    combo.add_option("Green")
+    combo.add_option("Blue")
+
+    # This should work - set selected by index (zero-based)
+    combo.selected = 3
+
+    # Verify the selection is correct
+    assert combo.selected == "Blue"  # Index 3 is the 4th option
+    assert combo.value == "Blue"
+
+    # Verify the field exists in the form
+    assert "combobox_1" in document.form
+
+
+def test_list_box_field_selected_by_index_after_add_option():
+    """ListBoxField.selected works when set after add_option calls but before adding to form."""
+    from aspose_pdf.forms import ListBoxField
+
+    document = Document()
+    document.pages.add()
+
+    listbox = ListBoxField(document.pages[1], (100, 640, 150, 656))
+
+    # Add options using add_option
+    listbox.add_option("Red")
+    listbox.add_option("Yellow")
+    listbox.add_option("Green")
+    listbox.add_option("Blue")
+
+    # This should work - set selected by index (zero-based)
+    listbox.selected = 2
+
+    # Verify the selection is correct
+    assert listbox.selected == "Green"  # Index 2 is the 3rd option
+    assert listbox.value == "Green"
+
+    # Verify the field exists in the form
+    assert "listbox_1" in document.form

@@ -1088,8 +1088,22 @@ class Field:
         This helper method is shared between ListBoxField and ComboBoxField
         to avoid code duplication.
         """
-        # Store the rect so we have it if needed in subclasses
-        _ = self._get_rect_for_add_option()
+        rect = self._get_rect_for_add_option()
+        widgets = [{"page_index": 0, "rect": rect}]
+        options = [(option_name, option_name)]
+        self._form._document._engine_pdf.create_form_field(
+            self._name, field_type, widgets, value=None, options=options
+        )
+        # Apply pending attributes that were set before the field was created
+        if hasattr(self, "_pending_alternate_name"):
+            self.alternate_name = self._pending_alternate_name
+            delattr(self, "_pending_alternate_name")
+        if hasattr(self, "_pending_mapping_name"):
+            self.mapping_name = self._pending_mapping_name
+            delattr(self, "_pending_mapping_name")
+        if hasattr(self, "_pending_partial_name"):
+            self.partial_name = self._pending_partial_name
+            delattr(self, "_pending_partial_name")
 
     @property
     def default_appearance(self) -> Any:
