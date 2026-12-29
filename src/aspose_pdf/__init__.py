@@ -249,6 +249,10 @@ generated_document = Document
 generated_pdfa = PdfAValidateOptions
 generated_forms = UnsignedContent
 
+# .NET compatibility alias: JavascriptAction (lowercase 's') is the name used by
+# Aspose.PDF for Python via .NET; JavaScriptAction (uppercase 'S') is the FOSS name.
+JavascriptAction = JavaScriptAction
+
 __all__ = [
     "AF_RELATIONSHIPS",
     "L2R",
@@ -333,6 +337,7 @@ __all__ = [
     "ImageStamp",
     "InkAnnotation",
     "JavaScriptAction",
+    "JavascriptAction",
     "KeySize",
     "LaunchAction",
     "Line",

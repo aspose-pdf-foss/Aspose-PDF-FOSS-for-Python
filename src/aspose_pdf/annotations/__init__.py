@@ -57,6 +57,10 @@ from aspose_pdf.interactive import (
     XYZDestination,
 )
 
+# .NET compatibility alias
+JavascriptAction = JavaScriptAction
+
+
 __all__ = [
     "Action",
     "Annotation",
@@ -84,6 +88,7 @@ __all__ = [
     "HighlightAnnotation",
     "InkAnnotation",
     "JavaScriptAction",
+    "JavascriptAction",
     "LaunchAction",
     "LineAnnotation",
     "LinkAnnotation",
@@ -1568,7 +1573,8 @@ class LinkAnnotation(Annotation):
         The action is stored in the annotation's ``/A`` entry within the
         ``Properties`` dictionary. Reading returns the raw dict as stored in
         the document; writing accepts either a dict, a GoToURIAction instance,
-        or a GoToRemoteAction instance.
+        a GoToRemoteAction instance, or any Action subclass from
+        ``aspose_pdf.interactive`` (e.g., ``JavaScriptAction``, ``LaunchAction``).
 
         Returns
         -------
@@ -1586,6 +1592,10 @@ class LinkAnnotation(Annotation):
         Setting a remote go-to action::
 
             link.action = GoToRemoteAction("sample.pdf", 1)
+
+        Setting a JavaScript action::
+
+            link.action = JavaScriptAction("app.alert('hello')")
         """
         return self.get_property("A")
 
@@ -1599,18 +1609,28 @@ class LinkAnnotation(Annotation):
             The action to set. If a dict, it must contain ``"S"`` and appropriate
             keys for the action type. If a GoToURIAction, the URI is extracted
             and stored. If a GoToRemoteAction, the remote file and destination
-            are extracted and stored.
+            are extracted and stored. Any ``aspose_pdf.interactive.Action``
+            subclass (e.g., ``JavaScriptAction``, ``LaunchAction``, ``NamedAction``,
+            ``ResetFormAction``, ``SubmitFormAction``, ``HideAction``, ``URIAction``,
+            ``GoToAction``) is also accepted.
             If ``None``, the action is removed.
 
         Raises
         ------
         TypeError
-            If ``value`` is not a dict, GoToURIAction, GoToRemoteAction, or None.
+            If ``value`` is not a dict, GoToURIAction, GoToRemoteAction, or an
+            ``Action`` subclass, or None.
         ValueError
             If ``value`` is a dict that does not contain valid action data.
         """
         if value is None:
             self.set_property("A", None)
+            return
+        # Handle action objects from aspose_pdf.interactive
+        from aspose_pdf.interactive import Action
+
+        if isinstance(value, Action):
+            self.set_property("A", value._spec())
             return
         if isinstance(value, GoToURIAction):
             self.set_property("A", {"S": "URI", "URI": value.uri})
