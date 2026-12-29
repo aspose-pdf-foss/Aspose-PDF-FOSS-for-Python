@@ -1420,6 +1420,35 @@ class ListBoxField(Field):
         current_options.append(option_name)
         self.options = current_options
 
+    def find_option_index(self, option_name: str) -> int | None:
+        """Return the zero-based index of the option with the given export value.
+
+        Parameters
+        ----------
+        option_name : str
+            The export value to search for.
+
+        Returns
+        -------
+        int | None
+            The zero-based index if found, or ``None`` if no option has this export value.
+
+        Examples
+        --------
+        >>> field = ListBoxField(document.pages[1])
+        >>> field.add_option("Option 1")
+        >>> field.add_option("Option 2")
+        >>> field.find_option_index("Option 1")
+        0
+        """
+        try:
+            for idx, (export, _) in enumerate(self.options):
+                if export == option_name:
+                    return idx
+            return None
+        except KeyError:
+            return None
+
 
 class ComboBoxField(Field):
     """A combo box field.
@@ -1483,6 +1512,38 @@ class ComboBoxField(Field):
             return
         current_options.append(option_name)
         self.options = current_options
+
+    def find_option_index(self, option_name: str) -> int | None:
+        """Return the zero-based index of the option with the given export value.
+
+        Parameters
+        ----------
+        option_name : str
+            The export value to search for.
+
+        Returns
+        -------
+        int | None
+            The zero-based index if found, or ``None`` if no option has this export value.
+
+        Examples
+        --------
+        >>> field = ComboBoxField(document.pages[1])
+        >>> field.add_option("Red")
+        >>> field.add_option("Green")
+        >>> field.add_option("Blue")
+        >>> field.find_option_index("Green")
+        1
+        >>> field.find_option_index("Yellow") is None
+        True
+        """
+        try:
+            for idx, (export, _) in enumerate(self.options):
+                if export == option_name:
+                    return idx
+            return None
+        except KeyError:
+            return None
 
 
 class PushButtonField(Field):

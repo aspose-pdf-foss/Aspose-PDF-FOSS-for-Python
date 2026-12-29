@@ -1062,3 +1062,45 @@ def test_list_box_add_option_persists(document, tmp_path):
     with Document(bytes1) as reloaded:
         reloaded_field = reloaded.form["list1"]
         assert reloaded_field.options == [("Initial", "Initial"), ("Added", "Added")]
+
+
+def test_combo_box_find_option_index(document):
+    """ComboBoxField.find_option_index returns the index of an option by export value."""
+    field = document.form.add_combo_box(
+        "combo1", 1, (10, 10, 150, 30),
+        ["initial"]
+    )
+
+    # Set up export/display pairs
+    field.options = [("alpha", "Alpha Option"), ("beta", "Beta Option"), ("gamma", "Gamma Option")]
+
+    # Test finding existing option
+    assert field.find_option_index("beta") == 1
+    assert field.find_option_index("alpha") == 0
+    assert field.find_option_index("gamma") == 2
+
+    # Test finding non-existent option
+    assert field.find_option_index("delta") is None
+
+    # Test finding non-existent option
+    assert field.find_option_index("") is None
+
+
+def test_list_box_find_option_index(document):
+    """ListBoxField.find_option_index returns the index of an option by export value."""
+    field = document.form.add_list_box(
+        "list1", 1, (10, 10, 150, 100),
+        ["initial"]
+    )
+
+    # Set up export/display pairs
+    field.options = [("red", "Red Color"), ("green", "Green Color"), ("blue", "Blue Color")]
+
+    # Test finding existing option
+    assert field.find_option_index("green") == 1
+    assert field.find_option_index("red") == 0
+    assert field.find_option_index("blue") == 2
+
+    # Test finding non-existent option
+    assert field.find_option_index("yellow") is None
+    assert field.find_option_index("") is None
