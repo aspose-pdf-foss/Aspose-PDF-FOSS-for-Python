@@ -2125,6 +2125,21 @@ class SimplePdf:
         for i, (rect, content) in enumerate(zip(self.pages, self.page_contents)):
             self._create_cos_page(i, rect, content)
 
+    def _ensure_pages_tree_has_resources(self) -> None:
+        """Ensure the Pages tree has a /Resources dictionary."""
+        if self._cos_doc is None:
+            return
+        from .cos import PdfName
+
+        root = self._resolve(self._cos_doc.trailer.mapping.get(PdfName("Root")))
+        if root is None:
+            return
+        pages_ref = root.mapping.get(PdfName("Pages"))
+        pages = self._resolve(pages_ref)
+        if pages is not None and isinstance(pages, PdfDictionary):
+            if PdfName("Resources") not in pages.mapping:
+                pages.mapping[PdfName("Resources")] = PdfDictionary({})
+
     #: Page-level keys a copied page must not inherit verbatim. ``/Parent``
     #: names the tree node the *source* hangs from, and ``/Annots`` is rebuilt
     #: so the two pages do not share annotation objects. ``/Contents`` is not
@@ -2156,6 +2171,12 @@ class SimplePdf:
         pages_dict = self._resolve(pages_ref)
 
         # Create Page object
+        # /Resources is required and inheritable (ISO 32000-1 table 30).
+        # Ensure the Pages tree has Resources (it may be missing in loaded PDFs)
+        self._ensure_pages_tree_has_resources()
+        # Pages inherit Resources from the parent Pages tree, which always
+        # has an empty Resources dictionary. External readers that follow
+        # the parent chain can find it there.
         page = PdfDictionary(
             {
                 PdfName("Type"): PdfName("Page"),
@@ -2286,6 +2307,7 @@ class SimplePdf:
         """Resolve an inheritable page attribute, walking up the /Parent chain."""
         from .cos import PdfDictionary, PdfName
 
+        # First pass: walk the chain to detect cycles
         node = page_dict
         seen: set[int] = set()
         depth = 0
@@ -2300,6 +2322,11 @@ class SimplePdf:
             if node_id in seen:
                 raise PdfParseException("Page parent chain contains a cycle")
             seen.add(node_id)
+            node = self._resolve(node.mapping.get(PdfName("Parent")))
+
+        # Second pass: find the attribute, starting from the original page
+        node = page_dict
+        while isinstance(node, PdfDictionary):
             val = node.mapping.get(PdfName(key))
             if val is not None:
                 return self._resolve(val)

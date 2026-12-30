@@ -1218,3 +1218,144 @@ def test_get_text_width_does_not_modify_page():
 
     # Width should be a positive number
     assert width > 0
+
+
+def test_page_created_without_source_has_resources():
+    """Page created without a source page should have a /Resources dictionary.
+
+    Resources can be on the page itself or inherited from the parent Pages tree.
+    """
+    doc = Document()
+    page = doc.pages.add()
+
+    # Verify the page has a /Resources dictionary (on page or inherited)
+    engine = doc._engine_pdf
+    page_dict = engine._get_page_dict(page._index)
+
+    # Check if Resources is on the page directly
+    if PdfName("Resources") in page_dict.mapping:
+        resources = page_dict.mapping[PdfName("Resources")]
+    else:
+        # Check inherited Resources from parent
+        resources = engine._get_inherited_attr(page_dict, "Resources")
+
+    # Resources must be present (ISO 32000-1 table 30)
+    assert resources is not None
+    assert isinstance(resources, PdfDictionary)
+    # Empty Resources is acceptable per ISO 32000-1
+
+
+def test_page_created_from_source_has_resources():
+    """Page created from a source page should have a /Resources dictionary.
+
+    Resources can be on the page itself or inherited from the parent Pages tree.
+    """
+    # Create a source document with a page
+    source_doc = Document()
+    source_doc.pages.add()
+
+    # Save and reload to ensure proper page structure
+    buffer = io.BytesIO()
+    source_doc.save(buffer)
+    buffer.seek(0)
+
+    # Load the saved document and add a page
+    doc = Document(buffer)
+    page = doc.pages.add()
+
+    # Verify the new page has a /Resources dictionary
+    engine = doc._engine_pdf
+    page_dict = engine._get_page_dict(page._index)
+
+    # Check if Resources is on the page directly
+    if PdfName("Resources") in page_dict.mapping:
+        resources = page_dict.mapping[PdfName("Resources")]
+    else:
+        # Check inherited Resources from parent
+        resources = engine._get_inherited_attr(page_dict, "Resources")
+
+    # Resources must be present
+    assert resources is not None
+    assert isinstance(resources, PdfDictionary)
+
+
+def test_pages_tree_has_resources_after_creating_new_page_in_loaded_pdf():
+    """When loading a PDF without Resources on Pages tree, adding a page should add Resources.
+
+    This test specifically checks that when a PDF is loaded that doesn't have
+    /Resources on the Pages tree, adding a new page will ensure the Pages tree
+    gets an empty /Resources dictionary so pages can inherit it.
+    """
+    # Create a hand-built PDF without Resources on the Pages tree
+    hand_built_pdf = _hand_built(
+        {
+            1: b"<< /Type /Catalog /Pages 2 0 R >>",
+            2: b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",  # No /Resources here
+            3: (
+                b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] "
+                b"/Contents 4 0 R /Resources << >> >>"
+            ),
+            4: b"<< /Length 0 >>\nstream\n\nendstream",
+        }
+    )
+
+    # Load the PDF - it should work
+    doc = Document(io.BytesIO(hand_built_pdf))
+
+    # Verify the Pages tree initially has no Resources
+    engine = doc._engine_pdf
+    root = engine._resolve(engine._cos_doc.trailer.mapping.get(PdfName("Root")))
+    pages = engine._resolve(root.mapping.get(PdfName("Pages")))
+    assert PdfName("Resources") not in pages.mapping, "Loaded PDF should not have Resources on Pages tree"
+
+    # Add a new page to the loaded document
+    new_page = doc.pages.add()
+    new_page.add_text("NEW PAGE", 60, 700, font_size=12)
+
+    # Now verify the Pages tree has Resources (this is what the fix ensures)
+    pages_after = engine._resolve(root.mapping.get(PdfName("Pages")))
+    assert PdfName("Resources") in pages_after.mapping, "Pages tree must have Resources after adding a page"
+
+    # Save and re-check
+    buffer = io.BytesIO()
+    doc.save(buffer)
+    saved_pdf = buffer.getvalue()
+
+    # Parse the saved PDF to verify Resources is on the Pages object
+    # Find the Pages object in the saved PDF
+    pages_obj_start = saved_pdf.find(b"2 0 obj")
+    if pages_obj_start != -1:
+        pages_obj_end = saved_pdf.find(b"endobj", pages_obj_start)
+        pages_obj = saved_pdf[pages_obj_start:pages_obj_end]
+        assert b"/Resources" in pages_obj, "Saved PDF must have Resources on Pages object"
+
+
+def test_pages_tree_has_resources_after_adding_page_to_new_document():
+    """When adding a page to a new document, Pages tree should have Resources.
+
+    This is a regression test for new documents created from scratch.
+    Even though _ensure_cos adds Resources initially, we verify this behavior.
+    """
+    doc = Document()
+    doc.pages.add().add_text("PAGE 1", 60, 700, font_size=12)
+
+    # Add another page
+    doc.pages.add().add_text("PAGE 2", 60, 700, font_size=12)
+
+    # Save and verify Resources is present
+    buffer = io.BytesIO()
+    doc.save(buffer)
+
+    # Get the saved PDF bytes
+    saved_pdf = buffer.getvalue()
+
+    # The saved PDF should have Resources
+    assert b"/Resources" in saved_pdf
+
+    # Reload and verify
+    buffer.seek(0)
+    doc2 = Document(buffer)
+    engine = doc2._engine_pdf
+    root = engine._resolve(engine._cos_doc.trailer.mapping.get(PdfName("Root")))
+    pages = engine._resolve(root.mapping.get(PdfName("Pages")))
+    assert PdfName("Resources") in pages.mapping, "Reloaded document Pages tree should have Resources"
