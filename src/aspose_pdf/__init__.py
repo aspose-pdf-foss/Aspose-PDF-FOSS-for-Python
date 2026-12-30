@@ -26,6 +26,7 @@ from .annotations import (
     StrikeOutAnnotation,
     TextAnnotation,
     UnderlineAnnotation,
+    XYZExplicitDestination,
     quad_from_rect,
 )
 from .artifacts import BackgroundArtifact
@@ -479,6 +480,7 @@ __all__ = [
     "ViewerPreference",
     "ViewerPreferences",
     "XYZDestination",
+    "XYZExplicitDestination",
     "XmpArray",
     "XmpField",
     "XmpPacket",

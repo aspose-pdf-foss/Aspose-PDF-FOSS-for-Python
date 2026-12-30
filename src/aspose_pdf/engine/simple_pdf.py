@@ -12276,7 +12276,15 @@ class SimplePdf:
                     [_pdf_text_string(str(item)) for item in value]
                 )
             else:
-                mapping[pdf_key] = PdfString(str(value))
+                # Handle XYZExplicitDestination by converting to Destination
+                # Check for XYZExplicitDestination using duck typing
+                if hasattr(value, "_to_destination"):
+                    destination = value._to_destination()
+                    mapping[pdf_key] = self._destination_cos(
+                        destination, self._make_page_ref
+                    )
+                else:
+                    mapping[pdf_key] = PdfString(str(value))
         return PdfDictionary(mapping)
 
     def _interactive_target_cos(self, target: Any) -> tuple[Any, str]:
@@ -12292,6 +12300,10 @@ class SimplePdf:
             # the catalog says where it lands. Reading one back gives the name
             # again, so this is the inverse of what the property channel reports.
             return PdfString(_destination_name_bytes(target)), "Dest"
+        # Handle XYZExplicitDestination by converting to Destination
+        if hasattr(target, "_to_destination"):
+            destination = target._to_destination()
+            return self._destination_cos(destination, self._make_page_ref), "Dest"
         raise TypeError(
             "target must be an Action, a Destination, or the name of one"
         )

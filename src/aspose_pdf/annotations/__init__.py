@@ -125,6 +125,7 @@ __all__ = [
     "URIAction",
     "UnderlineAnnotation",
     "XYZDestination",
+    "XYZExplicitDestination",
     "quad_from_rect",
 ]
 
@@ -386,6 +387,299 @@ class GoToRemoteAction:
         if dest is None:
             return f"GoToRemoteAction({self._remote_pdf!r})"
         return f"GoToRemoteAction({self._remote_pdf!r}, {dest!r})"
+
+
+class XYZExplicitDestination:
+    """Represents explicit destination that displays the page with the coordinates (left, top) positioned at the upper-left corner of the window and the contents of the page magnified by the factor zoom.
+
+    A null value for any of the parameters left, top, or zoom specifies that the current value of that parameter is used.
+
+    This class provides compatibility with Aspose.PDF for Python via .NET's
+    ``aspose.pdf.annotations.XYZExplicitDestination`` API.
+
+    Constructors
+    ----------
+    XYZExplicitDestination(page, left, top, zoom)
+        Creates a new explicit destination for the given page object.
+    XYZExplicitDestination(document, page_number, left, top, zoom)
+        Creates a new explicit destination for the given page number in the document.
+    XYZExplicitDestination(page_number, left, top, zoom)
+        Creates a new explicit destination for the given page number.
+
+    Parameters
+    ----------
+    page : Page or int
+        The page object or page number (1-based).
+    document : Document, optional
+        The document containing the page (used with page_number constructor).
+    page_number : int
+        The one-based page number in the document.
+    left : float
+        The horizontal position (x-coordinate) in PDF user space.
+    top : float
+        The vertical position (y-coordinate) in PDF user space.
+    zoom : float
+        The zoom factor (magnification) for the view.
+
+    Examples
+    --------
+    Creating an explicit destination with a page number::
+
+        destination = XYZExplicitDestination(1, 0.0, 0.0, 0.5)
+
+    Creating an explicit destination with a page object::
+
+        page = document.pages[1]
+        destination = XYZExplicitDestination(page, 0.0, 0.0, 0.5)
+
+    Notes
+    -----
+    This class stores the destination parameters and can be used with
+    GoToAction to create navigation targets. It is not a Destination
+    subclass itself but can be converted to one for internal use.
+    """
+
+    __slots__ = ("_left", "_page", "_page_number", "_top", "_zoom")
+
+    def __init__(
+        self,
+        page_number_or_page: object,
+        left_or_document: object,
+        top: object | None = None,
+        zoom: object | None = None,
+        extra: object | None = None,
+    ):
+        """Initialize XYZExplicitDestination.
+
+        This constructor supports three signatures for compatibility with
+        Aspose.PDF for Python via .NET:
+
+        - ``XYZExplicitDestination(page, left, top, zoom)`` where ``page`` is
+          a Page object or a page number
+        - ``XYZExplicitDestination(document, page_number, left, top, zoom)`` where
+          ``document`` is a Document and ``page_number`` is an integer
+        - ``XYZExplicitDestination(page_number, left, top, zoom)`` where ``page_number``
+          is an integer
+
+        The page parameter can be either a Page object, a Document object, or
+        an integer page number (1-based).
+
+        Parameters
+        ----------
+        page_number_or_page : Page or Document or int
+            The page object, document, or page number.
+        left_or_document : int or float or Document
+            The page number (if first arg is Document) or left coordinate.
+        top : float, optional
+            The top coordinate.
+        zoom : float, optional
+            The zoom factor.
+        extra : float, optional
+            Additional parameter for document constructor.
+
+        Raises
+        ------
+        TypeError
+            If arguments do not match any of the valid constructor signatures.
+        ValueError
+            If page_number is not a positive integer.
+        """
+        from aspose_pdf.document import Document
+        from aspose_pdf.pages import Page
+
+        # Pattern 3: XYZExplicitDestination(document, page_number, left, top, zoom)
+        # This must be checked first because Document could potentially be confused
+        if isinstance(page_number_or_page, Document):
+            # XYZExplicitDestination(document, page_number, left, top, zoom)
+            if extra is None:
+                raise TypeError(
+                    "XYZExplicitDestination(document, page_number, left, top, zoom) "
+                    "missing required argument 'zoom'"
+                )
+
+            # document is unused - we only need page_number
+            _ = page_number_or_page
+            page_number = left_or_document
+            left = top  # 3rd arg (named 'top' in signature) is actually left
+            top_coord = zoom  # 4th arg (named 'zoom' in signature) is actually top
+            zoom_arg = extra  # 5th arg (named 'extra' in signature) is zoom
+
+            # Validate page_number
+            if isinstance(page_number, bool) or not isinstance(page_number, int):
+                raise TypeError(
+                    f"page_number must be an integer, got {type(page_number).__name__}"
+                )
+            if page_number < 1:
+                raise ValueError("page_number must be a positive integer")
+
+            # Validate left
+            if isinstance(left, bool) or not isinstance(left, (int, float)):
+                raise TypeError(
+                    f"left must be a number, got {type(left).__name__}"
+                )
+
+            # Validate top
+            if isinstance(top_coord, bool) or not isinstance(top_coord, (int, float)):
+                raise TypeError(
+                    f"top must be a number, got {type(top_coord).__name__}"
+                )
+
+            # Validate zoom
+            if isinstance(zoom_arg, bool) or not isinstance(zoom_arg, (int, float)):
+                raise TypeError(
+                    f"zoom must be a number, got {type(zoom_arg).__name__}"
+                )
+
+            self._page = None
+            self._page_number = int(page_number)
+            self._left = float(left)
+            self._top = float(top_coord)
+            self._zoom = float(zoom_arg)
+            return
+
+        # Helper to validate numeric arguments
+        def _validate_numeric(name: str, value: object, allow_none: bool = False):
+            if isinstance(value, bool):
+                raise TypeError(f"{name} must be a number, got bool")
+            if allow_none and value is None:
+                return
+            if not isinstance(value, (int, float)):
+                raise TypeError(f"{name} must be a number, got {type(value).__name__}")
+
+        # Pattern 1 and 2: XYZExplicitDestination(page_number, left, top, zoom) or XYZExplicitDestination(page, left, top, zoom)
+        # Check if first argument is a Page object
+        if isinstance(page_number_or_page, Page):
+            page = page_number_or_page
+            left = left_or_document
+            zoom_arg = zoom
+
+            _validate_numeric("left", left)
+            _validate_numeric("top", top, allow_none=True)
+            _validate_numeric("zoom", zoom_arg, allow_none=True)
+
+            self._page = page
+            self._page_number = None
+            self._left = float(left)
+            self._top = float(top)
+            self._zoom = float(zoom_arg) if zoom_arg is not None else None
+            return
+
+        # Pattern 1: XYZExplicitDestination(page_number, left, top, zoom)
+        if isinstance(page_number_or_page, bool) or isinstance(page_number_or_page, int):
+            page_number = page_number_or_page
+            left = left_or_document
+            zoom_arg = zoom
+
+            # Validate we have exactly 4 arguments
+            if extra is not None:
+                raise TypeError(
+                    "XYZExplicitDestination() takes 4 arguments (page_number, left, top, zoom) "
+                    f"but {5} were given"
+                )
+
+            if isinstance(page_number, bool) or not isinstance(page_number, int):
+                raise TypeError(
+                    f"page_number must be an integer, got {type(page_number).__name__}"
+                )
+            if page_number < 1:
+                raise ValueError("page_number must be a positive integer")
+
+            _validate_numeric("left", left)
+            _validate_numeric("top", top, allow_none=True)
+            _validate_numeric("zoom", zoom_arg, allow_none=True)
+
+            self._page = None
+            self._page_number = int(page_number)
+            self._left = float(left)
+            self._top = float(top)
+            self._zoom = float(zoom_arg) if zoom_arg is not None else None
+            return
+
+        # No pattern matched
+        raise TypeError(
+            "XYZExplicitDestination() requires either "
+            "(page, left, top, zoom), "
+            "(document, page_number, left, top, zoom), or "
+            "(page_number, left, top, zoom)"
+        )
+
+    @property
+    def page(self) -> int:
+        """The page number (1-based).
+
+        Returns
+        -------
+        int
+            The one-based page number in the document.
+        """
+        if self._page_number is not None:
+            return self._page_number
+        from aspose_pdf.pages import Page
+
+        if isinstance(self._page, Page):
+            # Get page number from document
+            if hasattr(self._page, "_index") and self._page._index is not None:
+                # Page index is 0-based, convert to 1-based
+                return self._page._index + 1
+            # Try to get page index from document
+            if hasattr(self._page, "document") and self._page.document is not None:
+                for i, p in enumerate(self._page.document.pages):
+                    if p is self._page:
+                        return i + 1
+        raise RuntimeError("Could not determine page number")
+
+    @property
+    def left(self) -> float:
+        """The horizontal position (x-coordinate) in PDF user space.
+
+        Returns
+        -------
+        float
+            The left coordinate.
+        """
+        return self._left
+
+    @property
+    def top(self) -> float:
+        """The vertical position (y-coordinate) in PDF user space.
+
+        Returns
+        -------
+        float
+            The top coordinate.
+        """
+        return self._top
+
+    @property
+    def zoom(self) -> float | None:
+        """The zoom factor (magnification) for the view.
+
+        A None value specifies that the current zoom value is used.
+
+        Returns
+        -------
+        float or None
+            The zoom factor, or None if not set.
+        """
+        return self._zoom
+
+    def _to_destination(self):
+        """Convert to internal XYZDestination for PDF serialization.
+
+        Returns
+        -------
+        XYZDestination
+            The internal XYZDestination representation.
+        """
+        from aspose_pdf.interactive import XYZDestination
+
+        page = self.page
+        return XYZDestination(
+            page=page,
+            left=self._left,
+            top=self._top,
+            zoom=self._zoom
+        )
 
 
 class DefaultAppearance:
