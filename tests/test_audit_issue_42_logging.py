@@ -141,3 +141,43 @@ def test_compress_streams_logs_compression_skip(
         "compress_streams: skipped stream compression" in r.message
         for r in caplog.records
     ), caplog.text
+
+
+def test_compress_streams_detects_zlib_without_filter(tmp_path) -> None:
+    """Test that compress_streams detects zlib-compressed streams missing /Filter.
+
+    This test verifies the fix for the bug where annotation appearance streams
+    from loaded PDFs could be zlib-compressed without a /Filter /FlateDecode entry.
+    Without the fix, the compressed bytes would be saved without declaring the
+    compression, causing PDF readers to fail to display the annotations.
+    """
+    from aspose_pdf.engine.cos import PdfName, PdfStream
+
+    # Create a minimal PDF with a zlib-compressed stream (like annotation AP stream)
+    # Zlib header 0x78 0x9c (CMF=0x78, FLG=0x9c) is a valid zlib stream
+    # Compressed "BT (Hi) Tj ET" content stream
+    zlib_header = b"\x78\x9c"
+    compressed_content = zlib_header + zlib.compress(b"BT (Hi) Tj ET", 9)[2:]  # skip zlib header
+
+    pdf = SimplePdf()
+    pdf._ensure_cos()
+
+    # Create a stream with zlib data but no /Filter (the bug scenario)
+    stream = PdfStream(compressed_content)
+    stream_ref = pdf._cos_doc.register_object(stream)
+    root_ref = pdf._cos_doc.trailer.mapping[PdfName("Root")]
+    pdf._cos_doc.objects[root_ref.object_number].mapping[PdfName("TestStream")] = stream_ref
+
+    # Before compress_streams: no /Filter
+    assert PdfName("Filter") not in stream, "Stream should not have /Filter initially"
+
+    # Run compress_streams - it should detect zlib and add /Filter
+    pdf.compress_streams()
+
+    # After compress_streams: /Filter should be present
+    assert PdfName("Filter") in stream, "Stream should have /Filter after compress_streams"
+    assert stream[PdfName("Filter")] == PdfName("FlateDecode"), "Filter should be FlateDecode"
+    # Length should be set to the compressed data length
+    assert PdfName("Length") in stream, "Stream should have /Length after compress_streams"
+    # Length is stored as an int directly, not as PdfNumber
+    assert stream[PdfName("Length")] == len(compressed_content), "Length should match compressed data"

@@ -4381,6 +4381,11 @@ class SimplePdf:
             self._sync_metadata_to_cos()
             self._sync_xmp_to_cos()
             self._sync_attachments_to_cos()
+            # Fix any streams that are compressed but missing /Filter
+            # This handles annotation appearance streams from loaded PDFs.
+            # Run compress_streams with only_fix_missing_filter=True to add /Filter
+            # to already-compressed streams without compressing anything.
+            self.compress_streams(include_fonts=False, only_fix_missing_filter=True)
             encryption = self._writer_encryption()
             self._sync_file_id_to_cos(replace=encryption is not None)
             if self._redacted or self._sanitized:
@@ -15507,11 +15512,19 @@ class SimplePdf:
         if removed:
             logger.info("Removed %d unused stream object(s).", removed)
 
-    def compress_streams(self, *, include_fonts: bool = True) -> None:
+    def compress_streams(
+        self, *, include_fonts: bool = True, only_fix_missing_filter: bool = False
+    ) -> None:
         """Compress uncompressed streams using FlateDecode.
 
         When *include_fonts* is False, embedded font programs
         (``/FontFile``/``/FontFile2``/``/FontFile3``) are left uncompressed.
+
+        When *only_fix_missing_filter* is True, only streams that are already
+        zlib-compressed but missing ``/Filter`` will get the filter added.
+        Uncompressed streams will NOT be compressed. This is used during save
+        to fix annotation appearance streams from loaded PDFs without re-compressing
+        newly created content.
         """
         if not self._cos_doc:
             return
@@ -15535,10 +15548,30 @@ class SimplePdf:
         logger.info("Compressing PDF streams")
         filter_key = PdfName("Filter")
         length_key = PdfName("Length")
+        flate_name = PdfName("FlateDecode")
         for obj_num, obj in self._cos_doc.objects.items():
             if not isinstance(obj, PdfStream) or obj_num in font_program_ids:
                 continue
-            # Only compress if not already compressed
+            # If already compressed with FlateDecode, nothing to do
+            if filter_key in obj and obj[filter_key] == flate_name:
+                continue
+            # Check if stream is already compressed (zlib header like 0x78 0x9c or 0x48 0x89)
+            # but missing /Filter - this is the bug we need to fix
+            # Zlib header: CMF (bits 0-3 = CM 8 for deflate, bits 4-7 = CINFO)
+            # FLG (check bits ensure (CMF*256+FLG) % 31 == 0)
+            if len(obj.content) >= 2:
+                cmf = obj.content[0]
+                flg = obj.content[1]
+                # Check if this is a zlib header: CM=8 (deflate) and valid check
+                if (cmf & 0x0F) == 8 and (cmf * 256 + flg) % 31 == 0:
+                    # Stream appears to be zlib-compressed but lacks /Filter
+                    # Add /Filter /FlateDecode to fix the bug
+                    obj[filter_key] = flate_name
+                    obj[length_key] = len(obj.content)
+                    continue
+            # Only compress if not already compressed and not in "fix only" mode
+            if only_fix_missing_filter:
+                continue
             if filter_key in obj:
                 continue
             try:
@@ -15552,7 +15585,7 @@ class SimplePdf:
             # Only use compression if it actually reduces size
             if len(compressed) < len(obj.content):
                 obj.content = compressed
-                obj[filter_key] = PdfName("FlateDecode")
+                obj[filter_key] = flate_name
                 obj[length_key] = len(obj.content)
         self._authored_font_cache.clear()
 
