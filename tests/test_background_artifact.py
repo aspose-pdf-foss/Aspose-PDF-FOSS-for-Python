@@ -251,6 +251,136 @@ class TestBackgroundArtifact:
         # Verify blue color (0 0 1) is in the PDF
         assert b"0 0 1" in pdf_content2 or b"1.0" in pdf_content2, "Blue background color should be stored in PDF"
 
+    def test_opacity_none_by_default(self):
+        """Test that opacity is 1.0 by default."""
+        artifact = BackgroundArtifact()
+        assert artifact.opacity == 1.0
+
+    def test_opacity_setter_with_valid_value(self):
+        """Test setting opacity with a valid value."""
+        artifact = BackgroundArtifact()
+        artifact.opacity = 0.5
+        assert artifact.opacity == 0.5
+
+    def test_opacity_setter_with_zero(self):
+        """Test setting opacity to 0.0 (fully transparent)."""
+        artifact = BackgroundArtifact()
+        artifact.opacity = 0.0
+        assert artifact.opacity == 0.0
+
+    def test_opacity_setter_with_one(self):
+        """Test setting opacity to 1.0 (fully opaque)."""
+        artifact = BackgroundArtifact()
+        artifact.opacity = 1.0
+        assert artifact.opacity == 1.0
+
+    def test_opacity_setter_with_integer(self):
+        """Test setting opacity with integer (should be converted to float)."""
+        artifact = BackgroundArtifact()
+        artifact.opacity = 0
+        assert artifact.opacity == 0.0
+        artifact.opacity = 1
+        assert artifact.opacity == 1.0
+
+    def test_opacity_setter_invalid_value_low(self):
+        """Test that setting opacity below 0.0 raises ValueError."""
+        artifact = BackgroundArtifact()
+        with pytest.raises(ValueError, match=r"opacity must be between 0\.0 and 1\.0"):
+            artifact.opacity = -0.1
+
+    def test_opacity_setter_invalid_value_high(self):
+        """Test that setting opacity above 1.0 raises ValueError."""
+        artifact = BackgroundArtifact()
+        with pytest.raises(ValueError, match=r"opacity must be between 0\.0 and 1\.0"):
+            artifact.opacity = 1.1
+
+    def test_opacity_setter_invalid_type(self):
+        """Test that setting opacity with invalid type raises TypeError."""
+        artifact = BackgroundArtifact()
+        with pytest.raises(TypeError, match="opacity must be a number"):
+            artifact.opacity = "0.5"
+
+    def test_opacity_affects_saved_pdf(self, tmp_path):
+        """Test that opacity affects the saved PDF content with ExtGState."""
+        from aspose_pdf import Color
+
+        d = Document()
+        p = d.pages.add()
+
+        artifact = BackgroundArtifact()
+        from aspose_pdf.engine.simple_pdf import _TRANSPARENT_PIXEL_PNG
+        artifact.background_image = _TRANSPARENT_PIXEL_PNG
+        artifact.background_color = Color.red
+        artifact.opacity = 0.5
+        p._artifacts.append(artifact)
+
+        target = tmp_path / "artifact_opacity_test.pdf"
+        d.save(target)
+        d.close()
+
+        pdf_content = target.read_bytes()
+        # When opacity < 1.0, ExtGState /GS0 with /ca and /CA entries should be present
+        assert b"/GS0" in pdf_content or b"/ExtGState" in pdf_content, "ExtGState should be present when opacity < 1.0"
+
+    def test_opacity_default_no_extgstate(self, tmp_path):
+        """Test that opacity=1.0 (default) does not add ExtGState."""
+        d = Document()
+        p = d.pages.add()
+
+        artifact = BackgroundArtifact()
+        from aspose_pdf.engine.simple_pdf import _TRANSPARENT_PIXEL_PNG
+        artifact.background_image = _TRANSPARENT_PIXEL_PNG
+        p._artifacts.append(artifact)
+
+        target = tmp_path / "artifact_no_opacity_test.pdf"
+        d.save(target)
+        d.close()
+
+        pdf_content = target.read_bytes()
+        # When opacity = 1.0, no ExtGState should be present
+        # The /GS0 gs operator should not appear
+        assert b"/GS0 gs" not in pdf_content, "No ExtGState operator should be present when opacity = 1.0"
+
+    def test_multiple_artifacts_with_different_opacity(self, tmp_path):
+        """Test multiple BackgroundArtifact objects with different opacities on the same page."""
+        d = Document()
+        p = d.pages.add()
+
+        from aspose_pdf.engine.simple_pdf import _TRANSPARENT_PIXEL_PNG
+
+        # First artifact with opacity 0.5
+        artifact1 = BackgroundArtifact()
+        artifact1.background_image = _TRANSPARENT_PIXEL_PNG
+        artifact1.background_color = Color.red
+        artifact1.opacity = 0.5
+        p._artifacts.append(artifact1)
+
+        # Second artifact with opacity 0.3
+        artifact2 = BackgroundArtifact()
+        artifact2.background_image = _TRANSPARENT_PIXEL_PNG
+        artifact2.background_color = Color.blue
+        artifact2.opacity = 0.3
+        p._artifacts.append(artifact2)
+
+        target = tmp_path / "artifact_multi_opacity_test.pdf"
+        d.save(target)
+        d.close()
+
+        # Verify the PDF loads correctly
+        d2 = Document(target)
+        p2 = d2.pages[1]
+        assert len(p2._artifacts) == 2
+        d2.close()
+
+        pdf_content = target.read_bytes()
+        # Both opacity values should be present in the PDF
+        # The form XObjects each have their own ExtGState with the same name (GS0)
+        # but different opacity values
+        assert b"/GS0" in pdf_content, "ExtGState GS0 should be present"
+        # Check that both opacity values are stored (in different form XObjects)
+        assert b"/CA 0.5" in pdf_content, "Opacity 0.5 should be present"
+        assert b"/CA 0.3" in pdf_content, "Opacity 0.3 should be present"
+
 
 class TestArtifactCollectionInternal:
     """Tests for ArtifactCollection internal usage (via _artifacts)."""

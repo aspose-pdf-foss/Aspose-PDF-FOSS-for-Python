@@ -90,9 +90,12 @@ class BackgroundArtifact:
     background_color : Color or None
         The background color to fill before the image is drawn. If None,
         the background is transparent.
+    opacity : float
+        The opacity of the artifact, from 0.0 (fully transparent) to 1.0
+        (fully opaque). Default is 1.0.
     """
 
-    __slots__ = ("_background_color", "_image_data", "_image_path")
+    __slots__ = ("_background_color", "_image_data", "_image_path", "_opacity")
 
     def __init__(self) -> None:
         """Create a new BackgroundArtifact with no image.
@@ -102,10 +105,52 @@ class BackgroundArtifact:
 
         The background_color property can be set to fill the background with
         a solid color before the background image is drawn.
+
+        The opacity property controls the transparency of the artifact when
+        drawn on the page.
         """
         self._image_data: bytes | None = None
         self._image_path: str | None = None
         self._background_color: Any = None
+        self._opacity: float = 1.0
+
+    @property
+    def opacity(self) -> float:
+        """Get the opacity of the background artifact.
+
+        Returns the current opacity value, which controls how transparent
+        or opaque the artifact appears when drawn on the page. Values
+        range from 0.0 (fully transparent) to 1.0 (fully opaque).
+
+        Returns
+        -------
+        float
+            The opacity value, between 0.0 and 1.0.
+        """
+        return self._opacity
+
+    @opacity.setter
+    def opacity(self, value: float) -> None:
+        """Set the opacity of the background artifact.
+
+        Parameters
+        ----------
+        value : float
+            The opacity value, between 0.0 (fully transparent) and 1.0
+            (fully opaque).
+
+        Raises
+        ------
+        TypeError
+            If value is not a number.
+        ValueError
+            If value is not between 0.0 and 1.0.
+        """
+        if not isinstance(value, (int, float)):
+            raise TypeError(f"opacity must be a number, got {type(value).__name__}")
+        if value < 0.0 or value > 1.0:
+            raise ValueError("opacity must be between 0.0 and 1.0")
+        self._opacity = float(value)
 
     @property
     def background_image(self) -> bytes | None:
@@ -524,6 +569,14 @@ class ArtifactCollection:
         from aspose_pdf.engine.content_authoring import format_number, normalize_color
         content_parts = []
 
+        # Add opacity ExtGState if opacity < 1.0
+        opacity = artifact._opacity
+        ext_gstates: dict[str, dict[str, Any]] = {}
+        if opacity < 1.0:
+            ext_gstates["GS0"] = {"ca": opacity, "CA": opacity}
+            # Apply opacity before drawing
+            content_parts.append(b"/GS0 gs\n")
+
         if artifact._background_color is not None:
             # Normalize the color to 1, 3, or 4 components
             bg_color = normalize_color(artifact._background_color)
@@ -552,9 +605,9 @@ class ArtifactCollection:
 
         content = b"".join(content_parts)
 
-        # Build resources with the image XObject
+        # Build resources with the image XObject and ExtGState if needed
         resources = engine._build_appearance_resources(
-            ext_gstates={},
+            ext_gstates=ext_gstates,
             fonts={},
             xobjects={"Im0": image_xobject},
         )
