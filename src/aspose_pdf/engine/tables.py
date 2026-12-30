@@ -82,6 +82,7 @@ def _style_of(table: Any, row: Any, cell: Any) -> dict[str, Any]:
         background = (
             table.header_background_color if header else table.background_color
         )
+    borders, corner_radius = _borders_of(table, row, cell)
     return {
         "font_size": float(size),
         "text_color": color,
@@ -89,18 +90,25 @@ def _style_of(table: Any, row: Any, cell: Any) -> dict[str, Any]:
         "padding": table.padding if cell.padding is None else cell.padding,
         "alignment": cell.alignment or table.alignment,
         "vertical_alignment": cell.vertical_alignment or table.vertical_alignment,
-        "borders": _borders_of(table, row, cell),
+        "borders": borders,
         "font_name": cell.font_name or row.font_name or table.font_name,
+        "corner_radius": corner_radius,
     }
 
 
-def _borders_of(table: Any, row: Any, cell: Any) -> list[tuple[float, Any]]:
-    """Resolve side styles before drawing, including edits made after creation."""
+def _borders_of(table: Any, row: Any, cell: Any) -> tuple[list[tuple[float, Any]], float | None]:
+    """Resolve side styles before drawing, including edits made after creation.
+
+    Returns a tuple of (borders, corner_radius) where borders is a list of
+    (width, color) tuples for each side, and corner_radius is the rounded
+    border radius if set, or None otherwise.
+    """
     from ..tables import _BORDER_SIDES, _border_sides, _positive
     from .content_authoring import normalize_color
 
     widths = dict.fromkeys(_BORDER_SIDES, 0.0)
     colors = dict.fromkeys(_BORDER_SIDES)
+    corner_radius = None
     for source in (table, row, cell):
         if source.border_width is not None:
             width = _positive(source.border_width, "border_width", allow_zero=True)
@@ -109,12 +117,29 @@ def _borders_of(table: Any, row: Any, cell: Any) -> list[tuple[float, Any]]:
             colors = dict.fromkeys(_BORDER_SIDES, source.border_color)
         widths.update(_border_sides(source.border_widths, "border_widths") or {})
         colors.update(_border_sides(source.border_colors, "border_colors") or {})
-    return [
+        # Check for corner_radius in the source's border object
+        if corner_radius is None:
+            # First check the source itself (for BorderInfo objects directly)
+            if hasattr(source, '_border_corner_radius'):
+                corner_radius = source._border_corner_radius
+            # Then check the source's border attribute (for Table, Row, Cell)
+            elif hasattr(source, 'border') and source.border is not None:
+                border_obj = source.border
+                if hasattr(border_obj, '_border_corner_radius') and border_obj._border_corner_radius is not None:
+                    corner_radius = border_obj._border_corner_radius
+            # Check default_cell_border for Table
+            elif hasattr(source, 'default_cell_border') and source.default_cell_border is not None:
+                border_obj = source.default_cell_border
+                if hasattr(border_obj, '_border_corner_radius') and border_obj._border_corner_radius is not None:
+                    corner_radius = border_obj._border_corner_radius
+
+    borders = [
         (widths[side], normalize_color(colors[side]))
         if widths[side] > 0 and colors[side] is not None
         else (0.0, None)
         for side in _BORDER_SIDES
     ]
+    return borders, corner_radius
 
 
 def _auto_widths(
@@ -573,15 +598,28 @@ def _cell_content(
         )
 
     borders = style["borders"]
+    corner_radius = style.get("corner_radius")
     if borders[0][0] > 0 and all(border == borders[0] for border in borders):
-        parts.append(
-            build_path_stream(
-                GraphicsPath().rect(x, bottom, cell.width, height),
-                stroke_color=borders[0][1],
-                fill_color=None,
-                line_width=borders[0][0],
+        if corner_radius is not None and corner_radius > 0:
+            # Use rounded rectangle for rounded borders
+            parts.append(
+                build_path_stream(
+                    GraphicsPath().rounded_rect(x, bottom, cell.width, height, corner_radius),
+                    stroke_color=borders[0][1],
+                    fill_color=None,
+                    line_width=borders[0][0],
+                )
             )
-        )
+        else:
+            # Use regular rectangle for straight borders
+            parts.append(
+                build_path_stream(
+                    GraphicsPath().rect(x, bottom, cell.width, height),
+                    stroke_color=borders[0][1],
+                    fill_color=None,
+                    line_width=borders[0][0],
+                )
+            )
     else:
         edges = (
             (x, top, x + cell.width, top),

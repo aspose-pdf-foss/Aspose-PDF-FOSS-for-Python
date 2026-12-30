@@ -80,7 +80,7 @@ class BorderInfo:
         BorderInfo(border_side, border_width, border_color) - Full border definition
     """
 
-    __slots__ = ("_border_color", "_border_side", "_border_width")
+    __slots__ = ("_border_color", "_border_corner_radius", "_border_side", "_border_width")
 
     def __init__(
         self,
@@ -146,6 +146,8 @@ class BorderInfo:
         else:
             self._border_width = None
 
+        self._border_corner_radius: float | None = None
+
     @property
     def border_side(self) -> BorderSide | None:
         """Get the border side(s)."""
@@ -176,6 +178,16 @@ class BorderInfo:
         """Set the border color."""
         self._border_color = value
 
+    @property
+    def rounded_border_radius(self) -> float | None:
+        """Get the rounded border radius."""
+        return self._border_corner_radius
+
+    @rounded_border_radius.setter
+    def rounded_border_radius(self, value: float | None) -> None:
+        """Set the rounded border radius."""
+        self._border_corner_radius = value
+
     def __repr__(self) -> str:
         parts = []
         if self._border_side is not None:
@@ -184,6 +196,8 @@ class BorderInfo:
             parts.append(f"border_width={self._border_width!r}")
         if self._border_color is not None:
             parts.append(f"border_color={self._border_color!r}")
+        if self._border_corner_radius is not None:
+            parts.append(f"rounded_border_radius={self._border_corner_radius!r}")
         return f"BorderInfo({', '.join(parts)})"
 
 

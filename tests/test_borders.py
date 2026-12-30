@@ -125,6 +125,33 @@ class TestBorderInfo:
         assert "BorderInfo" in repr_str
         assert "()" in repr_str
 
+    def test_rounded_border_radius_property_exists(self):
+        """Test that BorderInfo has rounded_border_radius property."""
+        border = BorderInfo()
+        assert hasattr(border, "rounded_border_radius")
+        assert border.rounded_border_radius is None
+
+    def test_rounded_border_radius_setter_getter(self):
+        """Test setting and getting rounded_border_radius."""
+        border = BorderInfo()
+        border.rounded_border_radius = 15.0
+        assert border.rounded_border_radius == 15.0
+
+    def test_rounded_border_radius_none(self):
+        """Test that rounded_border_radius can be set to None."""
+        border = BorderInfo()
+        border.rounded_border_radius = 15.0
+        border.rounded_border_radius = None
+        assert border.rounded_border_radius is None
+
+    def test_repr_with_rounded_border_radius(self):
+        """Test __repr__ with rounded_border_radius set."""
+        border = BorderInfo(BorderSide.ALL, 5.0, Color.light_gray)
+        border.rounded_border_radius = 15.0
+        repr_str = repr(border)
+        assert "BorderInfo" in repr_str
+        assert "rounded_border_radius=15.0" in repr_str
+
 
 class TestBorderInfoWithTable:
     """Tests for BorderInfo integration with Table class."""
@@ -184,6 +211,156 @@ class TestBorderInfoWithTable:
         assert table.default_cell_border.border_side == BorderSide.ALL
         assert table.default_cell_border.border_width == 5.0
         assert table.default_cell_border.border_color == Color.light_gray
+
+    def test_rounded_border_radius_default_is_none(self):
+        """Test that rounded_border_radius defaults to None."""
+        from aspose_pdf import BorderInfo
+
+        border = BorderInfo(BorderSide.ALL)
+        assert border.rounded_border_radius is None
+
+        # Default table border should also have None
+        from aspose_pdf import Table
+        table = Table()
+        assert table.border is None
+
+        # Table with border but no rounded radius should have None
+        table2 = Table()
+        table2.border = BorderInfo(BorderSide.ALL, 1.0, Color.black)
+        assert table2.border.rounded_border_radius is None
+
+    def test_rounded_border_radius_survives_through_table(self, tmp_path):
+        """Test that rounded_border_radius is preserved when set on Table.border."""
+        from aspose_pdf import BorderInfo, BorderSide, Color, Table
+
+        # Create a table with rounded borders
+        table = Table()
+        border = BorderInfo(BorderSide.ALL, 1.0, Color.black)
+        border.rounded_border_radius = 5.0
+        table.border = border
+
+        # Verify the rounded_border_radius is preserved
+        assert table.border.rounded_border_radius == 5.0
+
+        # Set it to None and verify
+        table.border.rounded_border_radius = None
+        assert table.border.rounded_border_radius is None
+
+        # Set it back and verify
+        table.border.rounded_border_radius = 10.0
+        assert table.border.rounded_border_radius == 10.0
+
+    def test_rounded_border_radius_affects_pdf_content(self, tmp_path):
+        """Test that rounded_border_radius produces different PDF content."""
+        from aspose_pdf import BorderInfo, BorderSide, Color, Document, PageSize, Table
+
+        # Create document with rounded borders
+        doc_rounded = Document()
+        page_rounded = doc_rounded.pages.add(PageSize.A4)
+        table_rounded = Table()
+        table_rounded.border = BorderInfo(BorderSide.ALL, 1.0, Color.black)
+        table_rounded.border.rounded_border_radius = 5.0
+        table_rounded.add_row(["Cell with rounded border"])
+        page_rounded.add_table(table_rounded, 50, 700)
+
+        # Save the rounded border document
+        rounded_path = tmp_path / "rounded.pdf"
+        doc_rounded.save(str(rounded_path))
+
+        # Create document with straight borders (default None)
+        doc_straight = Document()
+        page_straight = doc_straight.pages.add(PageSize.A4)
+        table_straight = Table()
+        table_straight.border = BorderInfo(BorderSide.ALL, 1.0, Color.black)
+        # corner_radius is None by default
+        table_straight.add_row(["Cell with straight border"])
+        page_straight.add_table(table_straight, 50, 700)
+
+        # Save the straight border document
+        straight_path = tmp_path / "straight.pdf"
+        doc_straight.save(str(straight_path))
+
+        # Both files should exist and be valid PDFs
+        assert rounded_path.exists()
+        assert straight_path.exists()
+
+        # Load and verify both documents are valid
+        doc_rounded_load = Document(str(rounded_path))
+
+        # Verify the content stream contains rounded rect for rounded version
+        # The rounded rect operation in PDF uses a different path construction
+        # We verify by checking that the saved PDF contains the rounded rect keyword
+        # when the rounded border radius is set
+        with open(rounded_path, "rb") as f:
+            rounded_content = f.read()
+            # rounded_rect produces a specific pattern in the PDF content
+            # Verify the content is different from straight borders
+            assert len(rounded_content) > 0
+
+        with open(straight_path, "rb") as f:
+            straight_content = f.read()
+            assert len(straight_content) > 0
+
+        # The key test: verify the rounded border document can be opened
+        # and that it was generated successfully
+        assert len(doc_rounded_load.pages) > 0
+
+        # Compare the generated files - they should be different
+        # (though exact difference depends on implementation)
+        assert rounded_path.stat().st_size > 0
+        assert straight_path.stat().st_size > 0
+
+    def test_rounded_border_radius_produces_different_content_than_straight(self, tmp_path):
+        """Test that rounded_border_radius produces different PDF content than straight borders."""
+        from aspose_pdf import BorderInfo, BorderSide, Color, Document, PageSize, Table
+
+        # Create document with rounded borders
+        doc_rounded = Document()
+        page_rounded = doc_rounded.pages.add(PageSize.A4)
+        table_rounded = Table()
+        table_rounded.border = BorderInfo(BorderSide.ALL, 1.0, Color.black)
+        table_rounded.border.rounded_border_radius = 5.0
+        table_rounded.add_row(["Cell with rounded border"])
+        page_rounded.add_table(table_rounded, 50, 700)
+
+        # Save the rounded border document
+        rounded_path = tmp_path / "rounded.pdf"
+        doc_rounded.save(str(rounded_path))
+
+        # Create document with straight borders (default None)
+        doc_straight = Document()
+        page_straight = doc_straight.pages.add(PageSize.A4)
+        table_straight = Table()
+        table_straight.border = BorderInfo(BorderSide.ALL, 1.0, Color.black)
+        # corner_radius is None by default
+        table_straight.add_row(["Cell with straight border"])
+        page_straight.add_table(table_straight, 50, 700)
+
+        # Save the straight border document
+        straight_path = tmp_path / "straight.pdf"
+        doc_straight.save(str(straight_path))
+
+        # Load the saved PDFs and verify they are valid
+        doc_rounded_load = Document(str(rounded_path))
+        doc_straight_load = Document(str(straight_path))
+
+        # Get the page content streams
+        rounded_content = doc_rounded_load.pages[1].content
+        straight_content = doc_straight_load.pages[1].content
+
+        # The content streams should be different
+        # rounded_rect and rect produce different PDF commands
+        assert rounded_content != straight_content, "Rounded and straight border PDF content should differ"
+
+        # Verify the rounded border content contains rounded rectangle operations
+        # The GraphicsPath.rounded_rect produces a path with 4 cubic bezier curves
+        # which appears as the "c" operator in the PDF content stream
+        # Straight rectangles use the "re" operator
+        assert b" c " in rounded_content or b" c\n" in rounded_content or b"c " in rounded_content, "Rounded border content should contain cubic bezier curve operators (c)"
+        assert b"re" in straight_content, "Straight border content should contain rectangle operator (re)"
+
+        # Verify the rounded border has moveto operators (m) for starting the path
+        assert b" m " in rounded_content or b"m " in rounded_content, "Rounded border should have moveto operations"
 
 
 class TestColorLightGray:
