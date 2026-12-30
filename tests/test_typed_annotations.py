@@ -1830,6 +1830,53 @@ def test_free_text_annotation_constructor_with_contents_and_title():
     assert page_ft.title == "Test Title"
 
 
+def test_free_text_annotation_empty_default_appearance_produces_da():
+    """Verify FreeTextAnnotation with empty DefaultAppearance produces valid /DA.
+
+    This is a regression test for the issue where FreeText annotations saved
+    without a /DA entry, which violates ISO 32000-1 that requires FreeText
+    annotations to have a /DA. When DefaultAppearance() is called without
+    arguments, font_name and font_size are None; the library should provide
+    a sensible default (/Helv 12 Tf 0 g) rather than omitting /DA entirely.
+    """
+    import io
+
+    from aspose_pdf.annotations import DefaultAppearance
+    from aspose_pdf.geometry import Rectangle
+
+    doc = Document()
+    page = doc.pages.add()
+
+    # Create FreeTextAnnotation with empty DefaultAppearance (no font info)
+    # This should still produce a valid /DA entry
+    rect = Rectangle(100, 100, 100, 50)
+    da = DefaultAppearance()  # No arguments - font_name and font_size will be None
+    ft = FreeTextAnnotation(page, rect, da, contents="Test text")
+
+    # Add to page and save
+    page.annotations.add(ft)
+
+    # Save to bytes and reload
+    output = io.BytesIO()
+    doc.save(output)
+    output.seek(0)
+
+    # Reload and verify the annotation has /DA
+    reloaded_doc = Document(output)
+    reloaded_page = reloaded_doc.pages[1]
+    assert len(reloaded_page.annotations) == 1
+
+    reloaded_anno = reloaded_page.annotations[0]
+    assert reloaded_anno.annotation_type == AnnotationType.FREE_TEXT
+    assert reloaded_anno.contents == "Test text"
+
+    # The /DA entry should be present with the default Helvetica 12pt
+    da_value = reloaded_anno.default_appearance
+    assert da_value is not None, "FreeText annotation must have /DA entry"
+    assert "/Helv" in da_value, f"Expected Helvetica font in DA, got: {da_value}"
+    assert "12" in da_value, f"Expected font size 12 in DA, got: {da_value}"
+
+
 def test_annotation_type_roundtrip_preserves_type():
     """Verify annotation_type is preserved after save/load roundtrip."""
     document, page = _page()

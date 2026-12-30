@@ -2987,7 +2987,7 @@ class FreeTextAnnotation(MarkupAnnotation):
             super()._update(**changes)
 
     @staticmethod
-    def _default_appearance_to_da(appearance: DefaultAppearance) -> str | None:
+    def _default_appearance_to_da(appearance: DefaultAppearance) -> str:
         """Convert a DefaultAppearance object to a DA string.
 
         The DA string has the form "/FontName font_size Tf color_space color".
@@ -2999,16 +2999,21 @@ class FreeTextAnnotation(MarkupAnnotation):
 
         Returns
         -------
-        str or None
-            The DA string, or None if the appearance is not fully specified.
+        str
+            The DA string. If the appearance's font_name or font_size is not
+            specified, defaults to Helvetica at 12pt (``/Helv 12 Tf 0 g``).
+            This method is internal to FreeTextAnnotation; callers should not
+            depend on the return value being None when font info is incomplete
+            since it now always returns a valid DA string.
         """
-        if appearance.font_name is None or appearance.font_size is None:
-            return None
+        # Use defaults when font info is not specified
+        font_name = appearance.font_name if appearance.font_name is not None else "Helv"
+        font_size = appearance.font_size if appearance.font_size is not None else 12.0
 
         # Build the DA string
-        da = f"/{appearance.font_name} {appearance.font_size} Tf"
+        da = f"/{font_name} {font_size} Tf"
 
-        # Add color if specified
+        # Add color operator if specified, or default to black when not specified
         if appearance.text_color is not None:
             from aspose_pdf.color import Color
             from aspose_pdf.engine.content_authoring import normalize_color
@@ -3030,9 +3035,15 @@ class FreeTextAnnotation(MarkupAnnotation):
                         da += f" {components[0]} {components[1]} {components[2]} rg"
                     elif len(components) == 4:
                         da += f" {components[0]} {components[1]} {components[2]} {components[3]} k"
+                else:
+                    # Color components not available, use default black
+                    da += " 0 g"
             except Exception:
-                # If color conversion fails, skip the color
-                pass
+                # If color conversion fails, use default black
+                da += " 0 g"
+        else:
+            # No color specified, use default black
+            da += " 0 g"
 
         return da
 
