@@ -1,21 +1,74 @@
 """Background artifacts: images that appear on page backgrounds.
 
 This module provides the BackgroundArtifact class for adding background images
-to PDF pages, and the ArtifactCollection class for managing artifacts on a page.
+to PDF pages, the ArtifactCollection class for managing artifacts on a page,
+and the Artifact class representing PDF Artifact objects.
 """
 
 from __future__ import annotations
 
 import io
+from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from aspose_pdf.annotations import Annotation
     from aspose_pdf.pages import Page
 
 from aspose_pdf.engine.cos import PdfArray, PdfDictionary, PdfName, PdfNumber
 
-__all__ = ["ArtifactCollection", "BackgroundArtifact"]
+__all__ = ["Artifact", "ArtifactCollection", "BackgroundArtifact"]
+
+
+class ArtifactType(str, Enum):  # noqa: UP042
+    """The high-level category of an artifact.
+
+    These values match the PDF standard's /Type entry for artifacts
+    (ISO 32000-1 14.8.2.2).
+
+    Attributes
+    ----------
+    PAGINATION : str
+        Running matter that repeats on multiple pages (header, footer, etc.).
+    LAYOUT : str
+        Page layout elements like background patterns or decorative rules.
+    PAGE : str
+        Page-specific decoration.
+    """
+
+    PAGINATION = "Pagination"
+    LAYOUT = "Layout"
+    PAGE = "Page"
+
+
+class ArtifactSubtype(str, Enum):  # noqa: UP042
+    """The specific kind of artifact within its type.
+
+    These values match the PDF standard's /Subtype entry for artifacts.
+
+    Attributes
+    ----------
+    HEADER : str
+        Header area, typically at the top of the page.
+    FOOTER : str
+        Footer area, typically at the bottom of the page.
+    WATERMARK : str
+        A background mark like a draft notice or copyright.
+    BACKGROUND : str
+        Background image or pattern for the page.
+    PAGE_NUMBER : str
+        Page number indicator.
+    COVER : str
+        Document cover page.
+    """
+
+    HEADER = "Header"
+    FOOTER = "Footer"
+    WATERMARK = "Watermark"
+    BACKGROUND = "Background"
+    PAGE_NUMBER = "PageNumber"
+    COVER = "Cover"
 
 
 class BackgroundArtifact:
@@ -68,11 +121,10 @@ class BackgroundArtifact:
         - bytes: raw image bytes (PNG, JPEG, etc.)
         - str or Path: a file path to an image file
         - io.BytesIO: a file-like object containing image data
-        - Any object with a read() method (e.g., FileIO from .NET API)
 
         Parameters
         ----------
-        value : bytes, str, Path, io.BytesIO, or file-like object
+        value : bytes, str, Path, or io.BytesIO
             The image data to use as the background.
 
         Raises
@@ -90,7 +142,7 @@ class BackgroundArtifact:
             self._image_data = value.read()
             self._image_path = None
         elif hasattr(value, "read") and callable(value.read):
-            # Support file-like objects (e.g., FileIO from .NET API)
+            # Support file-like objects
             self._image_data = value.read()
             self._image_path = None
         else:
@@ -98,6 +150,190 @@ class BackgroundArtifact:
                 f"background_image must be bytes, str, Path, or BytesIO, "
                 f"got {type(value).__name__}"
             )
+
+
+class Artifact:
+    """Represents a PDF Artifact object.
+
+    An artifact is content that is not part of the document's main content
+    flow but is part of the page's presentation - such as watermarks,
+    headers, footers, backgrounds, etc.
+
+    Constructors
+    ----------
+    Artifact(artifact_type, artifact_subtype)
+        Creates a new Artifact with the specified type and subtype.
+
+    Parameters
+    ----------
+    artifact_type : str or ArtifactType
+        The high-level category of the artifact (e.g., "Pagination", "Layout").
+    artifact_subtype : str or ArtifactSubtype, optional
+        The specific subtype of the artifact (e.g., "Header", "Watermark").
+
+    Examples
+    --------
+    Creating a watermark artifact::
+
+        artifact = Artifact("Pagination", "Watermark")
+
+    Notes
+    -----
+    This class provides a high-level interface for working with PDF artifacts.
+    When artifacts are read from a PDF file, they are returned as Artifact
+    instances that wrap the underlying annotation data.
+    """
+
+    # Nested enum classes for compatibility with Aspose.PDF .NET API
+    # These are class-level references to the module-level enums
+    ArtifactType = ArtifactType
+    ArtifactSubtype = ArtifactSubtype
+
+    __slots__ = ("_annotation", "_artifact_subtype", "_artifact_type")
+
+    def __init__(
+        self,
+        artifact_type: ArtifactType | str,
+        artifact_subtype: ArtifactSubtype | str | None = None,
+    ) -> None:
+        """Initialize Artifact.
+
+        Parameters
+        ----------
+        artifact_type : ArtifactType or str
+            The artifact type (e.g., ArtifactType.PAGINATION or "Pagination").
+        artifact_subtype : ArtifactSubtype, str, or None
+            The artifact subtype (e.g., ArtifactSubtype.WATERMARK or "Watermark").
+        """
+        # Validate and normalize artifact_type (can be enum or string)
+        if isinstance(artifact_type, ArtifactType):
+            self._artifact_type = artifact_type
+        elif isinstance(artifact_type, str):
+            # Accept either member name (PAGINATION) or value (Pagination)
+            if artifact_type not in ArtifactType.__members__:
+                # Try to find by value
+                found = False
+                for member in ArtifactType:
+                    if member.value == artifact_type:
+                        self._artifact_type = member
+                        found = True
+                        break
+                if not found:
+                    raise ValueError(
+                        f"Invalid artifact_type '{artifact_type}'. "
+                        f"Must be one of: {list(ArtifactType.__members__.keys())} "
+                        f"or values: {[e.value for e in ArtifactType]}"
+                    )
+            else:
+                self._artifact_type = ArtifactType(artifact_type)
+        else:
+            raise TypeError(
+                f"artifact_type must be ArtifactType or str, got {type(artifact_type).__name__}"
+            )
+
+        # Validate and normalize artifact_subtype (can be enum, string, or None)
+        if artifact_subtype is None:
+            self._artifact_subtype = None
+        elif isinstance(artifact_subtype, ArtifactSubtype):
+            self._artifact_subtype = artifact_subtype
+        elif isinstance(artifact_subtype, str):
+            # Accept either member name (WATERMARK) or value (Watermark)
+            if artifact_subtype not in ArtifactSubtype.__members__:
+                # Try to find by value
+                found = False
+                for member in ArtifactSubtype:
+                    if member.value == artifact_subtype:
+                        self._artifact_subtype = member
+                        found = True
+                        break
+                if not found:
+                    raise ValueError(
+                        f"Invalid artifact_subtype '{artifact_subtype}'. "
+                        f"Must be one of: {list(ArtifactSubtype.__members__.keys())} "
+                        f"or values: {[e.value for e in ArtifactSubtype]}"
+                    )
+            else:
+                self._artifact_subtype = ArtifactSubtype(artifact_subtype)
+        else:
+            raise TypeError(
+                f"artifact_subtype must be ArtifactSubtype, str, or None, got {type(artifact_subtype).__name__}"
+            )
+
+        # _annotation is set when wrapping an existing annotation
+        self._annotation: Annotation | None = None
+
+    @property
+    def type(self) -> ArtifactType | None:
+        """Get the artifact type.
+
+        Returns the high-level category of this artifact.
+
+        Returns
+        -------
+        ArtifactType or None
+            The artifact type (e.g., ArtifactType.PAGINATION), or None if not set.
+        """
+        return self._artifact_type
+
+    @property
+    def subtype(self) -> ArtifactSubtype | None:
+        """Get the artifact subtype.
+
+        Returns the specific subtype of this artifact, or None if not set.
+
+        Returns
+        -------
+        ArtifactSubtype or None
+            The artifact subtype (e.g., ArtifactSubtype.WATERMARK), or None.
+        """
+        return self._artifact_subtype
+
+    @classmethod
+    def _from_annotation(cls, annotation: Annotation) -> Artifact:
+        """Create an Artifact from an existing Annotation.
+
+        This class method extracts the artifact type and subtype from
+        the annotation's properties and returns a new Artifact instance.
+
+        Parameters
+        ----------
+        annotation : Annotation
+            The annotation to wrap.
+
+        Returns
+        -------
+        Artifact
+            An Artifact instance with type and subtype from the annotation.
+        """
+        # Extract artifact type from annotation properties
+        props = annotation.properties
+        type_val = props.get("Type") or props.get("artifact_type")
+
+        # Extract artifact subtype from annotation properties
+        subtype_val = props.get("Subtype") or props.get("subtype")
+
+        # Handle None/empty values for Type/Subtype properties
+        # When artifact is created without Type/Subtype, use None
+        type_str = type_val if isinstance(type_val, str) and type_val else None
+        subtype_str = subtype_val if isinstance(subtype_val, str) and subtype_val else None
+
+        # Create the artifact without calling __init__ to avoid validation
+        artifact = cls.__new__(cls)
+        artifact._artifact_type = ArtifactType(type_str) if type_str else None  # type: ignore
+        artifact._artifact_subtype = ArtifactSubtype(subtype_str) if subtype_str else None
+        artifact._annotation = annotation
+        return artifact
+
+    def __repr__(self) -> str:
+        """Return a string representation of the artifact.
+
+        Returns
+        -------
+        str
+            A string representation of the Artifact.
+        """
+        subtype_str = f", subtype={self._artifact_subtype!r}" if self._artifact_subtype else ""
+        return f"Artifact(artifact_type={self._artifact_type!r}{subtype_str})"
 
 
 class ArtifactCollection:
@@ -362,8 +598,8 @@ class ArtifactCollection:
 
         Yields
         ------
-        Annotation
-            Each artifact annotation on the page.
+        Artifact
+            Each artifact annotation on the page as an Artifact instance.
         """
         from aspose_pdf.annotations import Annotation
 
@@ -399,7 +635,8 @@ class ArtifactCollection:
                         # Get the annotation data
                         data = engine.get_annotation(self._page._index, i)
                         if data is not None and data.get("Subtype") == "Artifact":
-                            yield Annotation(self._page, i, data)
+                            # Wrap in Artifact class
+                            yield Artifact._from_annotation(Annotation(self._page, i, data))
 
     def __getitem__(self, index: int):
         """Get an artifact by index.
@@ -411,7 +648,7 @@ class ArtifactCollection:
 
         Returns
         -------
-        Annotation
+        Artifact
             The artifact annotation at the given index.
 
         Raises
@@ -461,7 +698,8 @@ class ArtifactCollection:
                         if artifact_index == index:
                             data = engine.get_annotation(self._page._index, i)
                             if data is not None and data.get("Subtype") == "Artifact":
-                                return Annotation(self._page, i, data)
+                                annotation = Annotation(self._page, i, data)
+                                return Artifact._from_annotation(annotation)
                         artifact_index += 1
 
         raise IndexError("Artifact index out of range")

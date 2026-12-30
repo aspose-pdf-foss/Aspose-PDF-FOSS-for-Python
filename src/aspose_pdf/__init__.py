@@ -29,7 +29,12 @@ from .annotations import (
     XYZExplicitDestination,
     quad_from_rect,
 )
-from .artifacts import BackgroundArtifact
+from .artifacts import (
+    Artifact,
+    ArtifactSubtype,
+    ArtifactType,
+    BackgroundArtifact,
+)
 from .attachments import AF_RELATIONSHIPS, FileSpecification
 from .auto_links import AutoLinkResult
 from .block_extraction import ExtractedBlock
@@ -264,6 +269,9 @@ __all__ = [
     "AnnotationCollection",
     "AnnotationFlags",
     "AnnotationType",
+    "Artifact",
+    "ArtifactSubtype",
+    "ArtifactType",
     "AutoLinkResult",
     "BackgroundArtifact",
     "BorderInfo",
