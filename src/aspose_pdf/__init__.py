@@ -182,7 +182,15 @@ from .stamps import (
     VerticalAlignment,
 )
 from .table_extraction import ExtractedTable
-from .tables import BorderInfo, BorderSide, Cell, Row, Table, TableBroken
+from .tables import (
+    BorderCornerStyle,
+    BorderInfo,
+    BorderSide,
+    Cell,
+    Row,
+    Table,
+    TableBroken,
+)
 from .tagged import StructureElement, TaggedContent
 from .text import (
     FontStyles,
@@ -274,6 +282,7 @@ __all__ = [
     "ArtifactType",
     "AutoLinkResult",
     "BackgroundArtifact",
+    "BorderCornerStyle",
     "BorderInfo",
     "BorderSide",
     "BoundsCheckMode",

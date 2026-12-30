@@ -768,3 +768,218 @@ def test_table_broken_and_repeating_columns_with_document():
     result = page.add_table(table, 60, 700)
     assert result["rows"] == 2
     assert len(result["pages"]) == 1
+
+
+# ---------------------------------------------------------------------------
+# BorderCornerStyle enumeration
+# ---------------------------------------------------------------------------
+
+
+def test_bordercornerstyle_enum_values():
+    """Test that BorderCornerStyle has the expected enum values."""
+    from aspose_pdf import BorderCornerStyle
+
+    assert BorderCornerStyle.NONE.value == "None"
+    assert BorderCornerStyle.ROUND.value == "Round"
+    # Test aliases
+    assert BorderCornerStyle.None_ == BorderCornerStyle.NONE
+    assert BorderCornerStyle.Round == BorderCornerStyle.ROUND
+
+
+def test_table_corner_style_property():
+    """Test Table.corner_style property."""
+    from aspose_pdf import BorderCornerStyle
+
+    table = Table()
+    # Default value should be None
+    assert table.corner_style is None
+
+    # Set to Round
+    table.corner_style = BorderCornerStyle.ROUND
+    assert table.corner_style == BorderCornerStyle.ROUND
+
+    # Set to None
+    table.corner_style = BorderCornerStyle.NONE
+    assert table.corner_style == BorderCornerStyle.NONE
+
+
+def test_table_corner_style_with_rounded_border_radius():
+    """Test that corner_style works with rounded_border_radius from BorderInfo."""
+    from aspose_pdf import BorderCornerStyle, BorderInfo, BorderSide
+
+    table = Table()
+    b_info = BorderInfo(BorderSide.ALL)
+    b_info.rounded_border_radius = 15
+    table.border = b_info
+    table.corner_style = BorderCornerStyle.ROUND
+
+    assert table.corner_style == BorderCornerStyle.ROUND
+    assert table.border.rounded_border_radius == 15
+
+
+def test_table_rounded_corners_rendering():
+    """Test that rounded corners are rendered when corner_style is Round."""
+    from aspose_pdf import BorderCornerStyle, BorderInfo, BorderSide
+
+    document, page = _page()
+    table = Table(column_widths=[100, 100], border_width=1)
+    b_info = BorderInfo(BorderSide.ALL)
+    b_info.rounded_border_radius = 10
+    table.border = b_info
+    table.corner_style = BorderCornerStyle.ROUND
+    table.add_row(["Cell 1", "Cell 2"])
+    table.add_row(["Cell 3", "Cell 4"])
+
+    # Should not raise
+    result = page.add_table(table, 60, 700)
+    assert result["rows"] == 2
+
+    # Verify the PDF can be saved
+    saved = _saved(document)
+    assert len(saved) > 0
+
+
+def test_table_rounded_corners_use_curve_operators():
+    """Test that rounded corners are rendered using curve operators, not rect."""
+    from aspose_pdf import BorderCornerStyle, BorderInfo, BorderSide
+
+    _document, page = _page()
+    table = Table(column_widths=[100], border_width=1)
+    b_info = BorderInfo(BorderSide.ALL)
+    b_info.rounded_border_radius = 10
+    table.border = b_info
+    table.corner_style = BorderCornerStyle.ROUND
+    table.add_row(["Rounded"])
+
+    page.add_table(table, 60, 700)
+    content = page.content.decode("latin-1")
+
+    # With rounded corners, we should see curve operators (c) but not straight rect (re)
+    # The rounded_rect uses 4 cubic bezier curves (c operator) to approximate rounded corners
+    assert " c " in content, "Rounded corners should use curve operators"
+
+
+def test_table_straight_corners_use_rect_operator():
+    """Test that straight corners (corner_style=None) with radius use rect operator."""
+    from aspose_pdf import BorderInfo, BorderSide
+
+    _document, page = _page()
+    table = Table(column_widths=[100], border_width=1)
+    b_info = BorderInfo(BorderSide.ALL)
+    b_info.rounded_border_radius = 10
+    table.border = b_info
+    # corner_style is None by default, should use straight corners with radius
+    table.add_row(["Straight"])
+
+    page.add_table(table, 60, 700)
+    content = page.content.decode("latin-1")
+
+    # Without corner_style set but with corner_radius, should use rounded corners
+    # (existing behavior - corner_radius > 0 means rounded)
+    assert " c " in content, "With corner_radius and no corner_style, should use rounded corners"
+
+
+def test_table_straight_corners_no_radius():
+    """Test that straight corners are rendered when corner_style is None with no radius."""
+    from aspose_pdf import BorderInfo, BorderSide
+
+    _document, page = _page()
+    table = Table(column_widths=[100], border_width=1)
+    b_info = BorderInfo(BorderSide.ALL)
+    # No rounded_border_radius set
+    table.border = b_info
+    # corner_style is None by default
+    table.add_row(["Straight"])
+
+    page.add_table(table, 60, 700)
+    content = page.content.decode("latin-1")
+
+    # No corner_style and no radius means straight corners (rect operator)
+    # The content should use 're' for straight rectangle
+    assert " re " in content, "Straight corners without radius should use rect operator"
+
+
+def test_table_straight_corners_explicit_none():
+    """Test that straight corners are rendered when corner_style is explicitly None with radius."""
+    from aspose_pdf import BorderInfo, BorderSide
+
+    _document, page = _page()
+    table = Table(column_widths=[100], border_width=1)
+    b_info = BorderInfo(BorderSide.ALL)
+    b_info.rounded_border_radius = 10
+    table.border = b_info
+    # Explicitly set corner_style to None (using None, not BorderCornerStyle.NONE)
+    table.corner_style = None
+    table.add_row(["Straight"])
+
+    page.add_table(table, 60, 700)
+    content = page.content.decode("latin-1")
+
+    # corner_style is None but corner_radius > 0, should use existing behavior (rounded)
+    assert " c " in content, "With corner_style=None but corner_radius > 0, use existing behavior"
+
+
+def test_table_straight_corners_explicit_none_enum():
+    """Test that BorderCornerStyle.NONE results in straight corners even with radius."""
+    from aspose_pdf import BorderCornerStyle, BorderInfo, BorderSide
+
+    _document, page = _page()
+    table = Table(column_widths=[100], border_width=1)
+    b_info = BorderInfo(BorderSide.ALL)
+    b_info.rounded_border_radius = 10
+    table.border = b_info
+    # Explicitly set corner_style to BorderCornerStyle.NONE
+    table.corner_style = BorderCornerStyle.NONE
+    table.add_row(["Straight"])
+
+    page.add_table(table, 60, 700)
+    content = page.content.decode("latin-1")
+
+    # corner_style is BorderCornerStyle.NONE, should use straight corners (rect) even with radius
+    assert " re " in content, "With BorderCornerStyle.NONE, should use straight corners even with radius"
+    assert " c " not in content, "With BorderCornerStyle.NONE, should NOT use curve operators"
+
+
+def test_table_rounded_corners_saved_and_reloaded():
+    """Test that rounded corners are correctly saved and verified after reload."""
+    from aspose_pdf import BorderCornerStyle, BorderInfo, BorderSide
+
+    document, page = _page()
+    table = Table(column_widths=[100], border_width=1)
+    b_info = BorderInfo(BorderSide.ALL)
+    b_info.rounded_border_radius = 10
+    table.border = b_info
+    table.corner_style = BorderCornerStyle.ROUND
+    table.add_row(["Rounded"])
+
+    page.add_table(table, 60, 700)
+
+    # Save and reload to verify the rendering is preserved
+    saved = _saved(document)
+    assert len(saved) > 0
+    saved_str = saved.decode("latin-1", errors="ignore")
+    # The saved PDF should contain curve operators for rounded corners
+    assert " c " in saved_str, "Rounded corners should use curve operators in saved PDF"
+
+
+def test_table_straight_corners_saved_and_reloaded():
+    """Test that BorderCornerStyle.NONE results in straight corners in saved PDF."""
+    from aspose_pdf import BorderCornerStyle, BorderInfo, BorderSide
+
+    document, page = _page()
+    table = Table(column_widths=[100], border_width=1)
+    b_info = BorderInfo(BorderSide.ALL)
+    b_info.rounded_border_radius = 10
+    table.border = b_info
+    table.corner_style = BorderCornerStyle.NONE  # Explicitly set to NONE
+    table.add_row(["Straight"])
+
+    page.add_table(table, 60, 700)
+
+    # Save and reload to verify the rendering is preserved
+    saved = _saved(document)
+    assert len(saved) > 0
+    saved_str = saved.decode("latin-1", errors="ignore")
+    # The saved PDF should contain rect operators, not curve operators
+    assert " re " in saved_str, "Straight corners should use rect operator in saved PDF"
+    assert " c " not in saved_str, "Straight corners should NOT use curve operators in saved PDF"

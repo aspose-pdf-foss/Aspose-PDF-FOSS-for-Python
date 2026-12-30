@@ -35,7 +35,7 @@ from aspose_pdf.exceptions import PdfValidationException
 from aspose_pdf.interactive import Action, Destination
 from aspose_pdf.load_limits import PdfLoadLimits
 
-__all__ = ["BorderInfo", "BorderSide", "Cell", "Row", "Table", "TableBroken"]
+__all__ = ["BorderCornerStyle", "BorderInfo", "BorderSide", "Cell", "Row", "Table", "TableBroken"]
 
 
 class BorderSide(str, Enum):  # noqa: UP042
@@ -64,6 +64,31 @@ class BorderSide(str, Enum):  # noqa: UP042
 
     BOX = "Box"
     """Four sides borders."""
+
+
+class BorderCornerStyle(str, Enum):  # noqa: UP042
+    """Enumerates the border corner styles for border.
+
+    Mirrors Aspose.PDF for .NET's BorderCornerStyle enumeration.
+
+    Note: The enum member names are ``NONE`` and ``ROUND`` (uppercase) since
+    ``None`` is a Python keyword and cannot be used as a valid identifier.
+    Aliases ``None_`` and ``Round`` are provided for compatibility.
+    """
+
+    NONE = "None"
+    """None border style - straight corners."""
+
+    ROUND = "Round"
+    """Round border style - rounded corners."""
+
+    # Aliases for compatibility with Aspose.PDF for .NET naming
+    # Note: None cannot be used as it is a Python keyword
+    None_ = NONE
+    """Alias for NONE."""
+
+    Round = ROUND
+    """Alias for ROUND."""
 
 
 class BorderInfo:
@@ -468,10 +493,28 @@ class Table:
     auto_column_widths: bool = False
     broken: TableBroken = TableBroken.NONE
     repeating_columns_count: int = 0
+    _corner_style: BorderCornerStyle | None = None
 
     # Aspose.PDF for .NET compatibility properties
     _border: BorderInfo | None = None
     _default_cell_border: BorderInfo | None = None
+
+    @property
+    def corner_style(self) -> BorderCornerStyle | None:
+        """Get the table corner style.
+
+        Returns the BorderCornerStyle value (None or Round), or None if not set.
+        """
+        return self._corner_style
+
+    @corner_style.setter
+    def corner_style(self, value: BorderCornerStyle | None) -> None:
+        """Set the table corner style.
+
+        Args:
+            value: BorderCornerStyle.None for straight corners, BorderCornerStyle.Round for rounded corners.
+        """
+        self._corner_style = value
 
     def __post_init__(self) -> None:
         if not isinstance(self.auto_column_widths, bool):

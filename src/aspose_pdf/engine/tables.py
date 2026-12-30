@@ -83,6 +83,9 @@ def _style_of(table: Any, row: Any, cell: Any) -> dict[str, Any]:
             table.header_background_color if header else table.background_color
         )
     borders, corner_radius = _borders_of(table, row, cell)
+    # Determine effective corner style for rendering
+    # If table has corner_style set, use it; otherwise use default behavior based on corner_radius
+    effective_corner_style = table.corner_style if hasattr(table, 'corner_style') else None
     return {
         "font_size": float(size),
         "text_color": color,
@@ -93,6 +96,7 @@ def _style_of(table: Any, row: Any, cell: Any) -> dict[str, Any]:
         "borders": borders,
         "font_name": cell.font_name or row.font_name or table.font_name,
         "corner_radius": corner_radius,
+        "corner_style": effective_corner_style,
     }
 
 
@@ -599,8 +603,18 @@ def _cell_content(
 
     borders = style["borders"]
     corner_radius = style.get("corner_radius")
+    corner_style = style.get("corner_style")
     if borders[0][0] > 0 and all(border == borders[0] for border in borders):
-        if corner_radius is not None and corner_radius > 0:
+        # Determine if rounded corners should be used
+        # Rounded corners are used if corner_style is Round AND corner_radius > 0
+        use_rounded_corners = False
+        if corner_style is not None and corner_style.value == "Round" and corner_radius is not None and corner_radius > 0:
+            use_rounded_corners = True
+        elif corner_style is None:
+            # No corner_style set, use existing behavior (corner_radius > 0)
+            use_rounded_corners = corner_radius is not None and corner_radius > 0
+
+        if use_rounded_corners:
             # Use rounded rectangle for rounded borders
             parts.append(
                 build_path_stream(
