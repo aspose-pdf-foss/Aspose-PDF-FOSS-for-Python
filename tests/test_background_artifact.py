@@ -537,6 +537,99 @@ class TestArtifactCollectionInternal:
 
         d.close()
 
+    def test_append_background_artifact_with_only_background_color(self, tmp_path):
+        """Test appending a BackgroundArtifact with only background_color set (no image)."""
+        d = Document()
+        p = d.pages.add()
+
+        artifact = BackgroundArtifact()
+        artifact.background_color = Color.dark_khaki
+        p._artifacts.append(artifact)
+
+        assert len(p._artifacts) == 1
+        art = p._artifacts[0]
+        assert art.type is None
+        assert art.subtype is None
+
+        # Save and reload to verify the artifact is stored
+        target = tmp_path / "artifact_color_only_test.pdf"
+        d.save(target)
+        d.close()
+
+        d = Document(target)
+        p = d.pages[1]
+        assert len(p._artifacts) == 1
+        art = p._artifacts[0]
+        assert art.type is None
+        assert art.subtype is None
+
+        # Verify background color is stored in the PDF /C entry
+        engine = d._engine_pdf
+        assert engine is not None
+
+        page_id = engine._page_obj_ids[p._index]
+        page_dict = engine._cos_doc.objects.get(page_id)
+        assert isinstance(page_dict, PdfDictionary)
+
+        annots_ref = page_dict.mapping.get(PdfName("Annots"))
+        assert annots_ref is not None
+
+        annots_array = engine._resolve(annots_ref)
+        assert isinstance(annots_array, PdfArray)
+
+        first_annot_ref = annots_array.items[0]
+        first_annot = engine._resolve(first_annot_ref)
+        assert isinstance(first_annot, PdfDictionary)
+
+        color_ref = first_annot.mapping.get(PdfName("C"))
+        assert color_ref is not None
+
+        color_array = engine._resolve(color_ref)
+        assert isinstance(color_array, PdfArray)
+        # dark_khaki RGB: approximately (0.741, 0.718, 0.420)
+        assert len(color_array.items) == 3
+
+        d.close()
+
+    def test_background_color_appearance_stream_pdf_format(self, tmp_path):
+        """Test that the appearance stream for background color has correct PDF format.
+
+        The 're' operator in PDF appearance streams requires 4 operands: x y width height.
+        This test verifies the saved PDF has the correct format by reading raw objects.
+        """
+        d = Document()
+        p = d.pages.add()
+
+        artifact = BackgroundArtifact()
+        artifact.background_color = Color.red
+        p._artifacts.append(artifact)
+
+        target = tmp_path / "artifact_color_appearance_test.pdf"
+        d.save(target)
+        d.close()
+
+        # Read the raw PDF file and verify the appearance stream has correct 're' format
+        pdf_content = target.read_bytes()
+
+        # The 're' operator should have 4 operands: x y width height
+        # In the appearance stream for background color only, we should see:
+        # "0 0 <width> <height> re f" or similar with 4 operands before 're'
+        # The format should NOT be just "<width> <height> re" (2 operands)
+
+        # Find the appearance stream content
+        # Look for the 're' operator in the content stream
+        # The PDF 're' command is 're' followed by newline or space
+        import re as regex_module
+        # Pattern to find 're' operator and verify it has 4 operands before it
+        # The 're' operator in PDF takes 4 operands: x y width height
+        re_pattern = rb'(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s+re'
+        matches = regex_module.findall(re_pattern, pdf_content)
+
+        assert len(matches) >= 1, "Should find at least one 're' operator with 4 operands"
+        # Verify each match has 4 numeric operands
+        for match in matches:
+            assert len(match) == 4, f"'re' operator should have 4 operands, got {len(match)}"
+
 
 # ---------------------------------------------------------------------------
 # Tests for Artifact class

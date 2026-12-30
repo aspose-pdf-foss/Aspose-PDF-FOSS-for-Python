@@ -495,14 +495,17 @@ class ArtifactCollection:
         Parameters
         ----------
         artifact : BackgroundArtifact
-            The artifact to add. Must have background_image set.
+            The artifact to add. Must have either background_image set,
+            or background_color set (to add a solid color background).
+            If only background_color is set, a color-only appearance stream
+            is created without embedding an image, resulting in smaller PDFs.
 
         Raises
         ------
         TypeError
             If artifact is not a BackgroundArtifact.
         ValueError
-            If artifact.background_image is None (no image set).
+            If artifact.background_image is None and artifact.background_color is None.
         """
         if not isinstance(artifact, BackgroundArtifact):
             raise TypeError(
@@ -513,16 +516,15 @@ class ArtifactCollection:
         image_data = artifact._image_data
         image_path = artifact._image_path
 
-        if image_data is None and image_path is None:
-            raise ValueError(
-                "BackgroundArtifact.background_image must be set before appending"
-            )
-
         # Read from file if path is set
         if image_data is None and image_path is not None:
             image_data = Path(image_path).read_bytes()
 
-        assert image_data is not None
+        # Determine if we have a real image or are using background_color only
+        # A real image is set if:
+        # 1. image_path is set (file path) - OR -
+        # 2. image_data is set to something other than None
+        has_real_image = image_path is not None or image_data is not None
 
         # Get the document and engine
         document = self._page._document
@@ -537,32 +539,44 @@ class ArtifactCollection:
 
         # Get page rectangle for annotation bounds
         page_rect = self._page.rect
-        x0, y0, x1, _y1 = page_rect
+        x0, y0, x1, y1 = page_rect
 
-        # Read the image to get its dimensions
-        try:
-            from aspose_pdf.engine.simple_pdf import prepare_image
-            prepared = prepare_image(image_data, limits=engine._load_limits, budget=engine._load_budget)
-        except Exception:
-            raise ValueError("Failed to prepare image data")
-
-        # Calculate scaled dimensions (fit to page width)
-        img_width = float(prepared.width)
-        img_height = float(prepared.height)
-
-        # Scale to fit page width with some margin
+        # Calculate dimensions - use page width for artifacts
         margin = 0.0
         target_width = x1 - x0 - margin * 2
-        if img_width > 0:
-            scale = target_width / img_width
-            draw_width = target_width
-            draw_height = img_height * scale
-        else:
-            draw_width = 100
-            draw_height = 100
 
-        # Create image XObject
-        image_xobject = engine._register_image_xobject(prepared)
+        if has_real_image:
+            # Read the image to get its dimensions
+            try:
+                from aspose_pdf.engine.simple_pdf import prepare_image
+                prepared = prepare_image(image_data, limits=engine._load_limits, budget=engine._load_budget)
+            except Exception:
+                raise ValueError("Failed to prepare image data")
+
+            img_width = float(prepared.width)
+            img_height = float(prepared.height)
+
+            if img_width > 0:
+                scale = target_width / img_width
+                draw_width = target_width
+                draw_height = img_height * scale
+            else:
+                draw_width = 100
+                draw_height = 100
+
+            # Create image XObject for real images
+            image_xobject = engine._register_image_xobject(prepared)
+        else:
+            # No real image - use full page dimensions
+            draw_width = x1 - x0
+            draw_height = y1 - y0
+            image_xobject = None
+
+        # Ensure at least one of image or color is set
+        if not has_real_image and artifact._background_color is None:
+            raise ValueError(
+                "BackgroundArtifact must have either background_image or background_color set before appending"
+            )
 
         # Build the appearance stream content
         # If background_color is set, fill the background first
@@ -587,30 +601,41 @@ class ArtifactCollection:
                 content_parts.append(f"{bg_color[0]:g} {bg_color[1]:g} {bg_color[2]:g} rg\n".encode("ascii"))
             elif len(bg_color) == 4:
                 content_parts.append(f"{bg_color[0]:g} {bg_color[1]:g} {bg_color[2]:g} {bg_color[3]:g} k\n".encode("ascii"))
-            # Draw rectangle covering the entire annotation area
+            # Draw rectangle covering the entire annotation area.
+            # PDF 're' requires 4 operands: x y width height
             content_parts.append(
-                format_number(draw_width).encode("ascii")
+                b"0 0 "
+                + format_number(draw_width).encode("ascii")
                 + b" "
                 + format_number(draw_height).encode("ascii")
                 + b" re f\n"
             )
 
-        # Draw the image
-        content_parts.append(
-            format_number(draw_width).encode("ascii")
-            + b" 0 0 "
-            + format_number(draw_height).encode("ascii")
-            + b" 0 0 cm /Im0 Do\n"
-        )
+        # Draw the image only if we have a real image
+        if has_real_image:
+            content_parts.append(
+                format_number(draw_width).encode("ascii")
+                + b" 0 0 "
+                + format_number(draw_height).encode("ascii")
+                + b" 0 0 cm /Im0 Do\n"
+            )
+
+        # Build resources based on whether we have a real image or not
+        if has_real_image:
+            resources = engine._build_appearance_resources(
+                ext_gstates=ext_gstates,
+                fonts={},
+                xobjects={"Im0": image_xobject},
+            )
+        else:
+            # Color-only artifact: no image to draw, no image XObject needed
+            resources = engine._build_appearance_resources(
+                ext_gstates=ext_gstates,
+                fonts={},
+                xobjects=None,
+            )
 
         content = b"".join(content_parts)
-
-        # Build resources with the image XObject and ExtGState if needed
-        resources = engine._build_appearance_resources(
-            ext_gstates=ext_gstates,
-            fonts={},
-            xobjects={"Im0": image_xobject},
-        )
 
         # Register the appearance stream
         rect = (x0 + margin, y0, x1 - margin, y0 + draw_height)
