@@ -81,18 +81,31 @@ class BackgroundArtifact:
     ----------
     BackgroundArtifact()
         Creates a new BackgroundArtifact with no image set.
+
+    Attributes
+    ----------
+    background_image : bytes or None
+        The background image data. Can be bytes, a file path string, or
+        a file-like object.
+    background_color : Color or None
+        The background color to fill before the image is drawn. If None,
+        the background is transparent.
     """
 
-    __slots__ = ("_image_data", "_image_path")
+    __slots__ = ("_background_color", "_image_data", "_image_path")
 
     def __init__(self) -> None:
         """Create a new BackgroundArtifact with no image.
 
         The background_image property must be set before appending the artifact
         to a page's artifacts collection.
+
+        The background_color property can be set to fill the background with
+        a solid color before the background image is drawn.
         """
         self._image_data: bytes | None = None
         self._image_path: str | None = None
+        self._background_color: Any = None
 
     @property
     def background_image(self) -> bytes | None:
@@ -150,6 +163,69 @@ class BackgroundArtifact:
                 f"background_image must be bytes, str, Path, or BytesIO, "
                 f"got {type(value).__name__}"
             )
+
+    @property
+    def background_color(self) -> Any:
+        """Get or set the background color of the background artifact.
+
+        Returns the current :class:`~aspose_pdf.color.Color` used for the
+        background, or ``None`` if no background color is set.
+
+        When setting a :class:`~aspose_pdf.color.Color`, the color is stored
+        and will be used to fill the background before the background image
+        is drawn when the artifact is appended to a page.
+
+        Example:
+            >>> artifact = BackgroundArtifact()
+            >>> artifact.background_color = Color.dark_khaki
+
+        Returns
+        -------
+        Color or None
+            The stored :class:`~aspose_pdf.color.Color`, or ``None`` if no
+            background color has been set.
+        """
+        return self._background_color
+
+    @background_color.setter
+    def background_color(self, value: Any) -> None:
+        """Set background color with a :class:`~aspose_pdf.color.Color` or None.
+
+        Args:
+            value: A :class:`~aspose_pdf.color.Color` instance, or any value
+                accepted by :func:`~aspose_pdf.engine.content_authoring.normalize_color`
+                (e.g., Color, tuple, hex string), or ``None`` to clear the
+                background color.
+
+        Raises:
+            TypeError: If ``value`` is not a valid color representation or ``None``.
+        """
+        from aspose_pdf.color import Color
+
+        if value is None:
+            self._background_color = None
+        elif isinstance(value, Color):
+            self._background_color = value
+        else:
+            # Try to normalize the value - this will validate it and convert it to a Color
+            from aspose_pdf.engine.content_authoring import normalize_color
+            try:
+                normalized = normalize_color(value)
+                # Create a Color instance from the normalized components
+                if len(normalized) == 1:
+                    self._background_color = Color.gray(normalized[0])
+                elif len(normalized) == 3:
+                    self._background_color = Color.rgb(normalized[0], normalized[1], normalized[2])
+                elif len(normalized) == 4:
+                    self._background_color = Color.cmyk(normalized[0], normalized[1], normalized[2], normalized[3])
+                else:
+                    raise TypeError(
+                        f"background_color must be a valid color, got {type(value).__name__}"
+                    )
+            except Exception as e:
+                raise TypeError(
+                    f"background_color must be a valid color representation, got {type(value).__name__}: {e}"
+                )
 
 
 class Artifact:
@@ -368,7 +444,8 @@ class ArtifactCollection:
         The artifact's background_image is read (if it's a file path) and
         added to the page as an annotation with Subtype='Artifact'. The
         annotation's appearance stream contains the image drawn in the
-        annotation's rectangle.
+        annotation's rectangle. If background_color is set, it is filled
+        before the image is drawn, and stored in the annotation's /C entry.
 
         Parameters
         ----------
@@ -442,15 +519,38 @@ class ArtifactCollection:
         # Create image XObject
         image_xobject = engine._register_image_xobject(prepared)
 
-        # Build the appearance stream content: draw the image
-        # Image is drawn at (0,0) with width and height
-        from aspose_pdf.engine.content_authoring import format_number
-        content = (
+        # Build the appearance stream content
+        # If background_color is set, fill the background first
+        from aspose_pdf.engine.content_authoring import format_number, normalize_color
+        content_parts = []
+
+        if artifact._background_color is not None:
+            # Normalize the color to 1, 3, or 4 components
+            bg_color = normalize_color(artifact._background_color)
+            # Add color operator based on color space
+            if len(bg_color) == 1:
+                content_parts.append(f"{bg_color[0]:g} g\n".encode("ascii"))
+            elif len(bg_color) == 3:
+                content_parts.append(f"{bg_color[0]:g} {bg_color[1]:g} {bg_color[2]:g} rg\n".encode("ascii"))
+            elif len(bg_color) == 4:
+                content_parts.append(f"{bg_color[0]:g} {bg_color[1]:g} {bg_color[2]:g} {bg_color[3]:g} k\n".encode("ascii"))
+            # Draw rectangle covering the entire annotation area
+            content_parts.append(
+                format_number(draw_width).encode("ascii")
+                + b" "
+                + format_number(draw_height).encode("ascii")
+                + b" re f\n"
+            )
+
+        # Draw the image
+        content_parts.append(
             format_number(draw_width).encode("ascii")
             + b" 0 0 "
             + format_number(draw_height).encode("ascii")
             + b" 0 0 cm /Im0 Do\n"
         )
+
+        content = b"".join(content_parts)
 
         # Build resources with the image XObject
         resources = engine._build_appearance_resources(
@@ -477,6 +577,13 @@ class ArtifactCollection:
             }
         )
         annot.mapping[PdfName("AP")] = ap_ref
+
+        # Add background color to annotation dictionary under /C (PDF standard for annotation color)
+        if artifact._background_color is not None:
+            from aspose_pdf.engine.content_authoring import normalize_color
+            bg_color = normalize_color(artifact._background_color)
+            color_array = PdfArray([PdfNumber(float(c)) for c in bg_color])
+            annot.mapping[PdfName("C")] = color_array
 
         # Add to page's annotations
         annot_ref = engine._cos_doc.register_object(annot)

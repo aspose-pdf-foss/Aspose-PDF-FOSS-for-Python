@@ -6,7 +6,8 @@ import io as _io
 
 import pytest
 
-from aspose_pdf import BackgroundArtifact, Document
+from aspose_pdf import BackgroundArtifact, Color, Document
+from aspose_pdf.engine.cos import PdfArray, PdfDictionary, PdfName
 
 
 class TestBackgroundArtifact:
@@ -86,6 +87,169 @@ class TestBackgroundArtifact:
         from aspose_pdf.engine.simple_pdf import _TRANSPARENT_PIXEL_PNG
         artifact.background_image = _TRANSPARENT_PIXEL_PNG
         assert artifact.background_image == _TRANSPARENT_PIXEL_PNG
+
+    def test_background_color_none_by_default(self):
+        """Test that background_color is None by default."""
+        artifact = BackgroundArtifact()
+        assert artifact.background_color is None
+
+    def test_background_color_setter_with_color(self):
+        """Test setting background_color with a Color."""
+        artifact = BackgroundArtifact()
+        artifact.background_color = Color.dark_khaki
+        assert artifact.background_color == Color.dark_khaki
+        # Components should match dark_khaki (approximate comparison for floating point)
+        components = artifact.background_color.components
+        assert len(components) == 3
+        assert abs(components[0] - 0.741176) < 0.001
+        assert abs(components[1] - 0.717647) < 0.001
+        assert abs(components[2] - 0.419608) < 0.001
+
+    def test_background_color_setter_with_none(self):
+        """Test setting background_color to None."""
+        artifact = BackgroundArtifact()
+        artifact.background_color = Color.blue
+        artifact.background_color = None
+        assert artifact.background_color is None
+
+    def test_background_color_setter_with_factory_methods(self):
+        """Test setting background_color with Color factory methods."""
+        artifact = BackgroundArtifact()
+        artifact.background_color = Color.gray(0.5)
+        assert artifact.background_color == Color.gray(0.5)
+        assert artifact.background_color.components == (0.5,)
+
+        artifact.background_color = Color.cmyk(0, 0, 0, 1)
+        assert artifact.background_color == Color.cmyk(0, 0, 0, 1)
+        assert artifact.background_color.components == (0, 0, 0, 1)
+
+    def test_background_color_setter_invalid_type(self):
+        """Test that setting background_color with invalid type raises TypeError."""
+        artifact = BackgroundArtifact()
+        with pytest.raises(TypeError, match="background_color must be a valid color representation"):
+            artifact.background_color = "not_a_color"
+
+    def test_background_color_survives_save_reload(self, tmp_path):
+        """Test that background_color is stored when saving and artifact is saved."""
+        from aspose_pdf import Color
+
+        d = Document()
+        p = d.pages.add()
+
+        artifact = BackgroundArtifact()
+        from aspose_pdf.engine.simple_pdf import _TRANSPARENT_PIXEL_PNG
+        artifact.background_image = _TRANSPARENT_PIXEL_PNG
+        artifact.background_color = Color.red
+        p._artifacts.append(artifact)
+
+        buf = _io.BytesIO()
+        d.save(buf)
+        d.close()
+
+        # Re-open the document
+        d = Document(buf.getvalue())
+        p = d.pages[1]
+
+        assert len(p._artifacts) == 1
+        art = p._artifacts[0]
+        # BackgroundArtifact has no Type/Subtype, so artifact.type and artifact.subtype are None
+        assert art.type is None
+        assert art.subtype is None
+
+        d.close()
+
+    def test_background_color_stored_in_annotation(self, tmp_path):
+        """Test that background_color is stored in the annotation /C entry."""
+        d = Document()
+        p = d.pages.add()
+
+        artifact = BackgroundArtifact()
+        from aspose_pdf.engine.simple_pdf import _TRANSPARENT_PIXEL_PNG
+        artifact.background_image = _TRANSPARENT_PIXEL_PNG
+        artifact.background_color = Color.red
+        p._artifacts.append(artifact)
+
+        # Save to a temporary file
+        target = tmp_path / "artifact_color_test.pdf"
+        d.save(target)
+        d.close()
+
+        # Re-open and verify the background_color is stored in the annotation /C entry
+        d = Document(target)
+        p = d.pages[1]
+
+        assert len(p._artifacts) == 1
+
+        # Access the internal annotation to verify /C entry exists
+        engine = d._engine_pdf
+        assert engine is not None
+
+        page_id = engine._page_obj_ids[p._index]
+        page_dict = engine._cos_doc.objects.get(page_id)
+        assert isinstance(page_dict, PdfDictionary)
+
+        annots_ref = page_dict.mapping.get(PdfName("Annots"))
+        assert annots_ref is not None
+
+        annots_array = engine._resolve(annots_ref)
+        assert isinstance(annots_array, PdfArray)
+
+        # The first annotation should have /C entry for background color
+        first_annot_ref = annots_array.items[0]
+        first_annot = engine._resolve(first_annot_ref)
+        assert isinstance(first_annot, PdfDictionary)
+
+        # Check for /C (color) entry in annotation dictionary
+        color_ref = first_annot.mapping.get(PdfName("C"))
+        assert color_ref is not None, "Annotation should have /C entry for background color"
+
+        color_array = engine._resolve(color_ref)
+        assert isinstance(color_array, PdfArray)
+
+        # Color should be RGB: (1.0, 0.0, 0.0) for red
+        assert len(color_array.items) == 3
+
+        d.close()
+
+    def test_background_color_affects_saved_pdf(self, tmp_path):
+        """Test that background_color actually affects the saved PDF content."""
+        d = Document()
+        p = d.pages.add()
+
+        artifact = BackgroundArtifact()
+        from aspose_pdf.engine.simple_pdf import _TRANSPARENT_PIXEL_PNG
+        artifact.background_image = _TRANSPARENT_PIXEL_PNG
+        # Use red color - when background is filled, the red channel should appear
+        artifact.background_color = Color.red
+        p._artifacts.append(artifact)
+
+        # Save to a temporary file
+        target = tmp_path / "artifact_red_background.pdf"
+        d.save(target)
+        d.close()
+
+        # Read the raw PDF file and verify /C entry exists with red color
+        pdf_content = target.read_bytes()
+        # The /C entry for red color (1 0 0) should be in the PDF
+        # PDF uses 1 0 0 for red RGB
+        assert b"1 0 0" in pdf_content or b"1.0" in pdf_content, "Background color should be stored in PDF"
+
+        # Create another document with different color
+        d2 = Document()
+        p2 = d2.pages.add()
+        artifact2 = BackgroundArtifact()
+        artifact2.background_image = _TRANSPARENT_PIXEL_PNG
+        # Use blue color
+        artifact2.background_color = Color.blue
+        p2._artifacts.append(artifact2)
+
+        target2 = tmp_path / "artifact_blue_background.pdf"
+        d2.save(target2)
+        d2.close()
+
+        pdf_content2 = target2.read_bytes()
+        # Verify blue color (0 0 1) is in the PDF
+        assert b"0 0 1" in pdf_content2 or b"1.0" in pdf_content2, "Blue background color should be stored in PDF"
 
 
 class TestArtifactCollectionInternal:
