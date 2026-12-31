@@ -3255,6 +3255,11 @@ class RedactionAnnotation(RedactAnnotation):
         "Alignment of overlay text when the redaction is applied (``/OverlayTextAlignment``).",
     )
 
+    # repeat for .NET compatibility
+    # The reference declares: public bool Repeat { get; set; }
+    # Maps to /Repeat PDF entry. If true, overlay text will be repeated on the annotation.
+    repeat = _bool_property("Repeat", "If true, overlay text will be repeated.")
+
     def __init__(
         self,
         page: Page,
@@ -3398,13 +3403,15 @@ class RedactionAnnotation(RedactAnnotation):
         if overlay_text is not None:
             # Get the text alignment for overlay text
             text_alignment = self.get_property("OverlayTextAlignment")
+            # Get the repeat flag
+            repeat = self.get_property("Repeat")
             # Redact text matching the overlay text
             if text_alignment is not None:
                 # Get the enum value for alignment
                 alignment_value = self.get_property("OverlayTextAlignment")
-                document.redact_text(overlay_text, overlay=True, overlay_text=overlay_text, overlay_text_alignment=str(alignment_value).lstrip('/'))
+                document.redact_text(overlay_text, overlay=True, overlay_text=overlay_text, overlay_text_alignment=str(alignment_value).lstrip('/'), overlay_text_repeat=repeat)
             else:
-                document.redact_text(overlay_text, overlay=True, overlay_text=overlay_text)
+                document.redact_text(overlay_text, overlay=True, overlay_text=overlay_text, overlay_text_repeat=repeat)
 
 
 class FreeTextAnnotation(MarkupAnnotation):

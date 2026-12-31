@@ -8412,6 +8412,7 @@ class SimplePdf:
         overlay_color: tuple = (0.0, 0.0, 0.0),
         overlay_text: str | None = None,
         overlay_text_alignment: str | None = None,
+        overlay_text_repeat: bool = False,
     ) -> int:
         """Remove existing text from simple page-content text-showing operands.
 
@@ -8529,7 +8530,7 @@ class SimplePdf:
                             isolation.opening + updated + b"\n" + isolation.closing
                         )
                     updated = self._append_redaction_overlay(
-                        updated, quads, overlay_color, overlay_text, overlay_text_alignment
+                        updated, quads, overlay_color, overlay_text, overlay_text_alignment, overlay_text_repeat
                     )
                 self._set_page_content(index, updated)
                 total += count
@@ -8601,6 +8602,7 @@ class SimplePdf:
                         overlay_color,
                         overlay_text,
                         overlay_text_alignment,
+                        overlay_text_repeat,
                     )
                 return form_updated, form_count, resources
 
@@ -8961,6 +8963,7 @@ class SimplePdf:
         content: bytes, quads: list, color: tuple,
         overlay_text: str | None = None,
         overlay_text_alignment: str | None = None,
+        overlay_text_repeat: bool = False,
     ) -> bytes:
         """Append filled quads (in default user space) over redacted runs.
 
@@ -8978,6 +8981,7 @@ class SimplePdf:
 
         If *overlay_text* is provided, the text is drawn on top of the redaction
         bars with the specified *overlay_text_alignment* (LEFT, CENTER, RIGHT).
+        If *overlay_text_repeat* is True, the text is repeated to fill the area.
         """
         from .content_authoring import color_operator, wrap_artifact
 
@@ -9037,16 +9041,35 @@ class SimplePdf:
 
             # Draw the text using show_text (simplified version)
             # We need to create a simple text stream
-            text_stream = (
-                f"q\n"
-                f"BT\n"
-                f"/F1 {text_height:.3f} Tf\n"
-                f"0 g\n"
-                f"{text_x:.3f} {text_y:.3f} Tm\n"
-                f"({overlay_text}) Tj\n"
-                f"ET\n"
-                f"Q\n"
-            ).encode("latin-1")
+            text_stream_parts = [b"q\n", b"BT\n", f"/F1 {text_height:.3f} Tf\n".encode("latin-1"), b"0 g\n"]
+
+            if overlay_text_repeat and corners:
+                # Repeat the text to fill the area horizontally
+                # Calculate how many times to repeat based on width
+                text_width = len(overlay_text) * 0.5  # Rough width estimate
+                available_width = max_x - min_x
+
+                if available_width > 0 and text_width > 0:
+                    # Calculate number of repetitions
+                    repeat_count = max(1, int(available_width / (text_width + 2)))
+
+                    # Draw text at multiple positions
+                    for i in range(repeat_count):
+                        pos_x = min_x + i * (text_width + 2)
+                        text_stream_parts.append(f"{pos_x:.3f} {text_y:.3f} Tm\n".encode("latin-1"))
+                        text_stream_parts.append(f"({overlay_text}) Tj\n".encode("latin-1"))
+                else:
+                    # Single draw if we can't calculate repeat count
+                    text_stream_parts.append(f"{text_x:.3f} {text_y:.3f} Tm\n".encode("latin-1"))
+                    text_stream_parts.append(f"({overlay_text}) Tj\n".encode("latin-1"))
+            else:
+                # Single draw without repeating
+                text_stream_parts.append(f"{text_x:.3f} {text_y:.3f} Tm\n".encode("latin-1"))
+                text_stream_parts.append(f"({overlay_text}) Tj\n".encode("latin-1"))
+
+            text_stream_parts.append(b"ET\n")
+            text_stream_parts.append(b"Q\n")
+            text_stream = b"".join(text_stream_parts)
 
             result = result + b"\n" + text_stream
 

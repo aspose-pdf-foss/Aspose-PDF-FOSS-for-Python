@@ -770,6 +770,96 @@ def test_redaction_annotation_text_alignment_stores_pdf_name():
     assert redact.get_property("OverlayTextAlignment") == "R"
 
 
+def test_redaction_annotation_repeat_property_exists():
+    """RedactionAnnotation.repeat property exists for .NET compatibility."""
+    _, page = _page()
+    page.annotations.add_redact((48, 415, 200, 432))
+
+    # repeat should exist as a property on RedactionAnnotation
+    from aspose_pdf.annotations import RedactionAnnotation
+    assert hasattr(RedactionAnnotation, 'repeat')
+    assert 'repeat' in RedactionAnnotation.__dict__
+
+
+def test_redaction_annotation_repeat_accepts_bool():
+    """RedactionAnnotation.repeat accepts boolean values."""
+    _, page = _page()
+    redact = page.annotations.add_redact((48, 415, 200, 432))
+
+    # Set repeat to True
+    redact.repeat = True
+    assert redact.repeat is True
+
+    # Set repeat to False
+    redact.repeat = False
+    assert redact.repeat is False
+
+
+def test_redaction_annotation_repeat_stores_pdf_bool():
+    """RedactionAnnotation.repeat stores the PDF boolean value in /Repeat."""
+    document, page = _page()
+    redact = page.annotations.add_redact((48, 415, 200, 432))
+
+    # Set repeat to True
+    redact.repeat = True
+
+    # Save and check the raw PDF contains /Repeat
+    saved = _saved(document)
+    assert b"/Repeat" in saved
+    assert b"true" in saved
+
+    # Reload and verify the value is preserved
+    reloaded = _roundtrip(document)
+    reloaded_redact = reloaded.pages[1].annotations[0]
+    assert reloaded_redact.repeat is True
+
+
+def test_redaction_annotation_repeat_with_constructor():
+    """RedactionAnnotation.repeat can be set after construction with (page, rect)."""
+    _, page = _page()
+    redact = RedactionAnnotation(page, (48, 415, 200, 432))
+
+    # repeat should be accessible after construction
+    assert hasattr(redact, 'repeat')
+
+    # Set repeat before adding to page
+    redact.repeat = True
+    assert redact.repeat is True
+
+    # Add to page
+    page.annotations.add(redact, True)
+
+    # Save and reload
+    document = page._document
+    reloaded = _roundtrip(document)
+    reloaded_redact = reloaded.pages[1].annotations[0]
+    assert reloaded_redact.repeat is True
+
+
+def test_redaction_annotation_repeat_is_property_not_method():
+    """RedactionAnnotation.repeat is a boolean property, not a callable method.
+
+    The base class RedactAnnotation has no repeat() method. The repeat property
+    must be accessible as a boolean attribute to match Aspose.PDF for Python via .NET.
+    """
+    _, page = _page()
+    redact = page.annotations.add_redact((48, 415, 200, 432))
+
+    # repeat should be a property (not a method)
+    assert isinstance(RedactionAnnotation.repeat, property)
+
+    # It should be settable and readable as a boolean
+    redact.repeat = True
+    assert redact.repeat is True
+
+    redact.repeat = False
+    assert redact.repeat is False
+
+    # The base class RedactAnnotation should not have a repeat() method
+    from aspose_pdf.annotations import RedactAnnotation
+    assert not callable(getattr(RedactAnnotation, 'repeat', None))
+
+
 def test_redaction_annotation_text_alignment_survives_round_trip():
     """RedactionAnnotation.text_alignment is preserved when saving and reloading."""
     from aspose_pdf.stamps import HorizontalAlignment
