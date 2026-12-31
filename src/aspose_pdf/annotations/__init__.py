@@ -124,6 +124,7 @@ __all__ = [
     "TextAnnotation",
     "URIAction",
     "UnderlineAnnotation",
+    "WatermarkAnnotation",
     "XYZDestination",
     "XYZExplicitDestination",
     "quad_from_rect",
@@ -2144,6 +2145,233 @@ class CircleAnnotation(_ShapeAnnotation):
         self.set_property("RD", value)
 
 
+class WatermarkAnnotation(MarkupAnnotation):
+    """A watermark annotation (``Watermark``).
+
+    A watermark annotation is used to add text or images as a background or
+    overlay on a PDF page. It supports text with configurable font, size,
+    color, and opacity.
+
+    This class provides compatibility with Aspose.PDF for Python via .NET's
+    ``WatermarkAnnotation`` API.
+    """
+
+    __slots__ = ()
+
+    def __init__(
+        self,
+        page: Any,
+        rect: Any,
+        appearance: Any | None = None,
+        ref: Any = None,
+    ) -> None:
+        """Initialize a watermark annotation.
+
+        This constructor provides compatibility with Aspose.PDF for Python via .NET.
+        It supports two calling forms:
+
+        1. ``WatermarkAnnotation(page, rect)`` - creates a new watermark annotation
+           on the given page with the specified rectangle.
+        2. Internal form ``WatermarkAnnotation(page, index, data, ref)`` for
+           annotations already on a page.
+
+        Parameters
+        ----------
+        page : Page
+            The page to add the annotation to (form 1), or the page containing
+            an existing annotation (form 2).
+        rect : Rectangle or tuple or int
+            The annotation rectangle (form 1), or the annotation index (form 2).
+        appearance : DefaultAppearance, optional
+            The default appearance for the annotation text (font, size, color).
+            Not used in this implementation but accepted for API compatibility.
+        ref : Any, optional
+            PDF object reference (form 2). For internal use.
+
+        Raises
+        ------
+        TypeError
+            If page is not a Page object, or rect is not a Rectangle/tuple.
+        """
+        # Internal form: WatermarkAnnotation(page, index, data, ref)
+        # rect is an int for internal use
+        if isinstance(rect, int):
+            # Call parent __init__ with all arguments
+            # 'appearance' is the annotation data dict for internal form
+            super().__init__(page, rect, appearance, ref)
+            return
+
+        # Reject extra positional arguments for public forms
+        if ref is not None:
+            raise TypeError(
+                "WatermarkAnnotation() does not accept 'ref' argument. "
+                "The 'ref' argument is for internal use only."
+            )
+
+        # Import here to avoid circular imports
+        from aspose_pdf.forms import Rectangle as FormsRectangle
+        from aspose_pdf.geometry import Rectangle as GeometryRectangle
+        from aspose_pdf.pages import Page
+
+        # Validate page
+        if not isinstance(page, Page):
+            raise TypeError(
+                f"page must be a Page, got {type(page).__name__}"
+            )
+
+        # Extract rectangle coordinates
+        # Check FormsRectangle first (x, y, width, height style)
+        if isinstance(rect, FormsRectangle):
+            rect_tuple = (rect.x, rect.y, rect.x + rect.width, rect.y + rect.height)
+        elif isinstance(rect, GeometryRectangle):
+            rect_tuple = (
+                rect.left,
+                rect.bottom,
+                rect.right,
+                rect.top,
+            )
+        elif isinstance(rect, tuple):
+            rect_tuple = tuple(float(v) for v in rect)
+        elif hasattr(rect, "llx") and hasattr(rect, "lly") and hasattr(rect, "urx") and hasattr(rect, "ury"):
+            # Aspose.NET style: llx, lly, urx, ury
+            rect_tuple = (rect.llx, rect.lly, rect.urx, rect.ury)
+        else:
+            raise TypeError(
+                f"rect must be a Rectangle or tuple, got {type(rect).__name__}"
+            )
+
+        # Store annotation data without adding to page
+        # Set _index = -1 as a sentinel to indicate the annotation is not yet on the page
+        # Store opacity in Properties["CA"] to match MarkupAnnotation behavior (read via get_property)
+        annotation_data: dict[str, Any] = {
+            "Subtype": "Watermark",
+            "Rect": rect_tuple,
+            "Type": "Annot",
+            "Properties": {"CA": 1.0},  # Default opacity (fully opaque) in Properties
+        }
+
+        object.__setattr__(self, "_page", page)
+        object.__setattr__(self, "_index", -1)  # Sentinel: annotation not yet on page
+        object.__setattr__(self, "_data", annotation_data)
+        object.__setattr__(self, "_ref", None)
+
+    def _update(self, **changes: Any) -> None:
+        """Update annotation properties. For annotations not yet on a page,
+        store changes directly in _data instead of calling the engine."""
+        if self._index == -1 or self._index is None:
+            # Annotation not yet on page - store directly in _data
+            # Handle the "Properties" special case: store type-specific entries
+            # in _data["Properties"], not at the top level of _data
+            for key, value in changes.items():
+                if key == "Properties":
+                    # Merge properties dict
+                    if "Properties" not in self._data:
+                        self._data["Properties"] = {}
+                    self._data["Properties"].update(value)
+                else:
+                    self._data[key] = value
+        else:
+            # Annotation on page - use normal update flow
+            super()._update(**changes)
+
+    def set_text_and_state(self, text: list[str], text_state: Any) -> None:
+        """Set the watermark text and its formatting state.
+
+        This method provides compatibility with Aspose.PDF for Python via .NET.
+
+        Parameters
+        ----------
+        text : list of str
+            The text lines to display in the watermark. Each element becomes
+            one line of text.
+        text_state : TextState
+            The text state containing font, font size, and color information.
+
+        Raises
+        ------
+        TypeError
+            If text is not a list, or text_state is not a TextState.
+        """
+        from aspose_pdf.text import TextState
+
+        if not isinstance(text, list):
+            raise TypeError(
+                f"text must be a list of strings, got {type(text).__name__}"
+            )
+        if not all(isinstance(line, str) for line in text):
+            raise TypeError(
+                "text must be a list of strings"
+            )
+        if not isinstance(text_state, TextState):
+            raise TypeError(
+                f"text_state must be a TextState, got {type(text_state).__name__}"
+            )
+
+        # Build the Default Appearance string from text_state
+        da_parts = []
+
+        # Get font name from text_state
+        font_name = None
+        if text_state.font is not None:
+            font_name = text_state.font.name
+        elif text_state.font_name:
+            font_name = text_state.font_name
+
+        if font_name:
+            # Font resource names in DA strings are typically 7-bit ASCII without spaces
+            # Extract just the font name part
+            da_parts.append(f"/{font_name}")
+
+            # Get font size
+            if text_state.font_size is not None:
+                da_parts.append(str(float(text_state.font_size)))
+            else:
+                da_parts.append("12")  # Default font size
+
+            da_parts.append("Tf")
+
+            # Get color
+            color = None
+            if text_state.foreground_color is not None:
+                # Import Color to convert to RGB
+                from aspose_pdf.color import Color
+                from aspose_pdf.engine.content_authoring import normalize_color
+
+                if isinstance(text_state.foreground_color, Color):
+                    rgb = text_state.foreground_color.to_rgb()
+                    color = normalize_color(rgb)
+                elif isinstance(text_state.foreground_color, (tuple, list)):
+                    color = normalize_color(text_state.foreground_color)
+                elif isinstance(text_state.foreground_color, str):
+                    color = normalize_color(text_state.foreground_color)
+            elif text_state.color:
+                from aspose_pdf.engine.content_authoring import normalize_color
+                color = normalize_color(text_state.color)
+
+            if color and len(color) in (1, 3, 4):
+                if len(color) == 1:
+                    da_parts.append(f"{color[0]} g")
+                elif len(color) == 3:
+                    da_parts.append(f"{color[0]} {color[1]} {color[2]} rg")
+                elif len(color) == 4:
+                    da_parts.append(f"{color[0]} {color[1]} {color[2]} {color[3]} k")
+
+        # Update DA in _data
+        da_string = " ".join(da_parts) if da_parts else ""
+
+        # Build the update payload
+        update_data = {}
+        update_data["Contents"] = "\n".join(text)  # Use single backslash for newline
+        if da_string:
+            # Store DA in Properties only (like FreeTextAnnotation does)
+            # Merge Properties to preserve other entries like CA
+            props = dict(self._data.get("Properties", {}))
+            props["DA"] = da_string
+            update_data["Properties"] = props
+
+        # Use _update to properly handle both on-page and off-page annotations
+        self._update(**update_data)
+
 
 class CaretAnnotation(MarkupAnnotation):
     """A caret (``/``) symbol used to indicate where text should be inserted (``Caret``).
@@ -3600,6 +3828,7 @@ _ANNOTATION_CLASSES: dict[str, type[Annotation]] = {
     AnnotationType.SOUND.value: MarkupAnnotation,
     AnnotationType.POPUP.value: PopupAnnotation,
     AnnotationType.REDACT.value: RedactionAnnotation,
+    AnnotationType.WATERMARK.value: WatermarkAnnotation,
 }
 
 

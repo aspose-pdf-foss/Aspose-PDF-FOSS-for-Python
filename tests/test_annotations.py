@@ -404,3 +404,193 @@ def test_annotations_rect_setter_normalizes_reversed_coordinates(document):
 
     # Coordinates should be normalized so x0 <= x1 and y0 <= y1
     assert annot.rect == (100, 100, 200, 200)
+
+
+def test_import_annotations_module():
+    """Import aspose_pdf.annotations works and exposes WatermarkAnnotation.
+
+    This tests the exact scenario described in the GitHub issue where
+    a user runs `import aspose_pdf.annotations`. The import should succeed
+    and WatermarkAnnotation should be accessible.
+    """
+    from aspose_pdf.annotations import (
+        AnnotationType,
+        WatermarkAnnotation,
+    )
+
+    # Verify AnnotationType.WATERMARK exists
+    assert hasattr(AnnotationType, 'WATERMARK')
+
+    # Verify WatermarkAnnotation is importable
+    assert WatermarkAnnotation is not None
+
+
+def test_watermark_annotation_constructor(document):
+    """WatermarkAnnotation can be constructed with different rectangle types."""
+    from aspose_pdf.annotations import WatermarkAnnotation
+    from aspose_pdf.forms import Rectangle as FormsRectangle
+    from aspose_pdf.geometry import Rectangle as GeometryRectangle
+
+    page = document.pages[1]
+
+    # Test with tuple rectangle
+    annot1 = WatermarkAnnotation(page, (100, 100, 200, 200))
+    assert annot1.subtype == "Watermark"
+    assert annot1.rect == (100, 100, 200, 200)
+
+    # Test with forms.Rectangle
+    forms_rect = FormsRectangle(100, 100, 100, 100, True)
+    annot2 = WatermarkAnnotation(page, forms_rect)
+    assert annot2.subtype == "Watermark"
+
+    # Test with geometry.Rectangle
+    geo_rect = GeometryRectangle(100, 100, 200, 200)
+    annot3 = WatermarkAnnotation(page, geo_rect)
+    assert annot3.subtype == "Watermark"
+
+
+def test_watermark_annotation_opacity(document):
+    """WatermarkAnnotation inherits opacity property from MarkupAnnotation."""
+    from aspose_pdf.annotations import WatermarkAnnotation
+
+    page = document.pages[1]
+    annot = WatermarkAnnotation(page, (100, 100, 200, 200))
+
+    # Test default opacity (should be 1.0 from MarkupAnnotation)
+    assert annot.opacity == 1.0
+
+    # Test setting opacity
+    annot.opacity = 0.5
+    assert annot.opacity == 0.5
+
+
+def test_watermark_annotation_set_text_and_state(document):
+    """WatermarkAnnotation.set_text_and_state stores text and DA correctly."""
+    from aspose_pdf.annotations import WatermarkAnnotation
+    from aspose_pdf.color import Color
+    from aspose_pdf.text import TextState
+
+    page = document.pages[1]
+    annot = WatermarkAnnotation(page, (100, 100, 200, 200))
+
+    text_state = TextState()
+    text_state.foreground_color = Color.blue
+    text_state.font_size = 25
+    text_state.font_name = "Helvetica"
+
+    annot.set_text_and_state(["HELLO", "Line 1", "Line 2"], text_state)
+
+    # Verify text is stored with actual newlines
+    assert annot.contents == "HELLO\nLine 1\nLine 2"
+
+    # Verify DA is stored in Properties (like FreeTextAnnotation)
+    da = annot._data.get("Properties", {}).get("DA")
+    assert da is not None
+    assert "/Helvetica" in da
+    assert "25.0 Tf" in da
+
+
+def test_watermark_annotation_add_to_page(document):
+    """WatermarkAnnotation can be added to page and persists to PDF."""
+    import io
+
+    from aspose_pdf.annotations import WatermarkAnnotation
+    from aspose_pdf.color import Color
+    from aspose_pdf.text import TextState
+
+    page = document.pages[1]
+    annot = WatermarkAnnotation(page, (100, 100, 200, 200))
+
+    text_state = TextState()
+    text_state.foreground_color = Color.blue
+    text_state.font_size = 25
+    text_state.font_name = "Helvetica"
+
+    annot.set_text_and_state(["HELLO", "Line 1"], text_state)
+    page.annotations.append(annot)
+
+    # Verify annotation is on page
+    assert len(page.annotations) == 1
+    page_annot = page.annotations[0]
+    assert page_annot.subtype == "Watermark"
+    # Verify text is stored with actual newlines
+    assert page_annot.contents == "HELLO\nLine 1"
+
+    # Verify DA is accessible
+    da = page_annot.get_property("DA")
+    assert da is not None
+
+    # Save and reload to verify persistence
+    buffer = io.BytesIO()
+    document.save(buffer)
+    buffer.seek(0)
+
+    from aspose_pdf import Document
+    doc2 = Document(buffer)
+    page2 = doc2.pages[1]
+    annot2 = page2.annotations[0]
+
+    assert annot2.subtype == "Watermark"
+    # Contents should have actual newlines
+    assert annot2.contents == "HELLO\nLine 1"
+    assert annot2.get_property("DA") == da
+
+
+def test_watermark_annotation_properties_like_free_text(document):
+    """WatermarkAnnotation stores DA in Properties, matching FreeTextAnnotation behavior."""
+    from aspose_pdf.annotations import WatermarkAnnotation
+    from aspose_pdf.color import Color
+    from aspose_pdf.text import TextState
+
+    page = document.pages[1]
+
+    # Create FreeTextAnnotation with similar properties
+    ft = page.annotations.add(
+        "FreeText",
+        (0, 0, 100, 50),
+        "Hello",
+        properties={
+            "DA": "/Helv 12 Tf 0 g",
+            "C": [1, 0, 0],  # red
+            "CA": 0.5,
+        },
+    )
+
+    # Create WatermarkAnnotation with similar properties
+    wm = WatermarkAnnotation(page, (0, 0, 100, 50))
+    wm.opacity = 0.5
+    ts = TextState()
+    ts.font_name = "Helv"
+    ts.font_size = 12
+    ts.foreground_color = Color.red
+    wm.set_text_and_state(["Hello"], ts)
+
+    # Verify that DA is stored in Properties for both
+    assert ft._data.get("DA") is None  # FreeText doesn't have top-level DA
+    assert "DA" in ft._data.get("Properties", {})
+
+    assert wm._data.get("DA") is None  # Watermark shouldn't have top-level DA either
+    assert "DA" in wm._data.get("Properties", {})
+
+    # Verify opacity is stored in Properties
+    assert ft._data.get("Properties", {}).get("CA") == 0.5
+    assert wm._data.get("Properties", {}).get("CA") == 0.5
+
+
+def test_watermark_annotation_internal_constructor(document):
+    """WatermarkAnnotation internal constructor (page, index, data, ref) works."""
+    from aspose_pdf.annotations import WatermarkAnnotation
+
+    page = document.pages[1]
+    annot = WatermarkAnnotation(page, (100, 100, 200, 200))
+    page.annotations.append(annot)
+
+    # Get annotation by index using internal constructor
+    index = 0
+    engine = document._engine_pdf
+    data = engine.get_annotation(page._index, index)
+    ref = engine._annotation_refs(page._index)[index] if index < len(engine._annotation_refs(page._index)) else None
+
+    # Internal constructor should work
+    annot2 = WatermarkAnnotation(page, index, data, ref)
+    assert annot2.subtype == "Watermark"
