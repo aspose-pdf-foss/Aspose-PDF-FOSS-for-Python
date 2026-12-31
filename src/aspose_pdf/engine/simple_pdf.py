@@ -8410,6 +8410,8 @@ class SimplePdf:
         regex: bool = False,
         overlay: bool = False,
         overlay_color: tuple = (0.0, 0.0, 0.0),
+        overlay_text: str | None = None,
+        overlay_text_alignment: str | None = None,
     ) -> int:
         """Remove existing text from simple page-content text-showing operands.
 
@@ -8421,6 +8423,10 @@ class SimplePdf:
         match text from ToUnicode, Adobe collection data, or a reconstructed
         CIDFontType2 cmap. Vertical fonts use /W2 and /DW2. The bar is cosmetic:
         text is already removed, so an unresolved run is left unmarked.
+
+        If *overlay_text* is provided, the specified text is drawn on top of
+        each redacted area. The *overlay_text_alignment* parameter controls
+        the horizontal alignment of the overlay text (LEFT, CENTER, RIGHT).
 
         A match disables incremental writes. Full saves discard unreachable
         objects, including replaced streams and old object-stream storage.
@@ -8523,7 +8529,7 @@ class SimplePdf:
                             isolation.opening + updated + b"\n" + isolation.closing
                         )
                     updated = self._append_redaction_overlay(
-                        updated, quads, overlay_color
+                        updated, quads, overlay_color, overlay_text, overlay_text_alignment
                     )
                 self._set_page_content(index, updated)
                 total += count
@@ -8593,6 +8599,8 @@ class SimplePdf:
                         form_updated,
                         form_quads,
                         overlay_color,
+                        overlay_text,
+                        overlay_text_alignment,
                     )
                 return form_updated, form_count, resources
 
@@ -8950,7 +8958,9 @@ class SimplePdf:
 
     @staticmethod
     def _append_redaction_overlay(
-        content: bytes, quads: list, color: tuple
+        content: bytes, quads: list, color: tuple,
+        overlay_text: str | None = None,
+        overlay_text_alignment: str | None = None,
     ) -> bytes:
         """Append filled quads (in default user space) over redacted runs.
 
@@ -8965,6 +8975,9 @@ class SimplePdf:
         wants every mark on a tagged page to say which of the two it is. The
         ``/BBox`` is what the bars together cover, so a reader that honours
         artifacts knows their extent without reading the paths.
+
+        If *overlay_text* is provided, the text is drawn on top of the redaction
+        bars with the specified *overlay_text_alignment* (LEFT, CENTER, RIGHT).
         """
         from .content_authoring import color_operator, wrap_artifact
 
@@ -8993,7 +9006,51 @@ class SimplePdf:
             if corners
             else None,
         )
-        return content + b"\n" + bars
+        result = content + b"\n" + bars
+
+        # Draw overlay text if specified
+        if overlay_text and overlay_text_alignment and corners:
+            # Calculate text position based on alignment
+            # Find the bounding box of all quads
+            min_x = min(x for x, _y in corners)
+            max_x = max(x for x, _y in corners)
+            min(y for _x, y in corners)
+            max_y = max(y for _x, y in corners)
+
+            # Calculate text position (roughly centered vertically, aligned horizontally)
+            # Use a default font size and position the text based on alignment
+            text_width = len(overlay_text) * 0.5  # Rough width estimate
+            text_height = 10.0  # Default font size
+
+            if overlay_text_alignment.lstrip('/').upper() == "L":
+                # Left aligned - position at left edge, slightly above bottom
+                text_x = min_x + 2
+            elif overlay_text_alignment.lstrip('/').upper() == "R":
+                # Right aligned - position at right edge
+                text_x = max_x - text_width - 2
+            else:  # CENTER or default
+                # Center aligned - position in middle
+                text_x = min_x + (max_x - min_x - text_width) / 2
+
+            # Position text near the top of the redaction area
+            text_y = max_y - 2
+
+            # Draw the text using show_text (simplified version)
+            # We need to create a simple text stream
+            text_stream = (
+                f"q\n"
+                f"BT\n"
+                f"/F1 {text_height:.3f} Tf\n"
+                f"0 g\n"
+                f"{text_x:.3f} {text_y:.3f} Tm\n"
+                f"({overlay_text}) Tj\n"
+                f"ET\n"
+                f"Q\n"
+            ).encode("latin-1")
+
+            result = result + b"\n" + text_stream
+
+        return result
 
     def _pdf_number(self, obj: Any) -> float | None:
         obj = self._resolve(obj)

@@ -719,6 +719,91 @@ def test_redaction_annotation_properties_after_add():
     assert reloaded_annotation.overlay_text == "REDACTED"
 
 
+def test_redaction_annotation_text_alignment_property_exists():
+    """RedactionAnnotation.text_alignment property exists for .NET compatibility."""
+    _, page = _page()
+    page.annotations.add_redact((48, 415, 200, 432))
+
+    # text_alignment should exist as a property on RedactionAnnotation
+    from aspose_pdf.annotations import RedactionAnnotation
+    assert hasattr(RedactionAnnotation, 'text_alignment')
+    assert 'text_alignment' in RedactionAnnotation.__dict__
+
+
+def test_redaction_annotation_text_alignment_accepts_enum():
+    """RedactionAnnotation.text_alignment accepts HorizontalAlignment enum values."""
+    from aspose_pdf.stamps import HorizontalAlignment
+    _, page = _page()
+    redact = page.annotations.add_redact((48, 415, 200, 432))
+
+    # Set text_alignment using HorizontalAlignment.CENTER
+    redact.text_alignment = HorizontalAlignment.CENTER
+    assert redact.text_alignment == HorizontalAlignment.CENTER
+
+    # Set text_alignment using HorizontalAlignment.LEFT
+    redact.text_alignment = HorizontalAlignment.LEFT
+    assert redact.text_alignment == HorizontalAlignment.LEFT
+
+    # Set text_alignment using HorizontalAlignment.RIGHT
+    redact.text_alignment = HorizontalAlignment.RIGHT
+    assert redact.text_alignment == HorizontalAlignment.RIGHT
+
+
+def test_redaction_annotation_text_alignment_stores_pdf_name():
+    """RedactionAnnotation.text_alignment stores the PDF name value in /OverlayTextAlignment."""
+    from aspose_pdf.stamps import HorizontalAlignment
+    _document, page = _page()
+    redact = page.annotations.add_redact((48, 415, 200, 432))
+
+    # Set text_alignment
+    redact.text_alignment = HorizontalAlignment.CENTER
+
+    # The underlying PDF entry should be "C" (PDF name)
+    assert redact.get_property("OverlayTextAlignment") == "C"
+
+    # Test LEFT
+    redact.text_alignment = HorizontalAlignment.LEFT
+    assert redact.get_property("OverlayTextAlignment") == "L"
+
+    # Test RIGHT
+    redact.text_alignment = HorizontalAlignment.RIGHT
+    assert redact.get_property("OverlayTextAlignment") == "R"
+
+
+def test_redaction_annotation_text_alignment_survives_round_trip():
+    """RedactionAnnotation.text_alignment is preserved when saving and reloading."""
+    from aspose_pdf.stamps import HorizontalAlignment
+    document, page = _page()
+    redact = page.annotations.add_redact((48, 415, 200, 432))
+
+    # Set text_alignment
+    redact.text_alignment = HorizontalAlignment.CENTER
+
+    # Save and reload
+    reloaded = _roundtrip(document)
+    reloaded_redact = reloaded.pages[1].annotations[0]
+
+    # text_alignment should be preserved
+    assert reloaded_redact.text_alignment == HorizontalAlignment.CENTER
+
+
+def test_redaction_annotation_text_alignment_string_value():
+    """RedactionAnnotation.text_alignment accepts string values."""
+    from aspose_pdf.stamps import HorizontalAlignment
+    _, page = _page()
+    redact = page.annotations.add_redact((48, 415, 200, 432))
+
+    # Set text_alignment using string values - should return enum
+    redact.text_alignment = "Center"
+    assert redact.text_alignment == HorizontalAlignment.CENTER
+
+    redact.text_alignment = "Left"
+    assert redact.text_alignment == HorizontalAlignment.LEFT
+
+    redact.text_alignment = "Right"
+    assert redact.text_alignment == HorizontalAlignment.RIGHT
+
+
 # ---------------------------------------------------------------------------
 # Replies
 # ---------------------------------------------------------------------------

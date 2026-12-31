@@ -36,6 +36,9 @@ from aspose_pdf.color import Point
 from aspose_pdf.engine.cos import AnnotationName as Name
 from aspose_pdf.exceptions import AsposePdfException
 
+# Import HorizontalAlignment for text_alignment property
+from aspose_pdf.stamps import HorizontalAlignment
+
 if TYPE_CHECKING:
     import datetime as _datetime
 
@@ -1041,6 +1044,44 @@ def _name_property(key: str, doc: str) -> property:
 
     def setter(self: Annotation, value: str | None) -> None:
         self.set_property(key, None if value is None else Name(str(value).lstrip("/")))
+
+    return property(getter, setter, doc=doc)
+
+
+def _overlay_text_alignment_property(key: str, doc: str) -> property:
+    """A property over one PDF-name annotation entry for overlay text alignment.
+
+    Maps HorizontalAlignment enum values (LEFT, CENTER, RIGHT) to PDF name
+    values (L, C, R) as specified in the PDF standard for /OverlayTextAlignment.
+
+    The getter returns a HorizontalAlignment enum value, and the setter accepts
+    either a HorizontalAlignment enum or a string ("Left", "Center", "Right").
+    """
+
+    def getter(self: Annotation) -> HorizontalAlignment | None:
+        value = self.get_property(key)
+        if value is None:
+            return None
+        # Convert PDF name to HorizontalAlignment enum value
+        name_value = str(value).lstrip('/')
+        alignment_map = {"L": HorizontalAlignment.LEFT, "C": HorizontalAlignment.CENTER, "R": HorizontalAlignment.RIGHT}
+        return alignment_map.get(name_value)
+
+    def setter(self: Annotation, value: str | None) -> None:
+        if value is None:
+            self.set_property(key, None)
+            return
+
+        # Convert HorizontalAlignment enum or string to PDF name value
+        if isinstance(value, HorizontalAlignment):
+            alignment_str = value.value  # "Left", "Center", or "Right"
+        else:
+            alignment_str = str(value)
+
+        # Map to PDF name value
+        alignment_map = {"Left": "L", "Center": "C", "Right": "R"}
+        pdf_name = alignment_map.get(alignment_str, "C")  # Default to Center
+        self.set_property(key, Name(pdf_name))
 
     return property(getter, setter, doc=doc)
 
@@ -3206,6 +3247,14 @@ class RedactionAnnotation(RedactAnnotation):
     # which gets/sets "color of border which is drawn when redaction is not active"
     border_color = Annotation.color
 
+    # text_alignment for .NET compatibility
+    # The reference declares: public HorizontalAlignment TextAlignment { get; set; }
+    # Maps to /OverlayTextAlignment PDF entry (L=Left, C=Center, R=Right)
+    text_alignment = _overlay_text_alignment_property(
+        "OverlayTextAlignment",
+        "Alignment of overlay text when the redaction is applied (``/OverlayTextAlignment``).",
+    )
+
     def __init__(
         self,
         page: Page,
@@ -3347,8 +3396,15 @@ class RedactionAnnotation(RedactAnnotation):
         # Get the overlay text to use as the search pattern
         overlay_text = self.get_property("OverlayText")
         if overlay_text is not None:
+            # Get the text alignment for overlay text
+            text_alignment = self.get_property("OverlayTextAlignment")
             # Redact text matching the overlay text
-            document.redact_text(overlay_text, overlay=True)
+            if text_alignment is not None:
+                # Get the enum value for alignment
+                alignment_value = self.get_property("OverlayTextAlignment")
+                document.redact_text(overlay_text, overlay=True, overlay_text=overlay_text, overlay_text_alignment=str(alignment_value).lstrip('/'))
+            else:
+                document.redact_text(overlay_text, overlay=True, overlay_text=overlay_text)
 
 
 class FreeTextAnnotation(MarkupAnnotation):

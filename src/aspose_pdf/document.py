@@ -6699,6 +6699,8 @@ class Document:
         regex: bool = False,
         overlay: bool = False,
         overlay_color: ColorValue = (0.0, 0.0, 0.0),
+        overlay_text: str | None = None,
+        overlay_text_alignment: str | None = None,
     ) -> int:
         """Remove existing text from simple page-content text-showing operands.
 
@@ -6741,6 +6743,8 @@ class Document:
             regex=regex,
             overlay=overlay,
             overlay_color=overlay_color,
+            overlay_text=overlay_text,
+            overlay_text_alignment=overlay_text_alignment,
         )
 
     @page_api(selections=("pages",), scalars=("page_index",))
