@@ -2746,6 +2746,134 @@ class PdfFileEditor:
                     )
 
 
+class FormFieldFacade:
+    """Class for representing field properties.
+
+    This facade provides properties for setting field appearance:
+    background_color, text_color, border_color, and alignment.
+
+    The constructor accepts no arguments.
+
+    Example::
+
+        facade = FormFieldFacade()
+        facade.background_color = Color.red
+        facade.text_color = Color.blue
+        facade.border_color = Color.green
+        facade.alignment = FormFieldFacade.ALIGN_CENTER
+
+    The following members are implemented for compatibility with
+    Aspose.PDF for Python via .NET:
+
+    - ``background_color``: Gets or sets the background color of the field.
+    - ``text_color``: Gets or sets the text color of the field.
+    - ``border_color``: Gets or sets the border color of the field.
+    - ``alignment``: Gets or sets the text alignment of the field.
+    """
+
+    #: Defines alignment to center style.
+    ALIGN_CENTER = 1
+
+    #: Defines alignment to left style.
+    ALIGN_LEFT = 0
+
+    #: Defines alignment to right style.
+    ALIGN_RIGHT = 2
+
+    def __init__(self) -> None:
+        """Initialize FormFieldFacade with default values."""
+        self._background_color: Any = None
+        self._text_color: Any = None
+        self._border_color: Any = None
+        self._alignment: int | None = None
+
+    @property
+    def background_color(self) -> Any:
+        """Get the background color of the field.
+
+        Returns
+        -------
+        Any
+            The background color, or None if not set.
+        """
+        return self._background_color
+
+    @background_color.setter
+    def background_color(self, value: Any) -> None:
+        """Set the background color of the field.
+
+        Args:
+            value: The background color. Accepts Color objects or color values.
+        """
+        self._background_color = value
+
+    @property
+    def text_color(self) -> Any:
+        """Get the text color of the field.
+
+        Returns
+        -------
+        Any
+            The text color, or None if not set.
+        """
+        return self._text_color
+
+    @text_color.setter
+    def text_color(self, value: Any) -> None:
+        """Set the text color of the field.
+
+        Args:
+            value: The text color. Accepts Color objects or color values.
+        """
+        self._text_color = value
+
+    @property
+    def border_color(self) -> Any:
+        """Get the border color of the field.
+
+        Returns
+        -------
+        Any
+            The border color, or None if not set.
+        """
+        return self._border_color
+
+    @border_color.setter
+    def border_color(self, value: Any) -> None:
+        """Set the border color of the field.
+
+        Args:
+            value: The border color. Accepts Color objects or color values.
+        """
+        self._border_color = value
+
+    @property
+    def alignment(self) -> int | None:
+        """Get the text alignment of the field.
+
+        Returns
+        -------
+        int | None
+            The alignment value (0=left, 1=center, 2=right), or None if not set.
+        """
+        return self._alignment
+
+    @alignment.setter
+    def alignment(self, value: int | None) -> None:
+        """Set the text alignment of the field.
+
+        Args:
+            value: The alignment value. Use ALIGN_LEFT (0), ALIGN_CENTER (1),
+                   or ALIGN_RIGHT (2).
+
+        Raises:
+            TypeError: If value is not an integer or None.
+        """
+        if value is not None and not isinstance(value, int):
+            raise TypeError(f"alignment must be an integer or None, got {type(value).__name__}")
+        self._alignment = value
+
+
 class PdfFileInfo(_BoundFacade):
     """The document information dictionary, and the geometry of its pages.
 
@@ -4163,6 +4291,7 @@ class FormEditor(_BoundFacade):
         """
         super().__init__()
         self._dest: Any = None
+        self._facade: Any = None
         self._items: list[str] | None = None
         total_positional = 1 + len(args)  # source + args
 
@@ -4278,6 +4407,133 @@ class FormEditor(_BoundFacade):
                     )
             self._items = items_list
 
+    @property
+    def facade(self) -> Any:
+        """Get the FormFieldFacade instance for field appearance.
+
+        Returns
+        -------
+        FormFieldFacade | None
+            The facade instance, or ``None`` if not set.
+
+        Examples
+        --------
+        >>> editor = FormEditor()
+        >>> facade = pdf_facades.FormFieldFacade()
+        >>> editor.facade = facade
+        """
+        return self._facade
+
+    @facade.setter
+    def facade(self, value: Any) -> None:
+        """Set the FormFieldFacade instance for field appearance.
+
+        Parameters
+        ----------
+        value : FormFieldFacade | None
+            The facade instance to use, or ``None`` to clear.
+
+        Raises
+        ------
+        TypeError
+            If value is not a FormFieldFacade instance.
+
+        Examples
+        --------
+        >>> editor = FormEditor()
+        >>> facade = pdf_facades.FormFieldFacade()
+        >>> editor.facade = facade
+        """
+        if value is not None:
+            from aspose_pdf.facades import FormFieldFacade
+            if not isinstance(value, FormFieldFacade):
+                raise TypeError(
+                    f"facade must be a FormFieldFacade instance, got {type(value).__name__}"
+                )
+        self._facade = value
+
+    def decorate_field(self, field_name: str) -> bool:
+        """Apply facade properties to a form field.
+
+        Parameters
+        ----------
+        field_name : str
+            The name of the field to decorate.
+
+        Returns
+        -------
+        bool
+            ``True`` on success, ``False`` on failure (check ``last_exception``).
+
+        Raises
+        ------
+        AsposePdfException
+            If the facade is disposed or no document is bound.
+        TypeError
+            If no facade is set or field_name is not a string.
+
+        Examples
+        --------
+        >>> editor = FormEditor("document.pdf", "output.pdf")
+        >>> facade = pdf_facades.FormFieldFacade()
+        >>> facade.background_color = Color.red
+        >>> facade.text_color = Color.blue
+        >>> facade.border_color = Color.green
+        >>> facade.alignment = pdf_facades.FormFieldFacade.ALIGN_CENTER
+        >>> editor.facade = facade
+        >>> editor.decorate_field("First Name")
+        True
+        """
+        self._ensure_not_disposed()
+        self._operation_start()
+        try:
+            if self._facade is None:
+                raise TypeError("No facade is set; assign facade first")
+            if not isinstance(field_name, str):
+                raise TypeError(f"field_name must be a string, got {type(field_name).__name__}")
+
+            # Get the field from the form
+            form = self.document.form
+            if field_name not in form.field_names:
+                raise PdfValidationException(f"Field '{field_name}' not found")
+
+            # Get the engine to call set_field_appearance directly
+            engine = self.document._engine_pdf
+
+            # Apply background_color if set
+            if self._facade._background_color is not None:
+                engine.set_field_appearance(field_name, background_color=self._facade._background_color)
+
+            # Apply text_color if set
+            if self._facade._text_color is not None:
+                engine.set_field_appearance(field_name, text_color=self._facade._text_color)
+
+            # Apply border_color if set
+            if self._facade._border_color is not None:
+                engine.set_field_appearance(field_name, border_color=self._facade._border_color)
+
+            # Apply alignment if set (uses /Q entry for proper text alignment)
+            if self._facade._alignment is not None:
+                # Convert ALIGN_* constants (0=left, 1=center, 2=right) to PDF quadding values
+                from aspose_pdf.engine.form_field_edit import set_parameter
+                from aspose_pdf.engine.form_fields import field_dictionary
+                # Get the field dictionary
+                field_dict = field_dictionary(engine, field_name)
+                if field_dict is not None:
+                    set_parameter(engine, field_dict, "text", "alignment", self._facade._alignment)
+                    # Refresh appearance after setting alignment
+                    engine.refresh_field_appearance(field_name)
+
+            # Regenerate appearances to apply changes (keep_existing=False by default)
+            form.generate_appearances(keep_existing=False)
+
+            return True
+
+        except PDF_OPERATION_ERRORS as exc:
+            return self._operation_fail(exc)
+        except (TypeError, PdfValidationException) as exc:
+            return self._operation_fail(exc)
+
     def _parse_add_field_args(
         self, num_args: int, args: tuple[Any, ...]
     ) -> tuple[Any, Any, Any, Any, Any, Any, list | None]:
@@ -4372,6 +4628,8 @@ class FormEditor(_BoundFacade):
     ) -> bool:
         """Add a field of the specified type to the form.
 
+        If the document has no pages, a page will be automatically created.
+
         Parameters
         ----------
         field_type : str
@@ -4406,6 +4664,10 @@ class FormEditor(_BoundFacade):
         self._ensure_not_disposed()
         if self._document is None:
             raise AsposePdfException("No document is bound; call bind_pdf first")
+
+        # If the document has no pages, add one automatically
+        if len(self._document.pages) == 0:
+            self._document.pages.add()
 
         # Normalize field_type to string if it's a FieldType enum
         if isinstance(field_type, FieldType):

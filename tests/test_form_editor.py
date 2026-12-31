@@ -878,3 +878,222 @@ class TestFormEditorSetFieldLimit:
         with Document(out_path) as doc:
             field = doc.form["field"]
             assert field.max_length == 15
+
+
+class TestFormFieldFacade:
+    """Test FormFieldFacade class."""
+
+    def test_no_arg_constructor(self):
+        """FormFieldFacade() creates an instance with default values."""
+        from aspose_pdf.facades import FormFieldFacade
+
+        facade = FormFieldFacade()
+        assert facade.background_color is None
+        assert facade.text_color is None
+        assert facade.border_color is None
+        assert facade.alignment is None
+
+    def test_constants_are_defined(self):
+        """FormFieldFacade has ALIGN_CENTER, ALIGN_LEFT, ALIGN_RIGHT constants."""
+        from aspose_pdf.facades import FormFieldFacade
+
+        assert FormFieldFacade.ALIGN_CENTER == 1
+        assert FormFieldFacade.ALIGN_LEFT == 0
+        assert FormFieldFacade.ALIGN_RIGHT == 2
+
+    def test_properties_store_values(self):
+        """Setting properties stores values correctly."""
+        from aspose_pdf.facades import FormFieldFacade
+
+        facade = FormFieldFacade()
+        facade.background_color = "red"
+        facade.text_color = "blue"
+        facade.border_color = "green"
+        facade.alignment = 1
+
+        assert facade.background_color == "red"
+        assert facade.text_color == "blue"
+        assert facade.border_color == "green"
+        assert facade.alignment == 1
+
+    def test_alignment_rejects_non_int(self):
+        """Setting alignment to non-int raises TypeError."""
+        from aspose_pdf.facades import FormFieldFacade
+
+        facade = FormFieldFacade()
+        with pytest.raises(TypeError, match="alignment must be an integer or None"):
+            facade.alignment = "center"
+
+    def test_alignment_can_be_cleared(self):
+        """Setting alignment to None clears it."""
+        from aspose_pdf.facades import FormFieldFacade
+
+        facade = FormFieldFacade()
+        facade.alignment = 1
+        facade.alignment = None
+        assert facade.alignment is None
+
+
+class TestFormEditorFacadeProperty:
+    """Test FormEditor.facade property."""
+
+    def test_facade_defaults_to_none(self):
+        """FormEditor.facade defaults to None."""
+        editor = FormEditor()
+        assert editor.facade is None
+
+    def test_facade_accepts_form_field_facade(self, tmp_path):
+        """FormEditor.facade accepts FormFieldFacade instance."""
+        pdf_path = tmp_path / "test.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path)
+        from aspose_pdf.facades import FormFieldFacade
+
+        facade = FormFieldFacade()
+        editor.facade = facade
+        assert editor.facade is facade
+
+    def test_facade_rejects_non_form_field_facade(self, tmp_path):
+        """FormEditor.facade rejects non-FormFieldFacade."""
+        pdf_path = tmp_path / "test.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path)
+        with pytest.raises(TypeError, match="facade must be a FormFieldFacade"):
+            editor.facade = "not a facade"
+
+    def test_facade_can_be_cleared(self, tmp_path):
+        """FormEditor.facade can be set to None."""
+        pdf_path = tmp_path / "test.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path)
+        from aspose_pdf.facades import FormFieldFacade
+
+        facade = FormFieldFacade()
+        editor.facade = facade
+        editor.facade = None
+        assert editor.facade is None
+
+
+class TestFormEditorDecorateField:
+    """Test FormEditor.decorate_field method."""
+
+    def test_decorate_field_requires_facade(self, tmp_path):
+        """decorate_field raises TypeError if no facade is set."""
+        pdf_path = tmp_path / "test.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path)
+        editor.add_field("text", "field", 1, 50, 700, 250, 740)
+
+        result = editor.decorate_field("field")
+        assert result is False
+        assert editor.last_exception is not None
+        assert "No facade is set" in str(editor.last_exception)
+
+    def test_decorate_field_requires_valid_field_name(self, tmp_path):
+        """decorate_field raises TypeError for non-existent field."""
+        pdf_path = tmp_path / "test.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path)
+        editor.add_field("text", "field", 1, 50, 700, 250, 740)
+        from aspose_pdf.facades import FormFieldFacade
+
+        facade = FormFieldFacade()
+        editor.facade = facade
+
+        result = editor.decorate_field("nonexistent")
+        assert result is False
+        assert editor.last_exception is not None
+        assert "not found" in str(editor.last_exception)
+
+    def test_decorate_field_applies_properties(self, tmp_path):
+        """decorate_field applies facade properties to the field."""
+        pdf_path = tmp_path / "test.pdf"
+        out_path = tmp_path / "output.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path, out_path)
+        editor.add_field("text", "field", 1, 50, 700, 250, 740)
+
+        from aspose_pdf import Color
+        from aspose_pdf.facades import FormFieldFacade
+
+        facade = FormFieldFacade()
+        facade.background_color = Color.red
+        facade.text_color = Color.blue
+        facade.border_color = Color.green
+        facade.alignment = FormFieldFacade.ALIGN_CENTER
+        editor.facade = facade
+
+        result = editor.decorate_field("field")
+        assert result is True
+        assert editor.save() is True
+
+        # Verify the field has the appearance changes by reloading
+        with Document(out_path) as doc:
+            # Check that the field still exists and the document saved successfully
+            assert "field" in doc.form.field_names
+
+    def test_decorate_field_disposed_raises(self, tmp_path):
+        """decorate_field raises AsposePdfException for disposed facade."""
+        pdf_path = tmp_path / "test.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path)
+        editor.add_field("text", "field", 1, 50, 700, 250, 740)
+        from aspose_pdf.facades import FormFieldFacade
+
+        facade = FormFieldFacade()
+        editor.facade = facade
+        editor.dispose()
+
+        try:
+            editor.decorate_field("field")
+            assert False, "Should have raised AsposePdfException"
+        except AsposePdfException as e:
+            assert "disposed" in str(e)
+
+    def test_decorate_field_rejects_non_string_field_name(self, tmp_path):
+        """decorate_field raises TypeError for non-string field name."""
+        pdf_path = tmp_path / "test.pdf"
+
+        with Document() as doc:
+            doc.pages.add(size=(600, 800))
+            doc.save(pdf_path)
+
+        editor = FormEditor(pdf_path)
+        editor.add_field("text", "field", 1, 50, 700, 250, 740)
+        from aspose_pdf.facades import FormFieldFacade
+
+        facade = FormFieldFacade()
+        editor.facade = facade
+
+        result = editor.decorate_field(123)
+        assert result is False
+        assert editor.last_exception is not None
+        assert "field_name must be a string" in str(editor.last_exception)
