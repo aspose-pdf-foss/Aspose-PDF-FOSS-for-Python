@@ -19292,6 +19292,76 @@ class SimplePdf:
             # If we can't parse/modify the XMP, just skip it
             pass
 
+    def _remove_pdfa_compliance(self, root: PdfDictionary) -> None:
+        """Remove PDF/A compliance markers from the document catalog.
+
+        This removes:
+        - /OutputIntents array (entirely if present)
+        - pdfaid:part, pdfaid:rev, pdfaid:conformance from XMP metadata
+        """
+        # Remove /OutputIntents
+        if root.mapping.get(PdfName("OutputIntents")) is not None:
+            del root.mapping[PdfName("OutputIntents")]
+
+        # Remove PDF/A identifiers from XMP metadata
+        self._remove_pdfa_from_xmp(root)
+
+        # Garbage collect unreachable objects to ensure old PDF/A data
+        # is not written to the file.
+        self.garbage_collect()
+
+    def _remove_pdfa_from_xmp(self, root: PdfDictionary) -> None:
+        """Remove pdfaid:part, pdfaid:rev, and pdfaid:conformance from XMP metadata."""
+        existing = self._resolve(root.mapping.get(PdfName("Metadata")))
+        if not isinstance(existing, PdfStream):
+            return
+
+        try:
+            packet = XmpPacket.parse(existing.content)
+
+            # Remove pdfaid:part
+            part_field = packet.get("pdfaid", "part")
+            if part_field is not None:
+                for i, fld in enumerate(packet.fields):
+                    if fld is part_field:
+                        del packet.fields[i]
+                        break
+
+            # Remove pdfaid:rev
+            rev_field = packet.get("pdfaid", "rev")
+            if rev_field is not None:
+                for i, fld in enumerate(packet.fields):
+                    if fld is rev_field:
+                        del packet.fields[i]
+                        break
+
+            # Remove pdfaid:conformance
+            conf_field = packet.get("pdfaid", "conformance")
+            if conf_field is not None:
+                for i, fld in enumerate(packet.fields):
+                    if fld is conf_field:
+                        del packet.fields[i]
+                        break
+
+            new_xmp_bytes = serialize_xmp(packet)
+
+            new_xmp_stream = PdfStream(
+                content=new_xmp_bytes,
+                mapping={
+                    PdfName("Type"): PdfName("Metadata"),
+                    PdfName("Subtype"): PdfName("XML"),
+                    PdfName("Length"): PdfNumber(len(new_xmp_bytes)),
+                },
+            )
+            root.mapping[PdfName("Metadata")] = self._register_replacing(
+                existing, new_xmp_stream
+            )
+        except PdfResourceLimitException:
+            raise
+        except PDF_OPERATION_ERRORS:
+            # If we can't parse/modify the XMP, just skip it
+            pass
+
     def embed_missing_fonts(
         self,
         *,

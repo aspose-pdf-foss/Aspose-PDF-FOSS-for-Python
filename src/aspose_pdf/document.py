@@ -7350,6 +7350,49 @@ class Document:
 
         self._engine_pdf._remove_pdfua_compliance(root)
 
+    def remove_pdfa_compliance(self) -> None:
+        """Remove PDF/A compliance markers from the document.
+
+        This method removes the PDF/A compliance shell that was added by
+        :meth:`convert_to_pdfa`, including:
+
+        - ``/OutputIntents`` array
+        - ``pdfaid:part``, ``pdfaid:rev``, ``pdfaid:conformance`` from XMP metadata
+
+        After calling this method, :meth:`check_pdfa_compliance` will report
+        the document as non-compliant, and :meth:`validate_pdfa` will return
+        a non-valid result.
+
+        Raises
+        ------
+        AsposePdfException
+            If the document is disposed or was not loaded from a file or
+            byte stream.
+        """
+        self._ensure_not_disposed()
+        if self._engine_pdf is None:
+            raise AsposePdfException("No document loaded")
+        if self._engine_pdf._cos_doc is None:
+            raise AsposePdfException(
+                "remove_pdfa_compliance requires a document loaded from "
+                "file or bytes."
+            )
+        if self._engine_pdf.encrypted:
+            raise AsposePdfException(
+                "Decrypt the document before removing PDF/A compliance."
+            )
+
+        from aspose_pdf.engine.cos import PdfDictionary, PdfName
+
+        root_ref = self._engine_pdf._cos_doc.trailer.get(PdfName("Root"))
+        root = self._engine_pdf._resolve(root_ref)
+        if not isinstance(root, PdfDictionary):
+            raise AsposePdfException(
+                "Cannot locate the PDF catalog (/Root). The document may be corrupt."
+            )
+
+        self._engine_pdf._remove_pdfa_compliance(root)
+
     def convert_to_pdfa(
         self,
         level: str = "1b",

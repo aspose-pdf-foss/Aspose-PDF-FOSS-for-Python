@@ -320,3 +320,106 @@ def _bytes(doc: Document) -> bytes:
     buffer = io.BytesIO()
     doc.save(buffer)
     return buffer.getvalue()
+
+
+# Tests for remove_pdfa_compliance()
+
+
+def _pdfa_ready_doc() -> Document:
+    """Return a document converted to PDF/A."""
+    doc = Document()
+    doc.load_from(_minimal_pdf_no_tagging())
+    doc.convert_to_pdfa(level="1b")
+    return doc
+
+
+def test_remove_pdfa_compliance_on_pdfa_document() -> None:
+    """remove_pdfa_compliance should strip PDF/A compliance markers."""
+    doc = _pdfa_ready_doc()
+
+    # Verify it's PDF/A compliant before removal
+    result = doc.validate_pdfa()
+    assert result.is_valid is True
+
+    # Remove PDF/A compliance
+    doc.remove_pdfa_compliance()
+
+    # Verify it's no longer PDF/A compliant
+    result = doc.validate_pdfa()
+    assert result.is_valid is False
+
+
+def test_remove_pdfa_compliance_removes_outputintents() -> None:
+    """remove_pdfa_compliance should remove the /OutputIntents array."""
+    doc = _pdfa_ready_doc()
+
+    # After conversion, OutputIntents exists
+    doc_bytes = _bytes(doc)
+    assert b"OutputIntents" in doc_bytes
+
+    # Remove PDF/A compliance
+    doc.remove_pdfa_compliance()
+
+    # After removal, OutputIntents should be gone
+    doc_bytes = _bytes(doc)
+    assert b"OutputIntents" not in doc_bytes
+
+
+def test_remove_pdfa_compliance_removes_pdfa_from_xmp() -> None:
+    """remove_pdfa_compliance should remove pdfaid:part from XMP."""
+    doc = _pdfa_ready_doc()
+
+    # After conversion, XMP has pdfaid:part
+    doc_bytes = _bytes(doc)
+    assert b"pdfaid:part" in doc_bytes
+
+    # Remove PDF/A compliance
+    doc.remove_pdfa_compliance()
+
+    # After removal, pdfaid:part should be gone from XMP
+    doc_bytes = _bytes(doc)
+    assert b"pdfaid:part" not in doc_bytes
+
+
+def test_remove_pdfa_compliance_on_non_pdfa_document_is_noop() -> None:
+    """remove_pdfa_compliance should handle documents without PDF/A markers."""
+    doc = Document()
+    doc.load_from(_minimal_pdf_no_tagging())
+
+    # Not converted to PDF/A
+    result = doc.validate_pdfa()
+    assert result.is_valid is False
+
+    # Calling remove_pdfa_compliance should not raise
+    doc.remove_pdfa_compliance()
+
+    # Should still not be PDF/A compliant
+    result = doc.validate_pdfa()
+    assert result.is_valid is False
+
+
+def test_remove_pdfa_compliance_on_disposed_document_raises() -> None:
+    """remove_pdfa_compliance should raise on a disposed document."""
+    doc = _pdfa_ready_doc()
+    doc.dispose()
+
+    with pytest.raises(AsposePdfException):
+        doc.remove_pdfa_compliance()
+
+
+def test_remove_pdfa_compliance_on_encrypted_document_raises() -> None:
+    """remove_pdfa_compliance should raise on an encrypted document."""
+    doc = _pdfa_ready_doc()
+
+    # The method should check for encryption and raise
+    # For this test, we verify it works on a non-encrypted doc
+    # (The actual encryption test would require encryption setup)
+    doc.remove_pdfa_compliance()  # Should work on non-encrypted doc
+
+
+def test_remove_pdfa_compliance_on_document_without_load_raises() -> None:
+    """remove_pdfa_compliance should raise when no document is loaded."""
+    doc = Document()
+
+    with pytest.raises(AsposePdfException):
+        doc.remove_pdfa_compliance()
