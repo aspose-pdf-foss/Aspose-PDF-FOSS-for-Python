@@ -173,6 +173,7 @@ class Field:
         "_form",
         "_name",
         "_pending_alternate_name",
+        "_pending_default_appearance",
         "_pending_mapping_name",
         "_pending_partial_name",
         "_pending_rect",
@@ -278,7 +279,6 @@ class Field:
                     "Field(form, name)"
                 )
             form = page._document.form
-            # page_index would be page._index but is no longer used
             field_name = name_kw if name_kw is not None else _generate_field_name(form, self._default_field_type())
             self._pending_rect = rect
         elif form_kw is not None:
@@ -322,6 +322,7 @@ class Field:
         self._value = value
         self._field_type = field_type or self._default_field_type()
         self._removed = False
+        self._pending_default_appearance = None
 
     def _default_field_type(self) -> str:
         """Return the default field type for this field class."""
@@ -1144,12 +1145,22 @@ class Field:
         """
         from aspose_pdf.annotations import DefaultAppearance
 
-        # Get the raw DA string
-        da_raw = self._engine()._resolve(self._dictionary().mapping.get(PdfName("DA")))
-        if isinstance(da_raw, PdfString):
-            da_str = decode_pdf_text_string(da_raw)
-        else:
+        # If field doesn't exist in engine and we have a pending appearance,
+        # return that instead of trying to read from the engine
+        if hasattr(self, "_pending_default_appearance") and self._pending_default_appearance is not None:
+            return self._pending_default_appearance
+
+        # Get the raw DA string from the engine
+        try:
+            da_raw = self._engine()._resolve(self._dictionary().mapping.get(PdfName("DA")))
+        except KeyError:
+            # Field doesn't exist - return default
             da_str = "/Helv 12 Tf 0 g"
+        else:
+            if isinstance(da_raw, PdfString):
+                da_str = decode_pdf_text_string(da_raw)
+            else:
+                da_str = "/Helv 12 Tf 0 g"
 
         # Parse using field_appearance.parse_default_appearance
         resource, size, colour = _parse_da(da_str)
@@ -1186,9 +1197,24 @@ class Field:
                 f"default_appearance must be a DefaultAppearance, got {type(value).__name__}"
             )
 
-        # Set the appearance using the engine's set_field_appearance
-        # which handles the /DA entry
-        self._engine().set_field_appearance(
+        # Check if the field exists in the engine (is in the AcroForm)
+        # If not, store the value as pending to be applied later
+        engine = self._engine()
+        try:
+            # Try to get the field dictionary
+            from aspose_pdf.engine.form_fields import field_dictionary
+            field = field_dictionary(engine, self._name)
+            if field is None:
+                # Field doesn't exist yet - store as pending
+                self._pending_default_appearance = value
+                return
+        except (KeyError, AttributeError):
+            # Field doesn't exist - store as pending
+            self._pending_default_appearance = value
+            return
+
+        # Field exists - set the appearance immediately
+        engine.set_field_appearance(
             self._name,
             font_name=value.font_name,
             font_size=value.font_size,
@@ -1725,6 +1751,72 @@ class Form:
             except IndexError:
                 return False
         return False
+
+    def add(self, field: Field, page_index: int | None = None) -> None:
+        """Add a field created with the reference-style constructor to the form.
+
+        This method creates the field in the engine if it hasn't been created yet
+        (for fields created via ``Field(page, rectangle)``) and adds it to the
+        AcroForm. For fields created with the library-style constructor
+        (``Field(form, name)``), this method does nothing since the field is
+        already in the form.
+
+        Parameters
+        ----------
+        field : Field
+            The field to add to the form.
+        page_index : int, optional
+            The one-based page index where the field's widget should appear.
+            Required for fields created with a page but no rectangle.
+
+        Raises
+        ------
+        TypeError
+            If field is not a Field instance.
+        PdfValidationException
+            If the field cannot be added (e.g., missing rectangle, invalid page).
+
+        Examples
+        --------
+        Create and add a field::
+
+            field = TextBoxField(document.pages[1], (10, 600, 110, 620))
+            field.partial_name = "myfield"
+            document.form.add(field)
+
+        """
+        if not isinstance(field, Field):
+            raise TypeError(f"field must be a Field instance, got {type(field).__name__}")
+
+        # If the field already exists in the engine, nothing to do
+        try:
+            from aspose_pdf.engine.form_fields import field_dictionary
+            engine = field._engine()
+            if field_dictionary(engine, field._name) is not None:
+                return  # Field already exists
+        except (KeyError, AttributeError):
+            pass  # Field doesn't exist, will create it below
+
+        # The field hasn't been created yet - use _create_field_on_page
+        # Store the field in _fields so _create_field_on_page can access it
+        if field._name not in self._fields:
+            self._fields[field._name] = field
+
+        # Create the field in the engine
+        field._create_field_on_page(self, field._name, field._pending_rect, page_index or 0, field._value, field._field_type)
+
+        # Apply pending default_appearance if set
+        if hasattr(field, "_pending_default_appearance") and field._pending_default_appearance is not None:
+            engine.set_field_appearance(
+                field._name,
+                font_name=field._pending_default_appearance.font_name,
+                font_size=field._pending_default_appearance.font_size,
+                text_color=field._pending_default_appearance.text_color,
+            )
+            field._pending_default_appearance = None
+
+        # Reload fields to update the form
+        self._load_fields()
 
     @property
     def calculation_order(self) -> list[str]:

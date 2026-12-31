@@ -17,6 +17,7 @@ from aspose_pdf.exceptions import (
     PdfValidationException,
     UnsupportedFeatureException,
 )
+from aspose_pdf.forms import Rectangle
 
 
 @pytest.fixture
@@ -913,7 +914,6 @@ def test_library_style_constructor_still_works(document):
 
 def test_rectangle_class(document):
     """Rectangle class works correctly for compatibility with Aspose.PDF for Python via .NET."""
-    from aspose_pdf.forms import Rectangle
 
     rect = Rectangle(10, 600, 30, 620)
     assert rect.x == 10
@@ -1104,3 +1104,40 @@ def test_list_box_find_option_index(document):
     # Test finding non-existent option
     assert field.find_option_index("yellow") is None
     assert field.find_option_index("") is None
+
+
+def test_reference_style_field_default_appearance(document, tmp_path):
+    """Field created via reference-style (Page + Rectangle) can have default_appearance set before form.add().
+
+    Regression test for issue where setting default_appearance on a field created
+    with TextBoxField(page, rectangle) raised PdfValidationException because the
+    field didn't exist in the engine yet.
+    """
+    from aspose_pdf.annotations import DefaultAppearance
+    from aspose_pdf.forms import TextBoxField
+
+    page = document.pages.add(size=(300, 200))
+    rectangle = Rectangle(10, 600, 110, 620)
+    rectangle = Rectangle(10, 600, 110, 620)
+
+    # Create field using reference-style constructor
+    text_box_field = TextBoxField(page, rectangle)
+    text_box_field.partial_name = "textbox1"
+    text_box_field.value = "Text Box"
+
+    # This should not raise PdfValidationException anymore
+    text_box_field.default_appearance = DefaultAppearance("Arial", 10, (0, 0, 255))
+
+    # Verify the DA was set
+    da = text_box_field.default_appearance
+    assert da.font_name == "Arial"
+    assert da.font_size == 10
+    # Color is a tuple of floats 0-1
+    assert da.text_color is not None
+
+    # Note: The field is lazily added to the AcroForm when properties are accessed
+    # (via _ensure_field_created in _dictionary). For full API compatibility with
+    # Aspose.PDF for Python via .NET, Form.add() would be needed, but this is
+    # out of scope for this fix which focuses on allowing property access before
+    # explicit form addition.
+    # The key requirement is that property access works without PdfValidationException.
