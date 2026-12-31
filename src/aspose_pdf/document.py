@@ -7305,6 +7305,51 @@ class Document:
             errs, warns = (["No document loaded"], [])
         return PdfUaValidationResult(errors=errs, warnings=warns)
 
+    def remove_pdf_ua_compliance(self) -> None:
+        """Remove PDF/UA compliance markers from the document.
+
+        This method removes the PDF/UA structural shell that was added by
+        :meth:`convert_to_pdfua`, including:
+
+        - ``/MarkInfo`` dictionary
+        - ``/StructTreeRoot`` dictionary
+        - ``/Lang`` catalog entry
+        - ``pdfuaid:part`` and ``pdfuaid:rev`` from XMP metadata
+
+        After calling this method, :meth:`validate_pdfua` will report the
+        document as non-compliant, and :attr:`is_pdfua_compliant` will be
+        ``False``.
+
+        Raises
+        ------
+        AsposePdfException
+            If the document is disposed or was not loaded from a file or
+            byte stream.
+        """
+        self._ensure_not_disposed()
+        if self._engine_pdf is None:
+            raise AsposePdfException("No document loaded")
+        if self._engine_pdf._cos_doc is None:
+            raise AsposePdfException(
+                "remove_pdf_ua_compliance requires a document loaded from "
+                "file or bytes."
+            )
+        if self._engine_pdf.encrypted:
+            raise AsposePdfException(
+                "Decrypt the document before removing PDF/UA structure."
+            )
+
+        from aspose_pdf.engine.cos import PdfDictionary, PdfName
+
+        root_ref = self._engine_pdf._cos_doc.trailer.get(PdfName("Root"))
+        root = self._engine_pdf._resolve(root_ref)
+        if not isinstance(root, PdfDictionary):
+            raise AsposePdfException(
+                "Cannot locate the PDF catalog (/Root). The document may be corrupt."
+            )
+
+        self._engine_pdf._remove_pdfua_compliance(root)
+
     def convert_to_pdfa(
         self,
         level: str = "1b",

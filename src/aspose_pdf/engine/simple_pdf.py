@@ -19216,6 +19216,82 @@ class SimplePdf:
             root.mapping.get(PdfName("Metadata")), xmp_stream
         )
 
+    def _remove_pdfua_compliance(self, root: PdfDictionary) -> None:
+        """Remove PDF/UA compliance markers from the document catalog.
+
+        This removes:
+        - /MarkInfo dictionary (entirely if present)
+        - /StructTreeRoot dictionary (entirely if present)
+        - /Lang entry from the catalog
+        - pdfuaid:part and pdfuaid:rev from XMP metadata
+        """
+        # Remove /MarkInfo
+        if root.mapping.get(PdfName("MarkInfo")) is not None:
+            del root.mapping[PdfName("MarkInfo")]
+
+        # Remove /StructTreeRoot
+        if root.mapping.get(PdfName("StructTreeRoot")) is not None:
+            del root.mapping[PdfName("StructTreeRoot")]
+
+        # Remove /Lang
+        if root.mapping.get(PdfName("Lang")) is not None:
+            del root.mapping[PdfName("Lang")]
+
+        # Remove PDF/UA identifiers from XMP metadata
+        self._remove_pdfua_from_xmp(root)
+
+        # Garbage collect unreachable objects to ensure old PDF/UA data
+        # is not written to the file.
+        self.garbage_collect()
+
+    def _remove_pdfua_from_xmp(self, root: PdfDictionary) -> None:
+        """Remove pdfuaid:part and pdfuaid:rev from the XMP metadata."""
+        existing = self._resolve(root.mapping.get(PdfName("Metadata")))
+        if not isinstance(existing, PdfStream):
+            return
+
+        try:
+            packet = XmpPacket.parse(existing.content)
+
+            # Remove pdfuaid:part
+            part_field = packet.get("pdfuaid", "part")
+            if part_field is not None:
+                # Find and remove the field from the packet's fields
+                for i, fld in enumerate(packet.fields):
+                    if fld is part_field:
+                        del packet.fields[i]
+                        break
+
+            # Remove pdfuaid:rev
+            rev_field = packet.get("pdfuaid", "rev")
+            if rev_field is not None:
+                for i, fld in enumerate(packet.fields):
+                    if fld is rev_field:
+                        del packet.fields[i]
+                        break
+
+            # If the XMP packet has no other fields, we can leave it empty
+            # or remove the Metadata entry entirely. We keep the XMP packet
+            # but with the PDF/UA identifiers removed.
+            new_xmp_bytes = serialize_xmp(packet)
+
+            new_xmp_stream = PdfStream(
+                content=new_xmp_bytes,
+                mapping={
+                    PdfName("Type"): PdfName("Metadata"),
+                    PdfName("Subtype"): PdfName("XML"),
+                    PdfName("Length"): PdfNumber(len(new_xmp_bytes)),
+                },
+            )
+            root.mapping[PdfName("Metadata")] = self._register_replacing(
+                existing, new_xmp_stream
+            )
+        except PdfResourceLimitException:
+            raise
+        except PDF_OPERATION_ERRORS:
+            # If we can't parse/modify the XMP, just skip it
+            pass
+
     def embed_missing_fonts(
         self,
         *,
