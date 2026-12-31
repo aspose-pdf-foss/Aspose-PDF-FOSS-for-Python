@@ -15903,6 +15903,12 @@ class SimplePdf:
         if isinstance(page_index, bool) or not isinstance(page_index, int):
             raise TypeError("Page index must be an integer")
         self._validate_page_index(page_index)
+        # Convert Rectangle objects to tuple for compatibility with Aspose.PDF for Python via .NET
+        if rect is not None:
+            from aspose_pdf.forms import Rectangle
+            if isinstance(rect, Rectangle):
+                # Rectangle stores (x, y, width, height) but library uses (x0, y0, x1, y1)
+                rect = (rect.x, rect.y, rect.x + rect.width, rect.y + rect.height)
         if (
             not isinstance(rect, (list, tuple))
             or len(rect) != 4

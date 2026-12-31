@@ -40,6 +40,12 @@ def set_widget_rect(
     widgets = widget_dictionaries(pdf, field)
     if not 0 <= widget_index < len(widgets):
         raise IndexError("widget_index is out of range")
+    # Convert Rectangle objects to tuple for compatibility with Aspose.PDF for Python via .NET
+    if rect is not None:
+        from aspose_pdf.forms import Rectangle
+        if isinstance(rect, Rectangle):
+            # Rectangle stores (x, y, width, height) but library uses (x0, y0, x1, y1)
+            rect = (rect.x, rect.y, rect.x + rect.width, rect.y + rect.height)
     if (
         not isinstance(rect, (list, tuple))
         or len(rect) != 4

@@ -264,3 +264,83 @@ def test_custom_appearance_scales_and_moves_when_rendered_and_flattened(document
         assert raster.get_pixel(230, 110) == (255, 0, 0)
         assert raster.get_pixel(20, 160) == (255, 255, 255)
         assert raster.get_pixel(245, 90) == (255, 255, 255)
+
+
+def test_field_rect_setter_accepts_rectangle_object(document):
+    """Field.rect setter accepts Rectangle object for Aspose.PDF for Python via .NET compatibility."""
+    from aspose_pdf.forms import Rectangle
+
+    field = _add_field(document, "text")
+    # Rectangle(50, 60, 100, 80) means x=50, y=60, width=100, height=80
+    # Library converts to (x0, y0, x1, y1) = (50, 60, 150, 140)
+    rect = Rectangle(50, 60, 100, 80)
+    field.rect = rect
+    assert field.rect == (50, 60, 150, 140)
+
+
+def test_set_widget_rect_accepts_rectangle_object(document):
+    """Field.set_widget_rect accepts Rectangle object for Aspose.PDF for Python via .NET compatibility."""
+    from aspose_pdf.forms import Rectangle
+
+    field = _add_field(document, "text")
+    # Rectangle(40, 80, 100, 80) means x=40, y=80, width=100, height=80
+    # Library converts to (x0, y0, x1, y1) = (40, 80, 140, 160)
+    rect = Rectangle(40, 80, 100, 80)
+    field.set_widget_rect(rect)
+    assert field.rect == (40, 80, 140, 160)
+
+
+def test_signature_field_created_with_rectangle_object(document):
+    """SignatureField can be created with Rectangle object and added to form."""
+    from aspose_pdf.forms import Rectangle, SignatureField
+
+    sig = SignatureField(document.pages[1], Rectangle(50, 50, 100, 100))
+    sig.partial_name = "Signature1"
+    sig.alternate_name = "signature 1"
+    # This should not raise PdfValidationException
+    document.form.add(sig)
+    assert "Signature1" in document.form.field_names
+
+
+@pytest.mark.parametrize(
+    "rect",
+    [
+        "1234",  # not a list/tuple or Rectangle
+        (),  # wrong length
+        (1, 2, 3),  # wrong length
+        (1, 2, 3, 4, 5),  # wrong length
+        (False, 0, 10, 10),  # contains bool
+    ],
+)
+def test_invalid_rect_type_raises_validation_exception(document, rect):
+    """Invalid rect types raise PdfValidationException."""
+    field = _add_field(document, "text")
+    with pytest.raises(PdfValidationException, match="Field rectangle must contain four numbers"):
+        field.rect = rect
+
+
+@pytest.mark.parametrize(
+    "rect,expected_message",
+    [
+        ((0, 0, float("nan"), 10), "Field rectangle values must be finite"),  # nan
+        ((0, 0, float("inf"), 10), "Field rectangle values must be finite"),  # inf
+        ((10, 0, 0, 10), "Field rectangle must have finite, positive dimensions"),  # inverted width
+        ((0, 10, 10, 0), "Field rectangle must have finite, positive dimensions"),  # inverted height
+    ],
+)
+def test_invalid_rect_geometry_raises_validation_exception(document, rect, expected_message):
+    """Invalid rect geometry raises PdfValidationException."""
+    field = _add_field(document, "text")
+    with pytest.raises(PdfValidationException, match=expected_message):
+        field.rect = rect
+
+
+def test_rectangle_object_with_invalid_values(document):
+    """Rectangle object with invalid values raises PdfValidationException."""
+    from aspose_pdf.forms import Rectangle
+
+    field = _add_field(document, "text")
+    # Rectangle with zero width (invalid)
+    rect = Rectangle(10, 10, 0, 50)
+    with pytest.raises(PdfValidationException, match="Field rectangle must have"):
+        field.rect = rect
