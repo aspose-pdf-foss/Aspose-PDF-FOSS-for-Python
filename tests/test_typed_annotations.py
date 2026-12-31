@@ -2198,3 +2198,88 @@ def test_polyline_annotation_add():
     # Use the PolylineAnnotation alias to add a polyline
     polyline = page.annotations.add_polyline([(210, 150), (260, 210), (310, 150)])
     assert polyline.annotation_type == AnnotationType.POLY_LINE
+
+
+def test_redaction_annotation_border_color_exists():
+    """Verify RedactionAnnotation has border_color property for .NET compatibility."""
+    # border_color should exist as a property on RedactionAnnotation
+    from aspose_pdf.annotations import RedactionAnnotation
+    assert hasattr(RedactionAnnotation, 'border_color')
+    assert 'border_color' in RedactionAnnotation.__dict__
+
+
+def test_redaction_annotation_border_color_set_get():
+    """Verify border_color can be set and read back."""
+    _, page = _page()
+    redact = page.annotations.add_redact((48, 415, 200, 432))
+
+    # Set border_color using Color.red
+    redact.border_color = Color.red
+    assert redact.border_color == (1.0, 0.0, 0.0)
+
+    # Set border_color using Color.blue
+    redact.border_color = Color.blue
+    assert redact.border_color == (0.0, 0.0, 1.0)
+
+    # Set border_color using Color.gray
+    redact.border_color = Color.gray
+    assert redact.border_color is not None
+    assert len(redact.border_color) == 3
+    # Each component should be approximately 0.5 (50% gray)
+    assert all(abs(c - 0.5) < 0.01 for c in redact.border_color)
+
+
+def test_redaction_annotation_border_color_round_trip():
+    """Verify border_color is preserved when saving and reloading."""
+    document, page = _page()
+    redact = page.annotations.add_redact((48, 415, 200, 432))
+
+    # Set border_color using Color.red
+    redact.border_color = Color.red
+
+    # Save and reload
+    reloaded = _roundtrip(document)
+    reloaded_redact = reloaded.pages[1].annotations[0]
+
+    # border_color should be preserved
+    assert reloaded_redact.border_color == (1.0, 0.0, 0.0)
+
+
+def test_redaction_annotation_border_color_with_hex():
+    """Verify border_color accepts hex color strings."""
+    _, page = _page()
+    redact = page.annotations.add_redact((48, 415, 200, 432))
+
+    # Set border_color using hex string
+    redact.border_color = "#FF0000"
+    assert redact.border_color == (1.0, 0.0, 0.0)
+
+    # Set border_color using short hex string
+    redact.border_color = "#00F"
+    assert redact.border_color == (0.0, 0.0, 1.0)
+
+
+def test_redaction_annotation_border_color_none():
+    """Verify border_color can be set to None to remove the color."""
+    _, page = _page()
+    redact = page.annotations.add_redact((48, 415, 200, 432))
+
+    # Set and then remove border_color
+    redact.border_color = Color.red
+    assert redact.border_color is not None
+    redact.border_color = None
+    assert redact.border_color is None or redact.border_color == ()
+
+
+def test_redaction_annotation_border_color_and_color_same_storage():
+    """Verify border_color and color use the same underlying storage."""
+    _, page = _page()
+    redact = page.annotations.add_redact((48, 415, 200, 432))
+
+    # Set border_color and verify color reflects the same value
+    redact.border_color = Color.red
+    assert redact.color == (1.0, 0.0, 0.0)
+
+    # Set color and verify border_color reflects the same value
+    redact.color = Color.blue
+    assert redact.border_color == (0.0, 0.0, 1.0)

@@ -3201,6 +3201,11 @@ class RedactionAnnotation(RedactAnnotation):
     # The reference declares: public Color FillColor { get; set; }
     fill_color = _ShapeAnnotation.interior_color
 
+    # border_color is an alias to color for .NET compatibility
+    # The reference declares: public Color BorderColor { get; set; }
+    # which gets/sets "color of border which is drawn when redaction is not active"
+    border_color = Annotation.color
+
     def __init__(
         self,
         page: Page,
