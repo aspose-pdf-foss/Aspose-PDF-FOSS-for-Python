@@ -330,41 +330,64 @@ class Circle(_CenterShape):
         super().__init__(x, y, radius)
 
 
+# Sentinel object for detecting when no argument is passed to Line()
+_UNSET = object()
+
+
 class Line(Shape):
-    """A line segment shape.
+    """A line or polyline shape.
 
     Args:
-        coordinates: A list of coordinates [x1, y1, x2, y2] defining the line.
+        coordinates: A list of coordinates [x1, y1, x2, y2, ...] defining the line.
+            Must contain an even number of elements (at least 4) representing points (x, y).
     """
 
-    def __init__(self, coordinates: list[float]) -> None:
-        """Initialize a line with start and end points."""
+    def __init__(self, coordinates: list[float] | None = _UNSET) -> None:
+        """Initialize a line with one or more segments."""
         super().__init__()
-        if not isinstance(coordinates, (list, tuple)) or len(coordinates) != 4:
-            raise TypeError("Line coordinates must be a list of 4 numbers [x1, y1, x2, y2]")
-        self._x1 = float(coordinates[0])
-        self._y1 = float(coordinates[1])
-        self._x2 = float(coordinates[2])
-        self._y2 = float(coordinates[3])
+        # If no argument is passed, create empty line for backward compatibility
+        if coordinates is _UNSET:
+            self._coordinates: list[float] = []
+            self._x1 = 0.0
+            self._y1 = 0.0
+            self._x2 = 0.0
+            self._y2 = 0.0
+            return
+        if coordinates is None:
+            raise TypeError("Line coordinates must be a list or tuple of numbers")
+        if not isinstance(coordinates, (list, tuple)):
+            raise TypeError("Line coordinates must be a list or tuple of numbers")
+        if len(coordinates) < 4:
+            raise TypeError("Line coordinates must have at least 4 numbers [x1, y1, x2, y2]")
+        if len(coordinates) % 2 != 0:
+            raise TypeError("Line coordinates must have an even number of elements (x, y pairs)")
+        # Store all coordinates
+        coords = [float(c) for c in coordinates]
+        self._coordinates = coords
+        # Set first two points for backward compatibility
+        self._x1 = coords[0]
+        self._y1 = coords[1]
+        self._x2 = coords[2]
+        self._y2 = coords[3]
 
     @property
     def x1(self) -> float:
-        """Get the X-coordinate of the start point."""
+        """Get the X-coordinate of the first point."""
         return self._x1
 
     @property
     def y1(self) -> float:
-        """Get the Y-coordinate of the start point."""
+        """Get the Y-coordinate of the first point."""
         return self._y1
 
     @property
     def x2(self) -> float:
-        """Get the X-coordinate of the end point."""
+        """Get the X-coordinate of the second point."""
         return self._x2
 
     @property
     def y2(self) -> float:
-        """Get the Y-coordinate of the end point."""
+        """Get the Y-coordinate of the second point."""
         return self._y2
 
 

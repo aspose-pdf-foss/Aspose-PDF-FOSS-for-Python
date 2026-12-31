@@ -1,7 +1,7 @@
 """Tests for graph drawing with dash_phase support."""
 from __future__ import annotations
 
-from aspose_pdf import Document
+from aspose_pdf import Color, Document
 from aspose_pdf.drawing import Graph, GraphInfo, Line
 
 
@@ -103,3 +103,30 @@ def test_line_dash_phase_empty_pattern_is_solid_line(tmp_path):
     # Verify file was created
     assert outfile.exists()
     assert outfile.stat().st_size > 0
+
+
+def test_polyline_line_draws(tmp_path):
+    """Test that a Line with 6 coordinates (polyline) draws correctly."""
+    doc = Document()
+    page = doc.pages.add()
+    graph = Graph(200, 200)
+    page.paragraphs.add(graph)
+
+    # Polyline: (100, 100) -> (150, 100) -> (150, 150)
+    line = Line([100, 100, 150, 100, 150, 150])
+    line.graph_info.color = Color.blue
+    line.graph_info.line_width = 2
+    graph.shapes.add(line)
+
+    outfile = tmp_path / "test_polyline_line.pdf"
+    doc.save(str(outfile))
+
+    # Verify file was created
+    assert outfile.exists()
+    assert outfile.stat().st_size > 0
+
+    # Verify the PDF contains line drawing commands
+    with open(outfile, "rb") as f:
+        content = f.read()
+    # Polyline should have m (move_to) and l (line_to) operators
+    assert b" m" in content or b" l" in content

@@ -221,10 +221,43 @@ class TestLine:
         assert line.x2 == 50.0
         assert line.y2 == 50.0
 
+    def test_line_creation_empty(self):
+        """Test creating an empty Line without coordinates (backward compatibility)."""
+        line = Line()
+        assert line.x1 == 0.0
+        assert line.y1 == 0.0
+        assert line.x2 == 0.0
+        assert line.y2 == 0.0
+
+    def test_line_creation_with_none(self):
+        """Test that Line raises TypeError for None coordinates (per spec, no None form)."""
+        with pytest.raises(TypeError):
+            Line(None)
+
+    def test_line_polyline_creation(self):
+        """Test creating a Line with 6 coordinates (polyline with 3 points)."""
+        line = Line([195, 100, 100, 100, 100, 195])
+        assert line.x1 == 195.0
+        assert line.y1 == 100.0
+        assert line.x2 == 100.0
+        assert line.y2 == 100.0
+        assert line._coordinates[4] == 100.0  # x3
+        assert line._coordinates[5] == 195.0  # y3
+
     def test_line_invalid_coordinates(self):
         """Test that Line raises TypeError for invalid coordinates."""
         with pytest.raises(TypeError):
             Line([0, 0, 50])  # Only 3 coordinates
+
+    def test_line_invalid_coordinates_too_few(self):
+        """Test that Line raises TypeError for fewer than 4 coordinates."""
+        with pytest.raises(TypeError):
+            Line([0, 0])  # Only 2 coordinates
+
+    def test_line_invalid_not_list(self):
+        """Test that Line raises TypeError for non-list input."""
+        with pytest.raises(TypeError):
+            Line("0, 0, 50, 50")  # String instead of list
 
 
 class TestArc:

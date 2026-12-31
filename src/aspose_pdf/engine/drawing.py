@@ -204,15 +204,15 @@ def _draw_shape(
     # Handle Circle
     elif hasattr(shape, 'radius'):
         _draw_circle(engine, page_index, shape, graph_left, graph_top, graph_info_dict)
+    # Handle Curve (must check x3 before Line, as Curve also has x1, x2)
+    elif hasattr(shape, 'x3'):
+        _draw_curve(engine, page_index, shape, graph_left, graph_top, graph_info_dict)
     # Handle Line
     elif hasattr(shape, 'x1') and hasattr(shape, 'x2'):
         _draw_line(engine, page_index, shape, graph_left, graph_top, graph_info_dict)
     # Handle Arc
     elif hasattr(shape, 'start_angle'):
         _draw_arc(engine, page_index, shape, graph_left, graph_top, graph_info_dict)
-    # Handle Curve
-    elif hasattr(shape, 'x3'):
-        _draw_curve(engine, page_index, shape, graph_left, graph_top, graph_info_dict)
     # Handle Ellipse
     elif hasattr(shape, 'width') and hasattr(shape, 'height') and hasattr(shape, 'x'):
         # Check if it's an ellipse (has x, y, width, height but not a y property like Rectangle does)
@@ -353,16 +353,40 @@ def _draw_line(
         graph_top: The top position of the parent graph.
         graph_info_dict: Dictionary with rendering parameters.
     """
-    x1 = shape.x1 + graph_left
-    y1 = shape.y1 + graph_top
-    x2 = shape.x2 + graph_left
-    y2 = shape.y2 + graph_top
-
     from aspose_pdf.paths import GraphicsPath
 
     path = GraphicsPath()
-    path.move_to(x1, y1)
-    path.line_to(x2, y2)
+
+    # Handle empty line (backward compatibility with Line())
+    # Line() creates an empty line with _coordinates = []
+    if hasattr(shape, "_coordinates") and len(shape._coordinates) == 0:
+        return
+
+    # Handle single segment line (original format with x1, y1, x2, y2)
+    if hasattr(shape, "_coordinates") and len(shape._coordinates) == 4:
+        x1 = shape.x1 + graph_left
+        y1 = shape.y1 + graph_top
+        x2 = shape.x2 + graph_left
+        y2 = shape.y2 + graph_top
+        path.move_to(x1, y1)
+        path.line_to(x2, y2)
+    elif hasattr(shape, "_coordinates") and len(shape._coordinates) >= 6:
+        # Handle polyline with 6+ coordinates (3+ points)
+        points = []
+        for i in range(0, len(shape._coordinates), 2):
+            x = shape._coordinates[i] + graph_left
+            y = shape._coordinates[i + 1] + graph_top
+            points.append((x, y))
+        if len(points) >= 2:
+            path.polyline(points)
+    else:
+        # Fallback to x1, y1, x2, y2 for backward compatibility
+        x1 = shape.x1 + graph_left
+        y1 = shape.y1 + graph_top
+        x2 = shape.x2 + graph_left
+        y2 = shape.y2 + graph_top
+        path.move_to(x1, y1)
+        path.line_to(x2, y2)
 
     engine.draw_path_on_page(
         page_index,
@@ -372,10 +396,19 @@ def _draw_line(
 
     # Draw text if set (centered on the line)
     if hasattr(shape, "text") and shape.text is not None:
-        center_x = (x1 + x2) / 2
-        center_y = (y1 + y2) / 2
-        width = abs(x2 - x1)
-        height = abs(y2 - y1)
+        if hasattr(shape, "_coordinates") and len(shape._coordinates) >= 6:
+            # Calculate bounding box for polyline
+            xs = [shape._coordinates[i] + graph_left for i in range(0, len(shape._coordinates), 2)]
+            ys = [shape._coordinates[i + 1] + graph_top for i in range(0, len(shape._coordinates), 2)]
+            center_x = (min(xs) + max(xs)) / 2
+            center_y = (min(ys) + max(ys)) / 2
+            width = max(xs) - min(xs)
+            height = max(ys) - min(ys)
+        else:
+            center_x = (shape.x1 + graph_left + shape.x2 + graph_left) / 2
+            center_y = (shape.y1 + graph_top + shape.y2 + graph_top) / 2
+            width = abs(shape.x2 - shape.x1)
+            height = abs(shape.y2 - shape.y1)
         # Ensure minimum size for text visibility
         if width < 50:
             width = 50
@@ -455,7 +488,7 @@ def _draw_curve(
 
     path = GraphicsPath()
     path.move_to(x1, y1)
-    path.cubic_to(x2, y2, x3, y3, x4, y4)
+    path.curve_to(x2, y2, x3, y3, x4, y4)
 
     engine.draw_path_on_page(
         page_index,
