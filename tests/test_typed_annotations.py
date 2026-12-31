@@ -606,6 +606,40 @@ def test_redaction_annotation_fill_color_survives_round_trip():
     assert all(abs(c - 0.5) < 0.01 for c in reloaded_redact.fill_color)
 
 
+def test_redaction_annotation_with_images_rectangle():
+    """RedactionAnnotation can be created with images.Rectangle (from ImagePlacement.rectangle)."""
+    from aspose_pdf.images import Rectangle as ImagesRectangle
+
+    document, page = _page()
+
+    # Create an images.Rectangle (simulating what ImagePlacement.rectangle returns)
+    rect = ImagesRectangle(48, 415, 152, 17)  # x=48, y=415, width=152, height=17
+
+    # Create RedactionAnnotation with the images.Rectangle
+    redact = RedactionAnnotation(page, rect)
+
+    # The annotation should be created successfully with _index = -1 (not yet on page)
+    assert redact._index == -1
+    assert redact.rect == (48, 415, 200, 432)  # (x, y, x+width, y+height)
+
+    # Setting fill_color should work without TypeError
+    redact.fill_color = Color.gray
+    assert redact.fill_color is not None
+
+    # Add to page and save
+    page.annotations.add(redact, True)
+
+    # Save and reload to verify fill_color is preserved
+    reloaded = _roundtrip(document)
+    reloaded_redact = reloaded.pages[1].annotations[0]
+
+    # fill_color should be preserved
+    assert reloaded_redact.fill_color is not None
+    assert len(reloaded_redact.fill_color) == 3
+    # Each component should be approximately 0.5 (50% gray)
+    assert all(abs(c - 0.5) < 0.01 for c in reloaded_redact.fill_color)
+
+
 def test_redaction_annotation_not_added_twice():
     """RedactionAnnotation should not be added to page annotations twice.
 

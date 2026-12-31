@@ -3228,28 +3228,81 @@ class RedactionAnnotation(RedactAnnotation):
         ref : Any, optional
             PDF object reference (internal style).
         """
-        # Aspose.NET style: RedactionAnnotation(page, rect)
-        if isinstance(rect_or_index, tuple):
-            rect = tuple(float(v) for v in rect_or_index)
-            # Create the annotation with _index = -1 (sentinel: not yet on page)
-            # The annotation data will be added to the page only when page.annotations.add() is called
-            object.__setattr__(self, "_page", page)
-            object.__setattr__(self, "_index", -1)  # Sentinel: annotation not yet on page
-            object.__setattr__(self, "_ref", None)
-            # Set the subtype for new annotations
-            object.__setattr__(self, "_data", {"Subtype": "Redact"})
-            # Set the rectangle and quad points
-            self._data["Rect"] = rect
-            # QuadPoints: convert rectangle to quadrilateral format
-            quad = quad_from_rect(*rect)
-            # Flatten the quad tuple of tuples to a single tuple
-            flat_quad = tuple(coord for point in quad for coord in point)
-            self._data["QuadPoints"] = flat_quad
+        from aspose_pdf.forms import Rectangle as FormsRectangle
+        from aspose_pdf.geometry import Rectangle as GeometryRectangle
+        from aspose_pdf.images import Rectangle as ImagesRectangle
+
+        # Handle Rectangle objects from images.py, forms.py and geometry.py
+        if isinstance(rect_or_index, (ImagesRectangle, FormsRectangle, GeometryRectangle)):
+            rect = self._rectangle_to_pdf_rect(rect_or_index)
+        # Aspose.NET style: RedactionAnnotation(page, rect) with tuple
+        elif isinstance(rect_or_index, tuple):
+            rect = self._rectangle_to_pdf_rect(rect_or_index)
+        else:
+            # Internal style: RedactionAnnotation(page, index, data, ref)
+            # Call parent __init__ with all arguments
+            super().__init__(page, rect_or_index, data if data is not None else {}, ref)
             return
 
-        # Internal style: RedactionAnnotation(page, index, data, ref)
-        # Call parent __init__ with all arguments
-        super().__init__(page, rect_or_index, data if data is not None else {}, ref)
+        # Create the annotation with _index = -1 (sentinel: not yet on page)
+        # The annotation data will be added to the page only when page.annotations.add() is called
+        object.__setattr__(self, "_page", page)
+        object.__setattr__(self, "_index", -1)  # Sentinel: annotation not yet on page
+        object.__setattr__(self, "_ref", None)
+        # Set the subtype for new annotations
+        object.__setattr__(self, "_data", {"Subtype": "Redact"})
+        # Set the rectangle and quad points
+        self._data["Rect"] = rect
+        # QuadPoints: convert rectangle to quadrilateral format
+        quad = quad_from_rect(*rect)
+        # Flatten the quad tuple of tuples to a single tuple
+        flat_quad = tuple(coord for point in quad for coord in point)
+        self._data["QuadPoints"] = flat_quad
+
+    @staticmethod
+    def _rectangle_to_pdf_rect(rect: Any) -> tuple[float, float, float, float]:
+        """Convert a Rectangle object or tuple to PDF rect format (x0, y0, x1, y1).
+
+        Args:
+            rect: An images.Rectangle, forms.Rectangle, geometry.Rectangle object,
+                  or a tuple (x0, y0, x1, y1).
+
+        Returns:
+            A tuple (x0, y0, x1, y1) in PDF coordinate system.
+        """
+        from aspose_pdf.forms import Rectangle as FormsRectangle
+        from aspose_pdf.geometry import Rectangle as GeometryRectangle
+        from aspose_pdf.images import Rectangle as ImagesRectangle
+
+        # Handle tuple input directly (already in PDF rect format)
+        if isinstance(rect, tuple):
+            return tuple(float(v) for v in rect)
+
+        # Handle images.Rectangle first (has x, y, width, height attributes)
+        if isinstance(rect, ImagesRectangle):
+            return (
+                float(rect.x),
+                float(rect.y),
+                float(rect.x + rect.width),
+                float(rect.y + rect.height),
+            )
+        # For Aspose.PDF for .NET compatibility, interpret forms.Rectangle values as
+        # (x, y, width, height) where (x, y) is the lower-left corner.
+        elif isinstance(rect, FormsRectangle):
+            return (
+                float(rect.x),
+                float(rect.y),
+                float(rect.x + rect.width),
+                float(rect.y + rect.height),
+            )
+        # geometry.Rectangle: has left, bottom, right, top properties
+        elif isinstance(rect, GeometryRectangle):
+            return (
+                float(rect.left),
+                float(rect.bottom),
+                float(rect.right),
+                float(rect.top),
+            )
 
     def _update(self, **changes: Any) -> None:
         """Update annotation properties. For Aspose.NET-style annotations not yet on a page,
